@@ -33,6 +33,8 @@ export type LocalCodeMcpServer = {
   model: string;
   /** Repo @Chat files issues in; null without a GitHub token */
   issuesRepo: string | null;
+  /** True when CODE_AGENT_URL points @Chat at the code-agent service */
+  canReadCode: boolean;
   answerQuestion: (
     question: string,
     options: {

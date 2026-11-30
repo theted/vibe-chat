@@ -56,6 +56,21 @@ describe("@Chat section in the system prompt", () => {
     expect(prompt).not.toContain("comments on issues");
   });
 
+  it("says @Chat can open files when the code agent is connected", () => {
+    const prompt = buildPrompt({
+      available: true,
+      canFileIssues: true,
+      canReadCode: true,
+    });
+
+    expect(prompt).toContain(SYSTEM_PROMPT.CHAT_ASSISTANT(true, true));
+    expect(prompt).toContain("open and quote any file in the repository");
+    expect(prompt).toContain("pull request's status and CI");
+    expect(buildPrompt({ available: true, canFileIssues: true })).toContain(
+      "it searches the source",
+    );
+  });
+
   it("stays the same from turn to turn", () => {
     const info = { available: true, canFileIssues: true };
     expect(buildPrompt(info)).toBe(buildPrompt(info));
@@ -77,10 +92,20 @@ describe("ChatOrchestrator.getChatAssistantInfo", () => {
     expect(orchestrator.getChatAssistantInfo("default")).toEqual({
       available: true,
       canFileIssues: true,
+      canReadCode: false,
     });
     expect(
       orchestrator.getChatAssistantInfo("private:ada:anthropic_claude"),
-    ).toEqual({ available: true, canFileIssues: false });
+    ).toEqual({ available: true, canFileIssues: false, canReadCode: false });
+  });
+
+  it("passes code reading through in every room", () => {
+    const orchestrator = new ChatOrchestrator();
+    orchestrator.setChatAssistant({ canFileIssues: true, canReadCode: true });
+    expect(
+      orchestrator.getChatAssistantInfo("private:ada:anthropic_claude")
+        .canReadCode,
+    ).toBe(true);
   });
 
   it("keeps issue filing off when the server can't file issues", () => {

@@ -7,6 +7,10 @@ import {
   runChatAgent,
 } from "./agent/chatAgent.js";
 import type { HistoryLine } from "./agent/prompts.js";
+import {
+  CODE_AGENT_URL_ENV,
+  CodeAgentClient,
+} from "./codeAgent/codeAgentClient.js";
 import { CodebaseSearch, type CodeSnippet } from "./codeSearch.js";
 import {
   DEFAULT_CHROMA_URL,
@@ -43,6 +47,8 @@ export type ChatAssistantEngineOptions = {
   /** Fine-grained token with Issues read/write on `issuesRepo`; no token, no issue tools */
   githubIssuesToken?: string;
   issuesRepo?: string;
+  /** code-agent MCP endpoint (e.g. http://code-agent:3010/mcp); unset, no code-reading tools */
+  codeAgentUrl?: string;
 };
 
 type ChatHistoryMessage = {
@@ -180,6 +186,7 @@ export class ChatAssistantEngine {
     IssueToolContext,
     "client" | "limiter" | "commentLimiter"
   > | null;
+  codeAgent: CodeAgentClient | null;
 
   constructor(options: ChatAssistantEngineOptions = {}) {
     const {
@@ -191,6 +198,7 @@ export class ChatAssistantEngine {
       anthropicApiKey = process.env.ANTHROPIC_API_KEY,
       githubIssuesToken = process.env[ISSUES_TOKEN_ENV],
       issuesRepo = process.env[ISSUES_REPO_ENV] || DEFAULT_ISSUES_REPO,
+      codeAgentUrl = process.env[CODE_AGENT_URL_ENV],
     } = options;
 
     if (!anthropicApiKey) {
@@ -217,6 +225,7 @@ export class ChatAssistantEngine {
           commentLimiter: new IssueLimiter(ISSUE_COMMENT_LIMITS),
         }
       : null;
+    this.codeAgent = codeAgentUrl ? new CodeAgentClient(codeAgentUrl) : null;
   }
 
   /** Repo @Chat can file issues in, or null when no token is configured. */
@@ -256,10 +265,16 @@ export class ChatAssistantEngine {
     throw error;
   }
 
+  /** True when a code-agent URL is configured (it may still be briefly unreachable). */
+  get canReadCode(): boolean {
+    return Boolean(this.codeAgent);
+  }
+
   async answerQuestion(
     question: string,
     { chatHistory = [], askedBy, issueContext }: AnswerQuestionOptions = {},
   ): Promise<AnswerResult> {
+    const codeAgent = (await this.codeAgent?.getToolset()) ?? undefined;
     const { answer, snippets, toolCalls, issuesFiled, issueComments } =
       await runChatAgent(
         {
@@ -273,6 +288,7 @@ export class ChatAssistantEngine {
           tools: {
             codebase: this.codebase,
             issues: this.buildIssueTools(askedBy, issueContext),
+            codeAgent,
           },
         },
       );

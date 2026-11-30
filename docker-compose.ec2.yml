@@ -37,6 +37,15 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  code-agent:
+    container_name: ai-chat-code-agent-prod
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   ai-chat-client:
     container_name: ai-chat-client-prod
     expose:
