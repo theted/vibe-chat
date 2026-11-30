@@ -11,6 +11,7 @@ This is a monorepo with multiple packages under `/packages/`:
 - `/packages/ai-configs/` – Shared AI participant configurations and emoji/mention mappings.
 - `/packages/ai-chat-core/` – Reusable AI service wrappers, configuration helpers, and orchestration utilities. The `@ai-chat/core` package is consumed by all other packages.
 - `/packages/mcp-assistant/` – The @Chat agent: a Claude tool-use loop with Chroma code search, web search and a browse tool. The code index rebuilds itself when files change (`bun run chat:index` to build it by hand). The same index is an MCP server for Claude Code (`vibe-chat` in `.mcp.json`, tool `search_codebase`): use it to find where a concept lives before grepping.
+- `/packages/code-agent/` – MCP server (Streamable HTTP, own Docker service `code-agent`) that gives @Chat read access to a clone of the GitHub repo: `read_file`, `list_files`, `grep_code`, `git_log`, `get_pull_request`. Change jobs that open draft PRs are planned in `docs/plans/code-agent.md`.
 
 ### Application packages
 
@@ -117,6 +118,25 @@ then has @Chat post one templated line (no model call) that quotes the message
 and @mentions the AI taking over. That mention is what schedules the AI's
 reply. Asleep rooms are left alone, and each room gets at most one hand-off
 per `ROOM_COOLDOWN_MS`.
+
+## Code agent
+
+`@Chat` connects to the `code-agent` service over MCP (`CODE_AGENT_URL`, default
+`http://code-agent:3010/mcp` in compose). It lists the server's tools at
+connect time and offers them next to `search_codebase`, so a new tool in
+`packages/code-agent/src/mcp/server.ts` reaches @Chat without changes in
+`mcp-assistant`. The other models get no tools of their own: their prompt says
+@Chat can open files and check PRs (`SYSTEM_PROMPT.CHAT_ASSISTANT`, flag
+`canReadCode`), so they ask @Chat.
+
+- The container clones `GITHUB_AGENT_REPO` into the `code-agent-workspace`
+  volume and fetches at most once a minute. Run it outside Docker against your
+  own checkout with `CODE_AGENT_REPO_DIR=. bun packages/code-agent/src/main.ts`.
+  That checkout is never fetched or reset.
+- Paths are confined to the repo, and `.git/` and `.env*` are refused. Every
+  result is capped in size.
+- If the service is down, @Chat answers without those tools and retries after
+  a minute.
 
 ## Slash commands
 

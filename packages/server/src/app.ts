@@ -86,6 +86,7 @@ const startServer = async (): Promise<void> => {
           // Room AIs' prompts mention @Chat only once it can answer
           orchestrator.setChatAssistant({
             canFileIssues: assistant.canFileIssues,
+            canReadCode: assistant.canReadCode,
           });
           return true;
         })

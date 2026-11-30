@@ -13,6 +13,7 @@ import { executeTool, type ToolContext } from "../tools/executeTool.js";
 import {
   buildQuestionMessage,
   CHAT_AGENT_SYSTEM_PROMPT,
+  CODE_READING_GUIDANCE,
   type HistoryLine,
   ISSUE_FILING_GUIDANCE,
 } from "./prompts.js";
@@ -21,8 +22,11 @@ export const DEFAULT_AGENT_MODEL = "claude-opus-5-5";
 export const AGENT_MODEL_ENV = "CHAT_ASSISTANT_MODEL";
 
 const AGENT_MAX_TOKENS = 16_000;
-// Rounds of client tool calls before the model must answer with what it has
+// Rounds of client tool calls before the model must answer with what it has.
+// Reading code takes more hops (find, read, follow an import), so the code
+// agent's tools get a few extra rounds.
 const AGENT_MAX_TOOL_ROUNDS = 5;
+const AGENT_MAX_TOOL_ROUNDS_WITH_CODE = 8;
 const AGENT_EFFORT = "medium";
 // On a safety refusal the API re-runs the request on a fallback model
 const SERVER_FALLBACK_BETA = "server-side-fallback-2026-07-01";
@@ -91,15 +95,24 @@ export const runChatAgent = async (
   const toolCalls: string[] = [];
   const issuesFiled = tools.issues?.filed ?? [];
   const issueComments = tools.issues?.commented ?? [];
-  // Two fixed variants, so each keeps its own stable prompt-cache prefix
+  // Fixed sections in a fixed order, so each combination keeps its own
+  // stable prompt-cache prefix
   const canUseIssues = Boolean(tools.issues);
-  const system = canUseIssues
-    ? CHAT_AGENT_SYSTEM_PROMPT + ISSUE_FILING_GUIDANCE
-    : CHAT_AGENT_SYSTEM_PROMPT;
-  const agentTools = canUseIssues ? AGENT_TOOLS_WITH_ISSUES : AGENT_TOOLS;
+  const codeTools = tools.codeAgent?.tools ?? [];
+  const system =
+    CHAT_AGENT_SYSTEM_PROMPT +
+    (canUseIssues ? ISSUE_FILING_GUIDANCE : "") +
+    (codeTools.length ? CODE_READING_GUIDANCE : "");
+  const agentTools = [
+    ...(canUseIssues ? AGENT_TOOLS_WITH_ISSUES : AGENT_TOOLS),
+    ...codeTools,
+  ];
+  const maxToolRounds = codeTools.length
+    ? AGENT_MAX_TOOL_ROUNDS_WITH_CODE
+    : AGENT_MAX_TOOL_ROUNDS;
 
-  for (let round = 0; round <= AGENT_MAX_TOOL_ROUNDS; round += 1) {
-    const isLastRound = round === AGENT_MAX_TOOL_ROUNDS;
+  for (let round = 0; round <= maxToolRounds; round += 1) {
+    const isLastRound = round === maxToolRounds;
     const response = await client.beta.messages.create({
       model,
       max_tokens: AGENT_MAX_TOKENS,

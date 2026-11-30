@@ -5,6 +5,7 @@ import {
   MissingIndexError,
 } from "../codeSearch.js";
 import { SEARCH_DEFAULT_RESULTS } from "../constants.js";
+import type { CodeAgentToolset } from "../codeAgent/codeAgentClient.js";
 import { EmbeddingProviderError } from "../embeddingErrors.js";
 import { GitHubIssuesError } from "../github/githubIssues.js";
 import { browse, BrowseError, formatBrowseResult } from "./browse.js";
@@ -28,6 +29,8 @@ export type ToolContext = {
   codebase: CodebaseSearch;
   /** Present only when the server can file issues in its repo */
   issues?: IssueToolContext;
+  /** Present only when the code-agent MCP server is configured and reachable */
+  codeAgent?: CodeAgentToolset;
 };
 
 export type ToolOutcome = {
@@ -108,6 +111,12 @@ export const executeTool = async (
       case ADD_ISSUE_COMMENT_TOOL_NAME:
         return await runIssueTool(runAddIssueComment, input, context);
       default:
+        if (context.codeAgent?.tools.some((tool) => tool.name === name)) {
+          return {
+            ...(await context.codeAgent.call(name, input)),
+            snippets: [],
+          };
+        }
         return failure(`Unknown tool "${name}".`);
     }
   } catch (error) {

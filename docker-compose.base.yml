@@ -86,11 +86,34 @@ services:
       # @Chat files GitHub issues only when this token is set
       - GITHUB_ISSUES_TOKEN=${GITHUB_ISSUES_TOKEN:-}
       - GITHUB_ISSUES_REPO=${GITHUB_ISSUES_REPO:-}
+      # @Chat's read access to the repo (files, grep, git log, PR status)
+      - CODE_AGENT_URL=${CODE_AGENT_URL:-http://code-agent:3010/mcp}
     restart: unless-stopped
     networks:
       - ai-chat-network
     # Note: no depends_on for redis/chroma — handled by network + health
     # checks in code; external instances may be used via profiles.
+
+  # MCP server (Streamable HTTP, Docker network only) that gives @Chat read
+  # access to a clone of the GitHub repo. See packages/code-agent.
+  code-agent:
+    build:
+      context: .
+      dockerfile: packages/code-agent/Dockerfile
+    environment:
+      - GITHUB_AGENT_REPO=${GITHUB_AGENT_REPO:-theted/vibe-chat}
+      # Optional: raises the GitHub API limit for get_pull_request
+      - GITHUB_AGENT_TOKEN=${GITHUB_AGENT_TOKEN:-}
+    volumes:
+      - code-agent-workspace:/workspace
+    expose:
+      - "3010"
+    # Read-only tools need little; raise this when change jobs (bun install,
+    # tests) run here. The box has 4 GB for the whole stack.
+    mem_limit: 512m
+    restart: unless-stopped
+    networks:
+      - ai-chat-network
 
   ai-chat-client:
     build:
@@ -111,3 +134,4 @@ networks:
 volumes:
   redis-data:
   chroma-index:
+  code-agent-workspace:
