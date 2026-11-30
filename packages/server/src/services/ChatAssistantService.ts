@@ -136,6 +136,11 @@ export class ChatAssistantService {
     return Boolean(this.server?.issuesRepo);
   }
 
+  /** False until initialised, or when no CODE_AGENT_URL is set. */
+  get canReadCode(): boolean {
+    return Boolean(this.server?.canReadCode);
+  }
+
   getMetadata(): ChatAssistantMetadata {
     return {
       sender: this.displayName,

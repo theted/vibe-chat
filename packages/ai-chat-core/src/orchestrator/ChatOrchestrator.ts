@@ -43,6 +43,12 @@ import { determineInteractionStrategy } from "@/utils/orchestrator/strategyUtils
 import { describeUnanswered } from "@/utils/orchestrator/unanswered.js";
 import { getEnvFlag, parseBooleanEnvFlag } from "@/utils/stringUtils.js";
 
+/** What the server's @Chat can do, set once it starts (see setChatAssistant). */
+type ChatAssistantCapabilities = {
+  canFileIssues: boolean;
+  canReadCode?: boolean;
+};
+
 type ChatOrchestratorOptions = {
   maxMessages?: number;
   maxAIMessages?: number;
@@ -90,7 +96,7 @@ export class ChatOrchestrator extends EventEmitter {
   private heldRooms = new Set<string>();
   private unanswered: UnansweredWatch;
   /** Set by the server once @Chat is running; null means no @Chat. */
-  private chatAssistant: { canFileIssues: boolean } | null = null;
+  private chatAssistant: ChatAssistantCapabilities | null = null;
 
   constructor(options: ChatOrchestratorOptions = {}) {
     super();
@@ -491,7 +497,7 @@ export class ChatOrchestrator extends EventEmitter {
    * doesn't run @Chat itself, so the server sets this once its assistant
    * starts (or clears it if that fails); until then prompts leave @Chat out.
    */
-  setChatAssistant(info: { canFileIssues: boolean } | null): void {
+  setChatAssistant(info: ChatAssistantCapabilities | null): void {
     this.chatAssistant = info;
   }
 
@@ -505,6 +511,7 @@ export class ChatOrchestrator extends EventEmitter {
       available: true,
       canFileIssues:
         this.chatAssistant.canFileIssues && !isPrivateRoomId(roomId),
+      canReadCode: this.chatAssistant.canReadCode ?? false,
     };
   }
 
