@@ -94,9 +94,14 @@ so one room's history never reaches another room's prompts.
 - **Private room**: `private:<username>:<aiId>`, opened by clicking a model in
   the participants list. Helpers for building and parsing these ids live in
   `packages/ai-configs/src/rooms.ts` — use them instead of matching the prefix
-  by hand.
+  by hand. Only the user the id names may join it (`parseJoinRoomPayload` in
+  `packages/server/src/controllers/socketValidation.ts`, which also rejects
+  malformed and reserved room ids). Usernames are not authenticated, so this
+  stops accidents and casual snooping, not someone joining under that name.
+- Guests who have not joined see the main room only, through the preview
+  room; nothing from a private room is sent there (`roomAudience.ts`).
 
-`applyRoomAIScope` (`packages/server/src/controllers/socketUtils.ts`) runs on
+`applyRoomAIScope` (`packages/server/src/controllers/roomScope.ts`) runs on
 join: it resolves the AI from the room id, restricts the room to it
 (`setRoomAllowedAIs`), and marks it **direct-only** (`setRoomDirectOnly`). A
 direct-only room answers each user message with exactly one reply and never
