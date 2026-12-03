@@ -213,18 +213,6 @@ export interface ChatMessageProps {
   isHighlighted?: boolean;
 }
 
-// A message saved to favorites (useFavorites), stored in localStorage
-export interface FavoriteSnippet {
-  id: string;
-  content: string;
-  sender: string;
-  senderType: Message["senderType"];
-  timestamp: number;
-  savedAt: number;
-  displayName?: string;
-  emoji?: string;
-}
-
 // Component prop types - ParticipantsList
 /** A private chat's cast, as the sidebar needs it. */
 export interface PrivateRoster {

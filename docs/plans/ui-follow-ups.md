@@ -43,11 +43,11 @@ there's traffic) with one sortable table per model: messages, errors, mean
 response time, last spoke. Filter by lab. Server already tracks per-provider
 stats (`ProviderModelStats`); may need per-model keys.
 
-## 7. Unreachable pages
+## 7. Done: unreachable pages
 
-`pages/FavoritesView.tsx`, `FavoriteSnippetCard`, `StarIcon` (restyled in
-#258) and `pages/GlassPlayground.tsx` have no route or entry point. Either add
-a star on code blocks + `/favorites` route, or delete them.
+Done 2026-12-03: `FavoritesView`, `FavoriteSnippetCard`, `StarIcon` and
+`useFavorites` had no route or entry point and were deleted
+(`GlassPlayground` had gone earlier).
 
 ## 8. Same name can join twice
 
