@@ -15,6 +15,6 @@ export {
 export {
   handleDisconnect,
   handleGetRoomInfo,
-  handleJoinRoom,
   handleTopicChange,
 } from "./socketRoomHandlers.js";
+export { handleJoinRoom } from "./socketJoinHandler.js";

@@ -1,3 +1,4 @@
+import { parseBooleanFlag } from "@ai-chat/ai-configs";
 /**
  * AI System Startup (stale-while-revalidate)
  *
@@ -31,9 +32,6 @@ import {
 } from "./modelHealthCache.js";
 
 const MAX_PARALLEL_HEALTH_CHECKS = 8;
-
-const parseBoolFlag = (value?: string): boolean =>
-  value?.toLowerCase() === "true";
 
 type HealthCheckCandidate = {
   /** Participant ID, identical to the orchestrator's aiId. */
@@ -92,8 +90,10 @@ export const initializeAISystem = async (): Promise<AISystem> => {
     );
   }
 
-  const skipHealthCheck = parseBoolFlag(process.env.AI_CHAT_SKIP_HEALTHCHECK);
-  const recheckAll = parseBoolFlag(process.env.AI_CHAT_RECHECK_AVAILABILITY);
+  const skipHealthCheck = parseBooleanFlag(
+    process.env.AI_CHAT_SKIP_HEALTHCHECK,
+  );
+  const recheckAll = parseBooleanFlag(process.env.AI_CHAT_RECHECK_AVAILABILITY);
 
   const orchestrator = new ChatOrchestrator();
 

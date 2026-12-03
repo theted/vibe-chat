@@ -6,9 +6,10 @@ import type { Server } from "socket.io";
 import type { ChatOrchestrator, RoomAIStatus } from "@ai-chat/core";
 import type { MetricsService } from "@/services/MetricsService.js";
 import type { ChatMessage } from "@/types.js";
-import { DEFAULT_ROOM_ID, SOCKET_EVENTS } from "@ai-chat/ai-configs";
+import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 import { describeError } from "@/utils/socketErrors.js";
-import { toAIStatusPayload } from "./socketUtils.js";
+import { getRoomAudience } from "./roomAudience.js";
+import { toAIStatusPayload } from "./roomScope.js";
 
 type BroadcastHandler = (message: ChatMessage, roomId: string) => Promise<void>;
 
@@ -43,11 +44,10 @@ export const setupOrchestratorEventBridge = (options: {
   // plus the guests reading the main room through its preview
   chatOrchestrator.on("ai-status-changed", (status: RoomAIStatus) => {
     const payload = toAIStatusPayload(status);
-    const rooms =
-      status.roomId === DEFAULT_ROOM_ID
-        ? [status.roomId, previewRoomId]
-        : [status.roomId];
-    io.to(rooms).emit(SOCKET_EVENTS.AI_STATUS_CHANGED, payload);
+    io.to(getRoomAudience(status.roomId, previewRoomId)).emit(
+      SOCKET_EVENTS.AI_STATUS_CHANGED,
+      payload,
+    );
   });
 
   chatOrchestrator.on("ai-generating-start", (payload: { roomId?: string }) => {

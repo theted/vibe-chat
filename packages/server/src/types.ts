@@ -3,12 +3,10 @@ import type { ChatMessageBase } from "@ai-chat/ai-configs";
 // Shared wire fields come from ChatMessageBase; the rest is server-internal
 export type ChatMessage = ChatMessageBase & {
   normalizedAlias?: string;
-  roomId?: string;
   priority?: number;
   suppressAIResponses?: boolean;
   storedAt?: number;
   isInternalResponder?: boolean;
-  contextQuestion?: string | null;
   provider?: string;
 };
 
@@ -145,16 +143,6 @@ export type TriggerChatAssistantPayload = {
   origin?: ChatAssistantOrigin;
 };
 
-export type JoinRoomPayload = {
-  username?: string;
-  roomId?: string;
-  /**
-   * The private room the user is coming from when they add or remove a model:
-   * its transcript seeds the new room if that room has none yet.
-   */
-  carryHistoryFrom?: string;
-};
-
 export type UserMessagePayload = {
   content?: string;
   /** The message this one quote-replies to. */
@@ -163,8 +151,4 @@ export type UserMessagePayload = {
 
 export type TopicChangePayload = {
   topic?: string;
-};
-
-export type MetricsHistoryPayload = {
-  duration?: number;
 };

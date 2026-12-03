@@ -13,6 +13,7 @@ import {
   CHAT_ASSISTANT_AI_COOLDOWN_MS,
   CHAT_ASSISTANT_BUSY_NOTICE,
   CHAT_ASSISTANT_ISSUE_CONTEXT_MESSAGES,
+  CHAT_ASSISTANT_MESSAGE_PRIORITY,
 } from "@/config/serverConfig.js";
 import { describeError } from "@/utils/socketErrors.js";
 import { buildHandoffText } from "./unansweredHandoff.js";
@@ -53,10 +54,6 @@ export class ChatAssistantHandler {
     this.chatOrchestrator = options.chatOrchestrator;
     this.io = options.io;
     this.getRecentMessages = options.getRecentMessages;
-  }
-
-  get metadata(): ChatAssistantMetadata | null {
-    return this.chatAssistantMetadata;
   }
 
   get service(): ChatAssistantService | null {
@@ -117,7 +114,7 @@ export class ChatAssistantHandler {
         );
         return;
       }
-      this.lastAIQuestionAt.set(roomId, Date.now());
+      this.rememberAIQuestion(roomId, Date.now());
     }
 
     this.busyRooms.add(roomId);
@@ -167,9 +164,7 @@ export class ChatAssistantHandler {
         );
       }
 
-      const message = this.buildMessage(roomId, result.answer, origin, {
-        contextQuestion: result.question,
-      });
+      const message = this.buildMessage(roomId, result.answer, origin);
 
       const originLabel =
         origin.type === "user"
@@ -195,6 +190,20 @@ export class ChatAssistantHandler {
       this.busyRooms.delete(roomId);
       this.chatOrchestrator.setRoomOnHold(roomId, false);
     }
+  }
+
+  /**
+   * Start the room's AI-question cooldown. Rooms whose cooldown has run out
+   * are forgotten on the way, so the map holds only rooms asked in lately
+   * instead of every room there has ever been.
+   */
+  private rememberAIQuestion(roomId: string, now: number): void {
+    for (const [room, askedAt] of this.lastAIQuestionAt) {
+      if (now - askedAt >= CHAT_ASSISTANT_AI_COOLDOWN_MS) {
+        this.lastAIQuestionAt.delete(room);
+      }
+    }
+    this.lastAIQuestionAt.set(roomId, now);
   }
 
   /**
@@ -266,7 +275,7 @@ export class ChatAssistantHandler {
       content: this.addressToAsker(replaceLongDashes(text), origin),
       senderType: "ai",
       roomId,
-      priority: 800,
+      priority: CHAT_ASSISTANT_MESSAGE_PRIORITY,
       isInternalResponder: true,
       suppressAIResponses: true,
       replyToSender:

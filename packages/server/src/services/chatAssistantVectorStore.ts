@@ -35,7 +35,6 @@ export const checkChatAssistantIndex = async (
         return error;
       },
     );
-    service.vectorStoreReachable = true;
     service.collectionReady = freshness !== "missing";
     return freshness;
   } catch (error) {
@@ -43,7 +42,6 @@ export const checkChatAssistantIndex = async (
       (error as ErrorWithCode)?.code ===
       MCP_ERROR_CODES.VECTOR_STORE_UNAVAILABLE
     ) {
-      service.vectorStoreReachable = false;
       service.collectionReady = false;
     }
     throw error;
@@ -57,6 +55,5 @@ export const buildChatAssistantIndex = async (
   console.info(
     `[ChatAssistant] Indexed ${result.chunks} chunks into "${result.collectionName}" at ${result.chromaUrl}`,
   );
-  service.vectorStoreReachable = true;
   service.collectionReady = true;
 };

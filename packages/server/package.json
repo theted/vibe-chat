@@ -5,10 +5,10 @@
   "main": "dist/app.js",
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && swc src -d dist --strip-leading-paths && bun ../../scripts/resolve-path-aliases.mjs .",
+    "build": "tsc --noEmit && swc src -d dist --strip-leading-paths --delete-dir-on-start --ignore \"**/*.test.ts\" && bun ../../scripts/resolve-path-aliases.mjs .",
     "start": "bun run build && bun dist/app.js",
     "dev": "bun --env-file=../../.env --watch src/app.ts",
-    "test": "bun test",
+    "test": "bun test src",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --fix"
   },

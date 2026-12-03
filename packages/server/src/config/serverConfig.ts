@@ -37,10 +37,26 @@ export const RATE_LIMIT_EXEMPT_USERNAMES: ReadonlySet<string> = new Set(
 // per room per window keeps a visitor from blanking the room on a loop
 export const CLEAR_ROOM_COOLDOWN_MS = 30 * 1000;
 
+// Broker priorities: people are delivered before @Chat, @Chat before AIs
+export const USER_MESSAGE_PRIORITY = 1000;
+export const CHAT_ASSISTANT_MESSAGE_PRIORITY = 800;
+export const MAX_ROOM_PARTICIPANTS = 50;
+
 // Validation limits
 export const USERNAME_MAX_LENGTH = 50;
 export const MESSAGE_MAX_LENGTH = 1000;
 export const TOPIC_MAX_LENGTH = 100;
+// Room for a private group id: the owner's name plus MAX_PRIVATE_ROOM_AIS ids
+export const ROOM_ID_MAX_LENGTH = 2048;
+
+// Socket.IO rooms that are not chat rooms. Joining one as a chat room would
+// subscribe the socket to another audience's events.
+export const DASHBOARD_ROOM_ID = "dashboard";
+export const PREVIEW_ROOM_ID = "preview-default-room";
+export const RESERVED_ROOM_IDS: ReadonlySet<string> = new Set([
+  DASHBOARD_ROOM_ID,
+  PREVIEW_ROOM_ID,
+]);
 
 // @Chat assistant: each answer is a multi-round agent run (and a web search
 // alone pulls ~20k tokens), and the AIs are prompted to ask @Chat, so their

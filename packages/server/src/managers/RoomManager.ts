@@ -2,6 +2,9 @@
  * Room Manager - Manages chat rooms and participants
  */
 
+import { DEFAULT_ROOM_ID, isPrivateRoomId } from "@ai-chat/ai-configs";
+
+import { MAX_ROOM_PARTICIPANTS } from "@/config/serverConfig.js";
 import type {
   RoomData,
   RoomParticipant,
@@ -44,7 +47,7 @@ export class RoomManager {
       topic: options.topic || "General discussion",
       participants: new Map(), // socketId -> user data
       createdAt: Date.now(),
-      maxParticipants: options.maxParticipants || 50,
+      maxParticipants: options.maxParticipants || MAX_ROOM_PARTICIPANTS,
       isActive: true,
     };
 
@@ -73,27 +76,30 @@ export class RoomManager {
     roomId: string,
     userData: RoomUserData,
   ): RoomData | null {
-    let room = this.getRoom(roomId);
-
-    // Create room if it doesn't exist
-    if (!room) {
-      room = this.createRoom(roomId);
-    }
-
-    // Check if room is full
-    if (room.participants.size >= room.maxParticipants) {
-      return null;
-    }
-
-    // Remove user from previous room
-    this.leaveCurrentRoom(socketId);
-
-    // Add user to new room
-    room.participants.set(socketId, {
+    const participant: RoomParticipant = {
       ...userData,
       socketId,
       joinedAt: Date.now(),
-    } as RoomParticipant);
+    };
+
+    // Already in this room (a double click, a reconnect): refresh the entry.
+    // Leaving first would delete the room when this socket is alone in it,
+    // and the participant would be written to an object nothing points at.
+    const current = this.getRoom(roomId);
+    if (current && this.userRooms.get(socketId) === roomId) {
+      current.participants.set(socketId, participant);
+      return current;
+    }
+
+    const room = current ?? this.createRoom(roomId);
+    if (room.participants.size >= room.maxParticipants) {
+      // Don't leave a room behind that was only created to be refused
+      if (!current) this.rooms.delete(roomId);
+      return null;
+    }
+
+    this.leaveCurrentRoom(socketId);
+    room.participants.set(socketId, participant);
 
     this.userRooms.set(socketId, roomId);
     return room;
@@ -115,23 +121,13 @@ export class RoomManager {
       room.participants.delete(socketId);
 
       // Remove empty rooms (except default room)
-      if (room.participants.size === 0 && currentRoomId !== "default") {
+      if (room.participants.size === 0 && currentRoomId !== DEFAULT_ROOM_ID) {
         this.rooms.delete(currentRoomId);
       }
     }
 
     this.userRooms.delete(socketId);
     return currentRoomId;
-  }
-
-  /**
-   * Get user's current room
-   * @param {string} socketId - Socket identifier
-   * @returns {Object|null} Room data or null
-   */
-  getUserRoom(socketId: string): RoomData | null {
-    const roomId = this.userRooms.get(socketId);
-    return roomId ? this.getRoom(roomId) : null;
   }
 
   /**
@@ -176,7 +172,7 @@ export class RoomManager {
    * @returns {Array} Array of room info
    */
   getRoomList(): RoomSummary[] {
-    return Array.from(this.rooms.values()).map((room) => ({
+    return this.getPublicRooms().map((room) => ({
       id: room.id,
       name: room.name,
       topic: room.topic,
@@ -185,6 +181,16 @@ export class RoomManager {
       createdAt: room.createdAt,
       isActive: room.isActive,
     }));
+  }
+
+  /**
+   * Rooms anyone may know about. A private room's id names its owner and is
+   * all it takes to ask for the room, so it is never listed.
+   */
+  private getPublicRooms(): RoomData[] {
+    return Array.from(this.rooms.values()).filter(
+      (room) => !isPrivateRoomId(room.id),
+    );
   }
 
   /**
@@ -216,23 +222,5 @@ export class RoomManager {
    */
   cleanup(socketId: string): void {
     this.leaveCurrentRoom(socketId);
-  }
-
-  /**
-   * Check if user is in a room
-   * @param {string} socketId - Socket identifier
-   * @returns {boolean} True if user is in a room
-   */
-  isUserInRoom(socketId: string): boolean {
-    return this.userRooms.has(socketId);
-  }
-
-  /**
-   * Get room ID for user
-   * @param {string} socketId - Socket identifier
-   * @returns {string|null} Room ID or null
-   */
-  getUserRoomId(socketId: string): string | null {
-    return this.userRooms.get(socketId) || null;
   }
 }

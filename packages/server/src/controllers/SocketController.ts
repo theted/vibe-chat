@@ -9,40 +9,42 @@ import type { MetricsService } from "@/services/MetricsService.js";
 import type { RedisClient } from "@/services/RedisClient.js";
 import { ChatAssistantHandler } from "./ChatAssistantHandler.js";
 import { setupOrchestratorEventBridge } from "./OrchestratorEventBridge.js";
-import { handleBroadcastMessage as handleBroadcastMessageEvent } from "./socketBroadcastHandler.js";
-import { handleConnection as handleConnectionEvent } from "./socketConnectionLifecycle.js";
+import { handleBroadcastMessage } from "./socketBroadcastHandler.js";
+import { handleConnection } from "./socketConnectionLifecycle.js";
 import { registerSocketConnectionEvents } from "./socketConnectionEvents.js";
 import {
   getRecentMessages as getRecentMessagesForRoom,
   sendRecentMessages as sendRecentMessagesToSocket,
 } from "./socketRecentMessages.js";
 import {
-  handleAdminSleepAIs as handleAdminSleepAIsEvent,
-  handleAdminWakeAIs as handleAdminWakeAIsEvent,
-  handleClearRoom as handleClearRoomEvent,
-  handleDisconnect as handleDisconnectEvent,
-  handleGetAIStatus as handleGetAIStatusEvent,
-  handleGetLastPrompt as handleGetLastPromptEvent,
-  handleGetRoomInfo as handleGetRoomInfoEvent,
-  handleJoinRoom as handleJoinRoomEvent,
-  handleTopicChange as handleTopicChangeEvent,
-  handleUserMessage as handleUserMessageEvent,
-  handleUserTyping as handleUserTypingEvent,
+  handleAdminSleepAIs,
+  handleAdminWakeAIs,
+  handleClearRoom,
+  handleDisconnect,
+  handleGetAIStatus,
+  handleGetLastPrompt,
+  handleGetRoomInfo,
+  handleJoinRoom,
+  handleTopicChange,
+  handleUserMessage,
+  handleUserTyping,
   type SocketHandlerContext,
 } from "./socketEventHandlers.js";
 import { transformAIServicesToParticipants } from "@/utils/aiServiceUtils.js";
 import {
   CLEAR_ROOM_COOLDOWN_MS,
+  PREVIEW_ROOM_ID,
   USER_MESSAGE_LIMITS,
 } from "@/config/serverConfig.js";
-import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
+import {
+  DEFAULT_ROOM_ID,
+  SOCKET_EVENTS,
+  isPrivateRoomId,
+} from "@ai-chat/ai-configs";
 import type {
   ActiveAIParticipant,
   ChatMessage,
   ConnectedUser,
-  JoinRoomPayload,
-  TopicChangePayload,
-  UserMessagePayload,
 } from "@/types.js";
 
 export class SocketController {
@@ -68,7 +70,7 @@ export class SocketController {
     this.chatOrchestrator = chatOrchestrator;
     this.metricsService = metricsService;
     this.messageHistory = new MessageHistoryService({ redisClient });
-    this.previewRoomId = "preview-default-room";
+    this.previewRoomId = PREVIEW_ROOM_ID;
     this.roomManager = new RoomManager();
     this.connectedUsers = new Map();
     this.rateLimiter = new RateLimiter({
@@ -104,29 +106,13 @@ export class SocketController {
     });
   }
 
-  get chatAssistantService(): ChatAssistantService | null {
-    return this.chatAssistant.service;
-  }
-
-  get chatAssistantMetadata() {
-    return this.chatAssistant.metadata;
-  }
-
-  async handleBroadcastMessage(
-    message: ChatMessage,
-    roomId: string,
-  ): Promise<void> {
-    await handleBroadcastMessageEvent(
-      this.getHandlerContext(),
-      message,
-      roomId,
-    );
+  handleBroadcastMessage(message: ChatMessage, roomId: string): Promise<void> {
+    return handleBroadcastMessage(this.getHandlerContext(), message, roomId);
   }
 
   handleConnection(socket: Socket): void {
-    handleConnectionEvent(socket, {
+    handleConnection(socket, {
       previewRoomId: this.previewRoomId,
-      roomManager: this.roomManager,
       setupSocketEvents: (clientSocket) => this.setupSocketEvents(clientSocket),
       sendRecentMessages: (clientSocket) =>
         this.sendRecentMessages(clientSocket),
@@ -134,71 +120,26 @@ export class SocketController {
   }
 
   setupSocketEvents(socket: Socket): void {
+    // Built per event, so each handler sees the current state
+    const context = () => this.getHandlerContext();
     registerSocketConnectionEvents({
       socket,
       metricsService: this.metricsService,
       getActiveAIParticipants: () => this.getActiveAIParticipants(),
       handlers: {
-        joinRoom: (data) => this.handleJoinRoom(socket, data),
-        userMessage: (data) => this.handleUserMessage(socket, data),
-        changeTopic: (data) => this.handleTopicChange(socket, data),
-        userTyping: (isTyping) => this.handleUserTyping(socket, isTyping),
-        getRoomInfo: (data) => this.handleGetRoomInfo(socket, data),
-        getAIStatus: () => this.handleGetAIStatus(socket),
-        adminWakeAIs: (data) => this.handleAdminWakeAIs(socket, data),
-        adminSleepAIs: (data) => this.handleAdminSleepAIs(socket, data),
-        clearRoom: () => this.handleClearRoom(socket),
-        getLastPrompt: () => this.handleGetLastPrompt(socket),
-        disconnect: () => this.handleDisconnect(socket),
+        joinRoom: (data) => handleJoinRoom(context(), socket, data),
+        userMessage: (data) => handleUserMessage(context(), socket, data),
+        changeTopic: (data) => handleTopicChange(context(), socket, data),
+        userTyping: (isTyping) => handleUserTyping(context(), socket, isTyping),
+        getRoomInfo: () => handleGetRoomInfo(context(), socket),
+        getAIStatus: () => handleGetAIStatus(context(), socket),
+        adminWakeAIs: () => handleAdminWakeAIs(context(), socket),
+        adminSleepAIs: () => handleAdminSleepAIs(context(), socket),
+        clearRoom: () => handleClearRoom(context(), socket),
+        getLastPrompt: () => handleGetLastPrompt(context(), socket),
+        disconnect: () => handleDisconnect(context(), socket),
       },
     });
-  }
-
-  handleJoinRoom(socket: Socket, data: JoinRoomPayload): void {
-    handleJoinRoomEvent(this.getHandlerContext(), socket, data);
-  }
-
-  async handleUserMessage(
-    socket: Socket,
-    data: UserMessagePayload,
-  ): Promise<void> {
-    await handleUserMessageEvent(this.getHandlerContext(), socket, data);
-  }
-
-  handleUserTyping(socket: Socket, isTyping: boolean): void {
-    handleUserTypingEvent(this.getHandlerContext(), socket, isTyping);
-  }
-
-  handleTopicChange(socket: Socket, data: TopicChangePayload): void {
-    handleTopicChangeEvent(this.getHandlerContext(), socket, data);
-  }
-
-  handleGetRoomInfo(socket: Socket, _data: unknown): void {
-    handleGetRoomInfoEvent(this.getHandlerContext(), socket);
-  }
-
-  handleGetAIStatus(socket: Socket): void {
-    handleGetAIStatusEvent(this.getHandlerContext(), socket);
-  }
-
-  handleAdminWakeAIs(socket: Socket, _data: unknown): void {
-    handleAdminWakeAIsEvent(this.getHandlerContext(), socket);
-  }
-
-  handleAdminSleepAIs(socket: Socket, _data: unknown): void {
-    handleAdminSleepAIsEvent(this.getHandlerContext(), socket);
-  }
-
-  async handleClearRoom(socket: Socket): Promise<void> {
-    await handleClearRoomEvent(this.getHandlerContext(), socket);
-  }
-
-  handleGetLastPrompt(socket: Socket): void {
-    handleGetLastPromptEvent(this.getHandlerContext(), socket);
-  }
-
-  handleDisconnect(socket: Socket): void {
-    handleDisconnectEvent(this.getHandlerContext(), socket);
   }
 
   getActiveAIParticipants(): ActiveAIParticipant[] {
@@ -209,7 +150,7 @@ export class SocketController {
     this.io.emit(SOCKET_EVENTS.AI_PARTICIPANTS, this.getActiveAIParticipants());
   }
 
-  async getRecentMessages(roomId = "default"): Promise<ChatMessage[]> {
+  getRecentMessages(roomId = DEFAULT_ROOM_ID): Promise<ChatMessage[]> {
     return getRecentMessagesForRoom(
       this.messageHistory,
       this.chatOrchestrator,
@@ -217,29 +158,42 @@ export class SocketController {
     );
   }
 
-  async sendRecentMessages(socket: Socket, roomId = "default"): Promise<void> {
+  /**
+   * Send a room's history to a socket, unless the socket has moved on while
+   * it was being read. A socket that has not joined is previewing the main
+   * room.
+   */
+  async sendRecentMessages(
+    socket: Socket,
+    roomId = DEFAULT_ROOM_ID,
+  ): Promise<void> {
     await sendRecentMessagesToSocket(socket, roomId, {
       messageHistory: this.messageHistory,
       chatOrchestrator: this.chatOrchestrator,
       roomManager: this.roomManager,
       getActiveAIParticipants: () => this.getActiveAIParticipants(),
+      isStillWanted: () =>
+        (this.connectedUsers.get(socket.id)?.roomId ?? DEFAULT_ROOM_ID) ===
+        roomId,
     });
   }
 
+  /**
+   * Public: served unauthenticated at /api/stats, so private rooms (whose
+   * ids name their owners) are left out of the per-room list.
+   */
   getStats() {
+    const orchestrator = this.chatOrchestrator.getStatus();
     return {
       connectedUsers: this.connectedUsers.size,
       rooms: this.roomManager.getStats(),
-      orchestrator: this.chatOrchestrator.getStatus(),
+      orchestrator: {
+        ...orchestrator,
+        rooms: orchestrator.rooms.filter(
+          ({ roomId }) => !isPrivateRoomId(roomId),
+        ),
+      },
     };
-  }
-
-  async triggerChatAssistant(payload: {
-    roomId: string;
-    content: string;
-    origin?: Record<string, unknown>;
-  }): Promise<void> {
-    return this.chatAssistant.trigger(payload);
   }
 
   private getHandlerContext(): SocketHandlerContext {
