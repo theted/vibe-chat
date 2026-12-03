@@ -112,6 +112,13 @@ export const useSlashCommands = ({
         );
         return "rejected";
       }
+      if (command.kind === "with-text") {
+        showToast(
+          `/${command.name} takes no text. Send it on its own.`,
+          "error",
+        );
+        return "rejected";
+      }
       emit(
         command.name === "clear"
           ? SOCKET_EVENTS.CLEAR_ROOM

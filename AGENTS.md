@@ -128,7 +128,9 @@ per `ROOM_COOLDOWN_MS`.
 Typed in the composer, run on the server for the sender's room, and never
 posted as messages. The list lives in `packages/client/src/config/slashCommands.ts`
 (the composer shows it on `/`); `useSlashCommands` sends them and handles
-the replies, `socketCommandHandlers.ts` runs them.
+the replies, `socketCommandHandlers.ts` runs them. A command runs only on
+its own: `/clear some text` or an unknown `/word` is refused with a toast
+and stays in the composer.
 
 - `/clear` (`CLEAR_ROOM`): any joined user. `ChatOrchestrator.clearRoom`
   forgets the room's context window, digest, queued replies and recorded

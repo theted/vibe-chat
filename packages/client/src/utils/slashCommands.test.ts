@@ -13,6 +13,17 @@ describe("parseSlashCommand", () => {
     });
   });
 
+  it("flags a known command followed by text", () => {
+    expect(parseSlashCommand("/clear some text")).toEqual({
+      kind: "with-text",
+      name: "clear",
+    });
+    expect(parseSlashCommand("/debug\nwhy")).toEqual({
+      kind: "with-text",
+      name: "debug",
+    });
+  });
+
   it("flags a slash word it doesn't know", () => {
     expect(parseSlashCommand("/shrug me")).toEqual({
       kind: "unknown",

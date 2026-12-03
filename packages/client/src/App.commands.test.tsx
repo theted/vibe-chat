@@ -108,6 +108,17 @@ vi.mock("./components/ChatView", () => ({
       </button>
       <button
         type="button"
+        data-testid="command-clear-text"
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(
+            onSendMessage("/clear the typo"),
+          );
+        }}
+      >
+        Clear with text
+      </button>
+      <button
+        type="button"
         data-testid="send-message"
         onClick={(event) => {
           event.currentTarget.dataset.sent = String(onSendMessage("hello"));
@@ -259,6 +270,17 @@ describe("App command handling", () => {
     fireEvent.click(screen.getByTestId("command-unknown"));
 
     expect(emitMock).not.toHaveBeenCalled();
+  });
+
+  it("runs /clear only on its own", async () => {
+    render(<App />);
+    await joinRoomWithMessages();
+    emitMock.mockClear();
+
+    fireEvent.click(screen.getByTestId("command-clear-text"));
+
+    expect(emitMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("command-clear-text").dataset.sent).toBe("false");
   });
 
   it("keeps an unknown command in the composer, and clears the rest", async () => {
