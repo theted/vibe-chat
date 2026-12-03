@@ -95,32 +95,33 @@ const App = () => {
   useMessagePersistence(messages, setMessages, isJoined);
 
   // Socket events - consume returned helpers to avoid duplicate implementations
-  const { sendMessage, joinRoom, startTyping, stopTyping } = useSocketEvents({
-    on,
-    off,
-    emit,
-    setConnectionStatus,
-    setIsJoined,
-    setRoomInfo,
-    setParticipants,
-    setAiParticipants,
-    setMessages,
-    setTypingUsers,
-    setTypingAIs,
-    setAiStatusByRoom,
-    setError,
-    setIsAuthLoading,
-    setHasSavedUsername,
-    setPreviewMessages,
-    setPreviewParticipants,
-    setPreviewAiParticipants,
-    isJoinedRef,
-    previewMessagesRef,
-    previewParticipantsRef,
-    previewAiParticipantsRef,
-    usernameRef,
-    showToast,
-  });
+  const { sendMessage, joinRoom, startTyping, stopTyping, rejectedDraft } =
+    useSocketEvents({
+      on,
+      off,
+      emit,
+      setConnectionStatus,
+      setIsJoined,
+      setRoomInfo,
+      setParticipants,
+      setAiParticipants,
+      setMessages,
+      setTypingUsers,
+      setTypingAIs,
+      setAiStatusByRoom,
+      setError,
+      setIsAuthLoading,
+      setHasSavedUsername,
+      setPreviewMessages,
+      setPreviewParticipants,
+      setPreviewAiParticipants,
+      isJoinedRef,
+      previewMessagesRef,
+      previewParticipantsRef,
+      previewAiParticipantsRef,
+      usernameRef,
+      showToast,
+    });
 
   const { runCommand, lastPrompt, promptViewer } = useSlashCommands({
     on,
@@ -230,9 +231,14 @@ const App = () => {
     restart();
   };
 
-  const handleSendMessage = (content: string, replyToMessageId?: string) => {
-    if (runCommand(content)) return;
-    sendMessage(content, replyToMessageId);
+  /** False when the composer should keep the draft (a refused command). */
+  const handleSendMessage = (
+    content: string,
+    replyToMessageId?: string,
+  ): boolean => {
+    const outcome = runCommand(content);
+    if (outcome === "none") sendMessage(content, replyToMessageId);
+    return outcome !== "rejected";
   };
 
   return (
@@ -257,6 +263,7 @@ const App = () => {
           onJoin={handleJoinRoom}
           onUsernameChange={setUsername}
           onSendMessage={handleSendMessage}
+          rejectedDraft={rejectedDraft}
           onTypingStart={startTyping}
           onTypingStop={stopTyping}
           onModelSelect={selectModel}

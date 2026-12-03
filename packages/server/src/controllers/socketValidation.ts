@@ -7,13 +7,13 @@
 import {
   DEFAULT_ROOM_ID,
   MAX_PRIVATE_ROOM_AIS,
+  MESSAGE_MAX_LENGTH,
   getPrivateRoomAiIds,
   getPrivateRoomOwner,
   isPrivateRoomId,
 } from "@ai-chat/ai-configs";
 
 import {
-  MESSAGE_MAX_LENGTH,
   RESERVED_ROOM_IDS,
   ROOM_ID_MAX_LENGTH,
   USERNAME_MAX_LENGTH,

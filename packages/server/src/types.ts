@@ -143,4 +143,3 @@ export type UserMessagePayload = {
   /** The message this one quote-replies to. */
   replyToMessageId?: string;
 };
-

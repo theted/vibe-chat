@@ -5,7 +5,7 @@
  * wires them to the component state and socket lifecycle.
  */
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_ROOM_ID, SOCKET_EVENTS } from "@ai-chat/ai-configs";
 import { ERROR_BANNER_DURATION_MS } from "@/constants/chat";
 import { LOCAL_STORAGE_MESSAGES_LIMIT } from "@/constants/storage";
@@ -28,6 +28,7 @@ import type {
   ConnectionStatus,
   RoomInfo,
   Participant,
+  RejectedDraft,
   TypingUser,
   TypingAI,
 } from "@/types";
@@ -35,6 +36,9 @@ import type { AiParticipant } from "@/config/aiParticipants";
 
 type StateSetter<T> = React.Dispatch<React.SetStateAction<T>>;
 type ShowToast = (message: string, type?: string) => void;
+
+// The server's error code for a message refused by the rate limit
+const RATE_LIMITED_CODE = "RATE_LIMITED";
 
 export interface JoinRoomOptions {
   /** Private room being left for this one; its transcript seeds an empty room */
@@ -109,6 +113,12 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   /** The room this client is in, or is on its way into. */
   const currentRoomIdRef = useRef<string>(DEFAULT_ROOM_ID);
   const isJoinPendingRef = useRef(false);
+  // The composer clears on send, so a message the server refuses for the
+  // rate limit is handed back from here
+  const lastSentRef = useRef<string | null>(null);
+  const [rejectedDraft, setRejectedDraft] = useState<RejectedDraft | null>(
+    null,
+  );
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -231,7 +241,12 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
           setIsAuthLoading(false);
           if (!isJoinedRef.current) setHasSavedUsername(false);
         }
-        const typedData = data as { message?: string };
+        const typedData = data as { message?: string; code?: string };
+        if (typedData?.code === RATE_LIMITED_CODE && lastSentRef.current) {
+          const content = lastSentRef.current;
+          lastSentRef.current = null;
+          setRejectedDraft({ content, rejectedAt: Date.now() });
+        }
         if (typedData?.message) {
           showError(typedData.message);
           showToast(typedData.message, "error");
@@ -255,6 +270,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
 
   const sendMessage = useCallback(
     (content: string, replyToMessageId?: string) => {
+      lastSentRef.current = content;
       emit(SOCKET_EVENTS.USER_MESSAGE, { content, replyToMessageId });
     },
     [emit],
@@ -297,5 +313,6 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     joinRoom,
     startTyping,
     stopTyping,
+    rejectedDraft,
   };
 };

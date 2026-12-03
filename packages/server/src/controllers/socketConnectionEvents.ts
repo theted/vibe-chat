@@ -2,10 +2,7 @@ import type { Socket } from "socket.io";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 
 import type { MetricsService } from "@/services/MetricsService.js";
-import type {
-  ActiveAIParticipant,
-  UserMessagePayload,
-} from "@/types.js";
+import type { ActiveAIParticipant, UserMessagePayload } from "@/types.js";
 import { registerDashboardEvents } from "./socketDashboardEvents.js";
 
 type SocketConnectionEventHandlers = {

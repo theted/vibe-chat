@@ -9,7 +9,7 @@ import type { Message } from "@/types";
 
 export const useQuoteReply = (
   messagesById: Map<string, Message>,
-  onSendMessage: (content: string, replyToMessageId?: string) => void,
+  onSendMessage: (content: string, replyToMessageId?: string) => boolean,
 ) => {
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const replyingTo = replyToId ? (messagesById.get(replyToId) ?? null) : null;
@@ -20,13 +20,12 @@ export const useQuoteReply = (
   );
   const cancelReply = useCallback(() => setReplyToId(null), []);
   const sendMessage = useCallback(
-    (content: string) => {
-      if (replyingTo) {
-        onSendMessage(content, replyingTo.id);
-        setReplyToId(null);
-      } else {
-        onSendMessage(content);
-      }
+    (content: string): boolean => {
+      if (!replyingTo) return onSendMessage(content);
+      // A refused message keeps its reply target along with its text
+      const isSent = onSendMessage(content, replyingTo.id);
+      if (isSent) setReplyToId(null);
+      return isSent;
     },
     [onSendMessage, replyingTo],
   );

@@ -44,7 +44,6 @@ export const MAX_ROOM_PARTICIPANTS = 50;
 
 // Validation limits
 export const USERNAME_MAX_LENGTH = 50;
-export const MESSAGE_MAX_LENGTH = 1000;
 // Room for a private group id: the owner's name plus MAX_PRIVATE_ROOM_AIS ids
 export const ROOM_ID_MAX_LENGTH = 2048;
 
