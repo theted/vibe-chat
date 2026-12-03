@@ -7,8 +7,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_ROOM_ID, SOCKET_EVENTS } from "@ai-chat/ai-configs";
-import { ERROR_BANNER_DURATION_MS } from "@/constants/chat";
-import { LOCAL_STORAGE_MESSAGES_LIMIT } from "@/constants/storage";
+import {
+  ERROR_BANNER_DURATION_MS,
+  MAX_LOADED_MESSAGES,
+} from "@/constants/chat";
 import { CONNECTION_STATUS_EVENT } from "@/services/SocketService";
 import {
   createConnectionStatusHandler,
@@ -183,9 +185,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       [SOCKET_EVENTS.ROOM_JOINED]: createRoomJoinedHandler(roomJoinState),
       [SOCKET_EVENTS.NEW_MESSAGE]: inRoom((data: unknown) => {
         const message = data as Message;
-        setMessages((prev) =>
-          [...prev, message].slice(-LOCAL_STORAGE_MESSAGES_LIMIT),
-        );
+        setMessages((prev) => [...prev, message].slice(-MAX_LOADED_MESSAGES));
       }),
       // The server pushes the roster when a model drops out (failed health
       // check), so the sidebar stops offering it

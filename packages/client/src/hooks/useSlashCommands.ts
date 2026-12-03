@@ -12,10 +12,8 @@ import {
   type RoomClearedPayload,
   type WirePromptRecord,
 } from "@ai-chat/ai-configs";
-import { STORAGE_KEYS } from "@/constants/storage";
 import { useModal } from "@/hooks/useModal";
 import { formatCommandList, parseSlashCommand } from "@/utils/slashCommands";
-import { removeStorageItem } from "@/utils/storage";
 import type { Message } from "@/types";
 
 type StateSetter<T> = React.Dispatch<React.SetStateAction<T>>;
@@ -65,7 +63,6 @@ export const useSlashCommands = ({
     const handleRoomCleared = (data: unknown) => {
       const payload = data as RoomClearedPayload;
       if (payload.roomId === DEFAULT_ROOM_ID) setPreviewMessages([]);
-      removeStorageItem(STORAGE_KEYS.MESSAGES);
       setMessages(isJoinedRef.current ? [clearedNotice(payload)] : []);
     };
 

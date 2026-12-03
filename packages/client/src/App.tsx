@@ -17,7 +17,6 @@ import { useSocketEvents } from "./hooks/useSocketEvents";
 import type { AIStatusByRoom } from "./hooks/socketEventHandlers";
 import { useTheme } from "./hooks/useTheme";
 import { useToasts } from "./hooks/useToasts";
-import { useMessagePersistence } from "./hooks/useMessagePersistence";
 import { usePreviewState } from "./hooks/usePreviewState";
 import ToastContainer from "./components/ToastContainer";
 import ChatView from "./components/ChatView";
@@ -29,7 +28,7 @@ import {
   removeStorageItem,
   setStorageItem,
 } from "./utils/storage";
-import { STORAGE_KEYS } from "./constants/storage";
+import { LEGACY_TRANSCRIPT_KEY, STORAGE_KEYS } from "./constants/storage";
 import type {
   Message,
   ConnectionStatus,
@@ -92,8 +91,6 @@ const App = () => {
     isJoinedRef.current = isJoined;
   }, [isJoined]);
 
-  useMessagePersistence(messages, setMessages, isJoined);
-
   // Socket events - consume returned helpers to avoid duplicate implementations
   const { sendMessage, joinRoom, startTyping, stopTyping, rejectedDraft } =
     useSocketEvents({
@@ -135,6 +132,7 @@ const App = () => {
 
   // Load saved username on mount
   useEffect(() => {
+    removeStorageItem(LEGACY_TRANSCRIPT_KEY);
     const saved = getStorageItem(STORAGE_KEYS.USERNAME);
     if (saved) {
       setUsername(saved);

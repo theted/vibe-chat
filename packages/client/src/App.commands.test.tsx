@@ -185,20 +185,19 @@ describe("App command handling", () => {
   };
 
   it("has the server clear the room, and empties it when told", async () => {
-    const storedMessages: Message[] = [
+    const serverMessages: Message[] = [
       {
         id: "1",
-        content: "Stored message",
+        content: "Earlier message",
         sender: "test",
         senderType: "user",
         timestamp: Date.now(),
       },
     ];
-    localStorage.setItem("ai-chat-messages", JSON.stringify(storedMessages));
 
     render(<App />);
 
-    await joinRoomWithMessages(storedMessages);
+    await joinRoomWithMessages(serverMessages);
 
     await waitFor(() => {
       expect(screen.getByTestId("message-count")).toHaveTextContent("1");
@@ -226,9 +225,31 @@ describe("App command handling", () => {
       );
     });
     expect(screen.getByTestId("message-count")).toHaveTextContent("1");
-    expect(localStorage.getItem("ai-chat-messages")).not.toContain(
-      "Stored message",
+  });
+
+  // The cache kept every room, private chats included, under one key and
+  // every connect overwrote it anyway (dropped 2026-12-03)
+  it("keeps no transcript in localStorage, and deletes an old one", async () => {
+    localStorage.setItem(
+      "ai-chat-messages",
+      JSON.stringify([{ id: "old", content: "private words" }]),
     );
+
+    render(<App />);
+    await joinRoomWithMessages([
+      {
+        id: "1",
+        content: "From the server",
+        sender: "test",
+        senderType: "user",
+        timestamp: Date.now(),
+      },
+    ]);
+
+    expect(screen.getByTestId("last-message")).toHaveTextContent(
+      "From the server",
+    );
+    expect(localStorage.getItem("ai-chat-messages")).toBeNull();
   });
 
   it("shows the server's answer to /debug in the prompt viewer", async () => {

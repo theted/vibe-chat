@@ -1,7 +1,12 @@
-export const LOCAL_STORAGE_MESSAGES_LIMIT = 80;
-
 export const STORAGE_KEYS = {
   THEME: "ai-chat-theme",
-  MESSAGES: "ai-chat-messages",
   USERNAME: "ai-chat-username",
 } as const;
+
+/**
+ * Where the transcript used to be cached, one key for every room, so a
+ * private chat could linger there. Every connect overwrote it with server
+ * history anyway; the cache was dropped on 2026-12-03 and the app deletes
+ * what an older version left behind.
+ */
+export const LEGACY_TRANSCRIPT_KEY = "ai-chat-messages";
