@@ -120,8 +120,9 @@ causes: the mentioned model failed or timed out, a handle matched nobody, or
 nobody picked the message up. The server's `ChatAssistantHandler.handOffUnanswered`
 then has @Chat post one templated line (no model call) that quotes the message
 and @mentions the AI taking over. That mention is what schedules the AI's
-reply. Asleep rooms are left alone, and each room gets at most one hand-off
-per `ROOM_COOLDOWN_MS`.
+reply. Asleep rooms are left alone, there is no hand-off while @Chat is off
+or failed to start (`ChatAssistantService.isReady`), and each room gets at
+most one hand-off per `ROOM_COOLDOWN_MS`.
 
 ## Slash commands
 
