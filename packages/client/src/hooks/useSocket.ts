@@ -1,5 +1,8 @@
 /**
  * useSocket Hook - React hook for Socket.IO integration
+ *
+ * Listeners added through one hook instance are removed when it unmounts.
+ * Several listeners may share an event: each is tracked on its own.
  */
 
 import { useEffect, useCallback, useRef } from "react";
@@ -7,100 +10,43 @@ import socketService from "@/services/SocketService.ts";
 
 type EventCallback = (...args: unknown[]) => void;
 
+/** Whether the shared socket is connected right now (for initial state). */
+export const isSocketConnected = (): boolean => socketService.isConnected();
+
 export const useSocket = (serverUrl: string) => {
-  const listenersRef = useRef<Map<string, EventCallback>>(new Map());
+  const listenersRef = useRef<Map<string, Set<EventCallback>>>(new Map());
 
   useEffect(() => {
-    console.log("🔌 useSocket: Connecting to", serverUrl);
-    // Connect to server
     socketService.connect(serverUrl);
-
-    // Cleanup on unmount
-    return () => {
-      console.log("🔌 useSocket: Cleaning up listeners");
-      // Remove all listeners added by this hook instance
-      for (const [event, callback] of listenersRef.current) {
-        socketService.off(event, callback);
-      }
-      listenersRef.current.clear();
-    };
   }, [serverUrl]);
 
-  const on = useCallback((event: string, callback: EventCallback) => {
-    console.log("🔌 useSocket: Adding listener for", event);
-    // Remove existing listener for this event if any
-    const existingCallback = listenersRef.current.get(event);
-    if (existingCallback) {
-      socketService.off(event, existingCallback);
-    }
+  useEffect(() => {
+    const listeners = listenersRef.current;
+    return () => {
+      for (const [event, callbacks] of listeners) {
+        callbacks.forEach((callback) => socketService.off(event, callback));
+      }
+      listeners.clear();
+    };
+  }, []);
 
-    // Add new listener
+  const on = useCallback((event: string, callback: EventCallback) => {
+    const listeners = listenersRef.current;
+    if (!listeners.has(event)) listeners.set(event, new Set());
+    listeners.get(event)?.add(callback);
     socketService.on(event, callback);
-    listenersRef.current.set(event, callback);
   }, []);
 
   const off = useCallback((event: string, callback: EventCallback) => {
+    listenersRef.current.get(event)?.delete(callback);
     socketService.off(event, callback);
-    const existing = listenersRef.current.get(event);
-    if (existing === callback) {
-      listenersRef.current.delete(event);
-    }
   }, []);
 
   const emit = useCallback((event: string, data?: unknown) => {
     socketService.emit(event, data);
   }, []);
 
-  const joinRoom = useCallback((username: string, roomId?: string) => {
-    socketService.joinRoom(username, roomId);
-  }, []);
+  const restart = useCallback(() => socketService.restart(), []);
 
-  const sendMessage = useCallback((content: string) => {
-    socketService.sendMessage(content);
-  }, []);
-
-  const changeTopic = useCallback((topic: string) => {
-    socketService.changeTopic(topic);
-  }, []);
-
-  const getRoomInfo = useCallback(() => {
-    socketService.getRoomInfo();
-  }, []);
-
-  const getAIStatus = useCallback(() => {
-    socketService.getAIStatus();
-  }, []);
-
-  const adminWakeAIs = useCallback(() => {
-    socketService.adminWakeAIs();
-  }, []);
-
-  const adminSleepAIs = useCallback(() => {
-    socketService.adminSleepAIs();
-  }, []);
-
-  const startTyping = useCallback(() => {
-    socketService.startTyping();
-  }, []);
-
-  const stopTyping = useCallback(() => {
-    socketService.stopTyping();
-  }, []);
-
-  return {
-    on,
-    off,
-    emit,
-    joinRoom,
-    sendMessage,
-    changeTopic,
-    getRoomInfo,
-    getAIStatus,
-    adminWakeAIs,
-    adminSleepAIs,
-    startTyping,
-    stopTyping,
-    isConnected: socketService.isConnected(),
-    socketId: socketService.getSocketId(),
-  };
+  return { on, off, emit, restart };
 };

@@ -10,22 +10,19 @@ import {
   type FormEvent,
 } from "react";
 import { DEFAULT_ROOM_ID } from "@ai-chat/ai-configs";
-import { useSocket } from "./hooks/useSocket";
+import { isSocketConnected, useSocket } from "./hooks/useSocket";
 import { usePrivateConversation } from "./hooks/usePrivateConversation";
 import { useSlashCommands } from "./hooks/useSlashCommands";
 import { useSocketEvents } from "./hooks/useSocketEvents";
 import type { AIStatusByRoom } from "./hooks/socketEventHandlers";
 import { useTheme } from "./hooks/useTheme";
 import { useToasts } from "./hooks/useToasts";
-import { useScrollToBottom } from "./hooks/useScrollToBottom";
 import { useMessagePersistence } from "./hooks/useMessagePersistence";
 import { usePreviewState } from "./hooks/usePreviewState";
-import { useChatAutoScroll } from "./hooks/useChatAutoScroll";
 import ToastContainer from "./components/ToastContainer";
 import ChatView from "./components/ChatView";
 import LoadingOverlay from "./components/LoadingOverlay";
 import PromptViewerModal from "./components/PromptViewerModal";
-import { ThemeContext } from "./context/ThemeContext";
 import { AUTH_LOADING_TIMEOUT_MS, SERVER_URL } from "./constants/chat";
 import {
   getStorageItem,
@@ -43,22 +40,24 @@ import type {
 } from "./types";
 import type { AiParticipant } from "./config/aiParticipants";
 
+const INITIAL_ROOM_INFO: RoomInfo = { topic: "General discussion" };
+
 const App = () => {
   // Core state
   const [username, setUsername] = useState("");
   const [isJoined, setIsJoined] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>({
-    connected: false,
-  });
+  // Seeded from the shared socket: coming back from the dashboard, it is
+  // already connected and no "connect" event will come to say so
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>(
+    () => ({ connected: isSocketConnected() }),
+  );
   const [typingUsers, setTypingUsers] = useState<TypingUser[]>([]);
   const [typingAIs, setTypingAIs] = useState<TypingAI[]>([]);
   const [aiStatusByRoom, setAiStatusByRoom] = useState<AIStatusByRoom>({});
   const [hasSavedUsername, setHasSavedUsername] = useState(false);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
-  const [roomInfo, setRoomInfo] = useState<RoomInfo>({
-    topic: "General discussion",
-  });
+  const [roomInfo, setRoomInfo] = useState<RoomInfo>(INITIAL_ROOM_INFO);
   const [error, setError] = useState<string | null>(null);
   const [participants, setParticipants] = useState<Participant[]>([]);
   // null until the server reports; see usePreviewState for why [] differs
@@ -67,9 +66,9 @@ const App = () => {
   );
 
   // Hooks
-  const { theme, setTheme, toggleTheme } = useTheme();
+  const { theme, toggleTheme } = useTheme();
   const { toasts, showToast } = useToasts();
-  const { on, off, emit } = useSocket(SERVER_URL);
+  const { on, off, emit, restart } = useSocket(SERVER_URL);
   const {
     setPreviewMessages,
     previewParticipants,
@@ -82,8 +81,6 @@ const App = () => {
   } = usePreviewState();
 
   // Refs
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const messagesContainerRef = useRef<HTMLDivElement>(null);
   const usernameRef = useRef("");
   const isJoinedRef = useRef(false);
 
@@ -94,11 +91,6 @@ const App = () => {
   useEffect(() => {
     isJoinedRef.current = isJoined;
   }, [isJoined]);
-
-  const { showScrollButton, scrollToBottom } = useScrollToBottom(
-    messagesContainerRef,
-    messagesEndRef,
-  );
 
   useMessagePersistence(messages, setMessages, isJoined);
 
@@ -151,8 +143,10 @@ const App = () => {
     }
   }, []);
 
-  // Auto-join when connected with saved username
-  // joinRoom from useSocketEvents already sets isAuthLoading
+  // Join with the saved name once connected, and rejoin after a dropped
+  // connection - into the room the user was in, so a private chat stays
+  // private instead of the next message landing in the main room
+  const lastRoomId = roomInfo.roomId ?? DEFAULT_ROOM_ID;
   useEffect(() => {
     if (
       hasSavedUsername &&
@@ -160,13 +154,14 @@ const App = () => {
       !isJoined &&
       username
     ) {
-      joinRoom(username, DEFAULT_ROOM_ID);
+      joinRoom(username, lastRoomId);
     }
   }, [
     connectionStatus.connected,
     hasSavedUsername,
     isJoined,
     joinRoom,
+    lastRoomId,
     username,
   ]);
 
@@ -185,8 +180,6 @@ const App = () => {
     );
     return () => clearTimeout(timer);
   }, [isAuthLoading]);
-
-  useChatAutoScroll(messagesEndRef, messages, showScrollButton, isJoined);
 
   // Switching rooms must not carry the previous room's transcript across
   const resetConversationView = useCallback(() => {
@@ -211,28 +204,30 @@ const App = () => {
   });
 
   // Handlers
+  // The join is sent here only: the saved-name flag is set when the server
+  // answers ROOM_JOINED, so the auto-join effect above doesn't send a second
   const handleJoinRoom = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (username.trim()) {
       setStorageItem(STORAGE_KEYS.USERNAME, username.trim());
-      setHasSavedUsername(true);
       joinRoom(username.trim(), DEFAULT_ROOM_ID);
     }
   };
 
+  // The server keeps a socket in its room until it disconnects, so logging
+  // out reconnects as a guest; otherwise the room's messages kept arriving
   const handleLogout = () => {
     removeStorageItem(STORAGE_KEYS.USERNAME);
     setUsername("");
     setIsJoined(false);
-    setMessages(
-      previewMessagesRef.current.length > 0
-        ? [...previewMessagesRef.current]
-        : [],
-    );
+    setRoomInfo(INITIAL_ROOM_INFO);
+    setMessages([...previewMessagesRef.current]);
     setTypingUsers([]);
     setTypingAIs([]);
+    setError(null);
     setHasSavedUsername(false);
     setIsAuthLoading(false);
+    restart();
   };
 
   const handleSendMessage = (content: string, replyToMessageId?: string) => {
@@ -241,7 +236,7 @@ const App = () => {
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
+    <>
       <LoadingOverlay visible={isAuthLoading} />
       {!isAuthLoading && (
         <ChatView
@@ -258,8 +253,6 @@ const App = () => {
           aiStatus={
             aiStatusByRoom[(isJoined && roomInfo.roomId) || DEFAULT_ROOM_ID]
           }
-          showScrollButton={showScrollButton}
-          onScrollToBottom={scrollToBottom}
           onLogout={handleLogout}
           onJoin={handleJoinRoom}
           onUsernameChange={setUsername}
@@ -272,8 +265,6 @@ const App = () => {
           privateChatAis={privateChatAis}
           privateRoster={privateRoster}
           error={error}
-          messagesEndRef={messagesEndRef}
-          messagesContainerRef={messagesContainerRef}
           aiParticipants={isJoined ? aiParticipants : previewAiParticipants}
         />
       )}
@@ -284,7 +275,7 @@ const App = () => {
         onClose={promptViewer.close}
       />
       <ToastContainer toasts={toasts} />
-    </ThemeContext.Provider>
+    </>
   );
 };
 

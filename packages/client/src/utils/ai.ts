@@ -4,10 +4,9 @@
  * @ai-chat/ai-configs directly, so the client has one wrapper to adjust.
  *
  * Only normalizeAliasKey (strict: lowercase alphanumerics) is re-exported.
- * @ai-chat/ai-configs also exports a normalizeAlias that keeps hyphens and is
- * NOT interchangeable with it, so this module deliberately does not alias one
- * to the other — same-named, differently-behaving helpers one import apart is
- * a trap callers kept falling into.
+ * The hyphen-keeping key for the mention mappings stays inside ai-configs
+ * (normalizeMappingKey) since 2026-12-02; it used to be exported as
+ * normalizeAlias, a name the strict variant has everywhere else.
  *
  * Note: resolveEmoji here deliberately differs from the @ai-chat/ai-configs
  * version — the client variant does prefix matching over the UI emoji

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { BrowserRouter } from "react-router-dom";
 import ChatView from "./ChatView";
-import type { RefObject, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { AiParticipant } from "@/config/aiParticipants";
 
 const { mockDefaultAiParticipants } = vi.hoisted(() => ({
@@ -135,8 +135,6 @@ describe("ChatView Component", () => {
     ],
     typingUsers: [],
     typingAIs: [],
-    showScrollButton: false,
-    onScrollToBottom: vi.fn(),
     onLogout: vi.fn(),
     onJoin: vi.fn(),
     onUsernameChange: vi.fn(),
@@ -145,8 +143,6 @@ describe("ChatView Component", () => {
     onTypingStop: vi.fn(),
     onModelSelect: vi.fn(),
     error: null,
-    messagesEndRef: { current: null } as RefObject<HTMLDivElement | null>,
-    messagesContainerRef: { current: null } as RefObject<HTMLDivElement | null>,
   };
 
   describe("private chat", () => {
@@ -324,23 +320,47 @@ describe("ChatView Component", () => {
   });
 
   describe("scroll button", () => {
-    it("should show scroll button when showScrollButton is true", () => {
-      const props = { ...defaultProps, showScrollButton: true };
-      renderWithRouter(<ChatView {...props} />);
-      const scrollButton = screen
-        .getByTestId("icon-arrow-down")
-        .closest("button");
-      expect(scrollButton).toBeInTheDocument();
+    /** Scroll the transcript to `scrollTop` within a 1000px-tall history. */
+    const scrollTranscript = (scrollTop: number) => {
+      const transcript = screen
+        .getAllByTestId("chat-message")[0]
+        .closest(".overflow-y-auto") as HTMLElement;
+      Object.defineProperties(transcript, {
+        scrollHeight: { configurable: true, value: 1000 },
+        clientHeight: { configurable: true, value: 300 },
+        scrollTop: { configurable: true, value: scrollTop, writable: true },
+      });
+      fireEvent.scroll(transcript);
+    };
+    const jumpButton = () =>
+      screen.queryByRole("button", { name: "Jump to latest message" });
+
+    it("appears once the reader scrolls away from the latest message", () => {
+      renderWithRouter(<ChatView {...defaultProps} />);
+      expect(jumpButton()).not.toBeInTheDocument();
+
+      scrollTranscript(0);
+
+      expect(jumpButton()).toBeInTheDocument();
     });
 
-    it("should call onScrollToBottom when scroll button clicked", () => {
-      const props = { ...defaultProps, showScrollButton: true };
-      renderWithRouter(<ChatView {...props} />);
-      const scrollButton = screen
-        .getByTestId("icon-arrow-down")
-        .closest("button");
-      fireEvent.click(scrollButton!);
-      expect(defaultProps.onScrollToBottom).toHaveBeenCalledTimes(1);
+    it("stays hidden near the bottom", () => {
+      renderWithRouter(<ChatView {...defaultProps} />);
+
+      scrollTranscript(650);
+
+      expect(jumpButton()).not.toBeInTheDocument();
+    });
+
+    it("scrolls to the latest message when clicked", () => {
+      const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
+      renderWithRouter(<ChatView {...defaultProps} />);
+      scrollTranscript(0);
+      scrollIntoView.mockClear();
+
+      fireEvent.click(jumpButton()!);
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth" });
     });
   });
 

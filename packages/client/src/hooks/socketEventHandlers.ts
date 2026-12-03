@@ -5,7 +5,7 @@
  * a callback suitable for `socket.on(event, callback)`.
  */
 
-import { isPrivateRoomId } from "@ai-chat/ai-configs";
+import { DEFAULT_ROOM_ID, isPrivateRoomId } from "@ai-chat/ai-configs";
 import { LOCAL_STORAGE_MESSAGES_LIMIT } from "@/constants/storage";
 import { normalizeAliasKey, resolveEmoji } from "@/utils/ai";
 import type {
@@ -41,17 +41,46 @@ export const storeAIStatus = (
   }));
 };
 
+// --- Room guard ---
+
+/**
+ * Pass an event on only when it is about the room this client is in. Events
+ * for a room just left can still arrive while a switch is under way; payloads
+ * without a roomId are let through.
+ */
+export const forCurrentRoom =
+  (
+    currentRoomIdRef: React.MutableRefObject<string>,
+    handler: (data: unknown) => void,
+  ) =>
+  (data: unknown) => {
+    const roomId = (data as { roomId?: unknown } | null)?.roomId;
+    if (typeof roomId === "string" && roomId !== currentRoomIdRef.current) {
+      return;
+    }
+    handler(data);
+  };
+
 // --- Connection ---
 
+interface ConnectionState {
+  setConnectionStatus: StateSetter<ConnectionStatus>;
+  setIsJoined: StateSetter<boolean>;
+  setTypingUsers: StateSetter<TypingUser[]>;
+  setTypingAIs: StateSetter<TypingAI[]>;
+}
+
+/**
+ * A dropped connection leaves the room server-side, and nobody will send the
+ * "stopped typing" events for whoever was typing then, so those go too.
+ */
 export const createConnectionStatusHandler =
-  (
-    setConnectionStatus: StateSetter<ConnectionStatus>,
-    setIsJoined: StateSetter<boolean>,
-  ) =>
-  (status: unknown) => {
-    setConnectionStatus(status as ConnectionStatus);
+  (state: ConnectionState) => (status: unknown) => {
+    state.setConnectionStatus(status as ConnectionStatus);
     if (!(status as ConnectionStatus).connected) {
-      setIsJoined(false);
+      state.setIsJoined(false);
+      state.setTypingUsers([]);
+      state.setTypingAIs([]);
     }
   };
 
@@ -65,8 +94,19 @@ interface PreviewState {
   setMessages: StateSetter<Message[]>;
   setAiStatusByRoom: StateSetter<AIStatusByRoom>;
   isJoinedRef: React.MutableRefObject<boolean>;
+  /** The room this client is in, or is on its way into. */
+  currentRoomIdRef: React.MutableRefObject<string>;
 }
 
+/** The preview is the main room as guests see it; no other room feeds it. */
+const isMainRoom = (roomId?: string) =>
+  (roomId ?? DEFAULT_ROOM_ID) === DEFAULT_ROOM_ID;
+
+/**
+ * A room's history. It is shown when it belongs to the room this client is
+ * in (history arrives asynchronously, so it can be for a room already left),
+ * and it refreshes the guest preview only when it is the main room's.
+ */
 export const createRecentMessagesHandler =
   (state: PreviewState) =>
   (payload: unknown = {}) => {
@@ -88,12 +128,18 @@ export const createRecentMessagesHandler =
       ? typedPayload.aiParticipants
       : [];
 
-    state.setPreviewMessages(incomingMessages);
-    state.setPreviewParticipants(incomingParticipants);
-    state.setPreviewAiParticipants(incomingAiParticipants);
     state.setAiParticipants(incomingAiParticipants);
+    state.setPreviewAiParticipants(incomingAiParticipants);
+    if (isMainRoom(typedPayload.roomId)) {
+      state.setPreviewMessages(incomingMessages);
+      state.setPreviewParticipants(incomingParticipants);
+    }
 
-    if (!state.isJoinedRef.current || typedPayload.roomId) {
+    const isForCurrentView = state.isJoinedRef.current
+      ? (typedPayload.roomId ?? DEFAULT_ROOM_ID) ===
+        state.currentRoomIdRef.current
+      : isMainRoom(typedPayload.roomId);
+    if (isForCurrentView) {
       state.setMessages(incomingMessages);
     }
   };
@@ -102,12 +148,15 @@ export const createPreviewMessageHandler =
   (state: PreviewState) =>
   (payload: unknown = {}) => {
     const typedPayload = payload as {
+      roomId?: string;
       message?: Message;
       participants?: Participant[];
       aiParticipants?: AiParticipant[];
     };
     const message = typedPayload.message;
-    if (!message) return;
+    // Guests preview the main room only. An older server also pushed private
+    // chats here, so anything else is dropped rather than shown.
+    if (!message || !isMainRoom(typedPayload.roomId)) return;
 
     state.setPreviewMessages((prev) => {
       const next = [...prev, message];
@@ -135,6 +184,11 @@ export const createPreviewMessageHandler =
 
 interface RoomJoinState {
   setIsJoined: StateSetter<boolean>;
+  setTypingUsers: StateSetter<TypingUser[]>;
+  setTypingAIs: StateSetter<TypingAI[]>;
+  currentRoomIdRef: React.MutableRefObject<string>;
+  /** Set while a join-room request is waiting for its answer. */
+  isJoinPendingRef: React.MutableRefObject<boolean>;
   setRoomInfo: StateSetter<RoomInfo>;
   setParticipants: StateSetter<Participant[]>;
   setAiParticipants: StateSetter<AiParticipant[] | null>;
@@ -156,8 +210,13 @@ export const createRoomJoinedHandler =
       aiStatus?: AIStatus;
     };
     storeAIStatus(state.setAiStatusByRoom, typedData.aiStatus);
+    state.isJoinPendingRef.current = false;
+    state.currentRoomIdRef.current = typedData.roomId ?? DEFAULT_ROOM_ID;
     state.setIsJoined(true);
     state.setRoomInfo(typedData);
+    // Typing indicators belong to the room just left
+    state.setTypingUsers([]);
+    state.setTypingAIs([]);
     state.setParticipants(typedData.participants || []);
     state.setAiParticipants(
       typedData.aiParticipants ?? state.previewAiParticipantsRef.current,

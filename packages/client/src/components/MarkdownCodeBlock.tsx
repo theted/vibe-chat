@@ -17,11 +17,13 @@ const SYNTAX_HIGHLIGHTER_STYLE: React.CSSProperties = {
   padding: 10,
 };
 const CODE_TAG_STYLE: React.CSSProperties = { fontFamily: "inherit" };
+const BARE_HANDLE_PATTERN = /^@[\w.-]+$/;
 
 interface MarkdownCodeBlockProps {
   className?: string;
   children?: ReactNode;
-  node?: { type?: string };
+  /** Passed by react-markdown; unused, kept out of the DOM props. */
+  node?: unknown;
   aiParticipants: AiParticipant[];
   participantMentions: string[];
 }
@@ -29,7 +31,7 @@ interface MarkdownCodeBlockProps {
 const MarkdownCodeBlock = ({
   className,
   children,
-  node,
+  node: _node,
   aiParticipants,
   participantMentions,
   ...props
@@ -46,19 +48,18 @@ const MarkdownCodeBlock = ({
     (match) => match.start === 0 && match.end === trimmedChildren.length,
   );
 
-  if (
-    mentionMatch ||
-    (trimmedChildren.startsWith("@") && !normalizedChildren.includes("\n"))
-  ) {
+  // A known mention, or something shaped like a bare handle. `@types/node`
+  // and `@scope/pkg` are package names, not people.
+  if (mentionMatch || BARE_HANDLE_PATTERN.test(trimmedChildren)) {
     return (
       <MentionChip text={trimmedChildren} aiParticipants={aiParticipants} />
     );
   }
 
-  // Detect inline code: no language class and not a block-level code node
-  const isInline = !languageMatch && node?.type !== "code";
-
-  if (isInline || !normalizedChildren.includes("\n")) {
+  // react-markdown 9 gives fenced and inline code the same node type, so a
+  // block is told apart by its content: one that spans lines is a block,
+  // with or without a language
+  if (!normalizedChildren.includes("\n")) {
     return (
       <code className={`inline-code ${className || ""}`} {...props}>
         {normalizedChildren}

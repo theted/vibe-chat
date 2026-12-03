@@ -2,7 +2,7 @@
  * Shared TypeScript type definitions for the client application
  */
 
-import type { RefObject, FormEvent, SVGProps } from "react";
+import type { FormEvent, SVGProps } from "react";
 import type {
   ChatMessageBase,
   RoomAIStatusPayload,
@@ -82,7 +82,7 @@ export interface RoomInfo {
 export type AIStatus = RoomAIStatusPayload;
 
 // Toast types
-export type ToastType = "success" | "info" | "warning";
+export type ToastType = "success" | "info" | "warning" | "error";
 
 export interface Toast {
   id: string;
@@ -92,12 +92,6 @@ export interface Toast {
 
 // Theme types
 export type Theme = "light" | "dark";
-
-export interface ThemeContextValue {
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
-  toggleTheme: () => void;
-}
 
 // Dialog position
 export interface DialogPosition {
@@ -153,8 +147,6 @@ export interface ChatViewProps {
   typingAIs: TypingAI[];
   /** The current room's AI reply budget, once the server has reported it */
   aiStatus?: AIStatus | null;
-  showScrollButton: boolean;
-  onScrollToBottom: () => void;
   onLogout: () => void;
   onJoin: (event: FormEvent<HTMLFormElement>) => void;
   onUsernameChange: (username: string) => void;
@@ -174,22 +166,6 @@ export interface ChatViewProps {
   /** Who is in the private chat, for the sidebar; null in the main room. */
   privateRoster?: PrivateRoster | null;
   error: string | null;
-  messagesEndRef: RefObject<HTMLDivElement | null>;
-  messagesContainerRef: RefObject<HTMLDivElement | null>;
-}
-
-// Component prop types - LoginView
-export interface LoginViewProps {
-  connectionStatus: ConnectionStatus;
-  toggleTheme: () => void;
-  theme: Theme;
-  username: string;
-  onUsernameChange: (username: string) => void;
-  onJoin: (event: FormEvent<HTMLFormElement>) => void;
-  error: string | null;
-  previewMessages?: Message[];
-  previewParticipants?: Participant[];
-  previewAiParticipants?: AiParticipant[];
 }
 
 // Component prop types - MessageInput
