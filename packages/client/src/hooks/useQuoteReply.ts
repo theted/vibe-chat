@@ -23,7 +23,7 @@ export const useQuoteReply = (
     (content: string): boolean => {
       if (!replyingTo) return onSendMessage(content);
       // A refused message keeps its reply target along with its text
-      const isSent = onSendMessage(content, replyingTo.id);
+      const isSent = onSendMessage(content, replyingTo.id) !== false;
       if (isSent) setReplyToId(null);
       return isSent;
     },

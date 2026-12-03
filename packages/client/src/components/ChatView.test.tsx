@@ -412,6 +412,19 @@ describe("ChatView Component", () => {
       expect(screen.queryByText("replying-to-2")).toBeNull();
     });
 
+    it("keeps the quote-reply when the message is refused", () => {
+      const onSendMessage = vi.fn(() => false);
+      renderWithRouter(
+        <ChatView {...defaultProps} onSendMessage={onSendMessage} />,
+      );
+
+      fireEvent.click(screen.getByText("reply-2"));
+      fireEvent.click(screen.getByText("Send"));
+
+      expect(onSendMessage).toHaveBeenCalledWith("test", "2");
+      expect(screen.getByText("replying-to-2")).toBeInTheDocument();
+    });
+
     it("cancels a quote-reply", () => {
       renderWithRouter(<ChatView {...defaultProps} />);
 
