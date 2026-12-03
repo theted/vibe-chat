@@ -336,7 +336,9 @@ export class ResponseGenerator {
   /**
    * The reply as it will be posted, and the message it quotes. A [reply #n]
    * the model wrote wins; otherwise an answer to an @mention quotes the
-   * message that asked for it.
+   * message that asked for it. A 1-1 room never auto-quotes: every reply
+   * there answers the user's latest message, so the quote would only repeat
+   * it (its replies are flagged isMentioned to survive the purge).
    *
    * @throws when nothing is left of the reply after cleanup
    */
@@ -364,7 +366,7 @@ export class ResponseGenerator {
       content,
       quoted:
         resolveReplyRef(context, ref) ??
-        (options.isMentioned ? options.triggerMessage : null),
+        (options.isMentioned && !isPrivateChat ? options.triggerMessage : null),
     };
   }
 
