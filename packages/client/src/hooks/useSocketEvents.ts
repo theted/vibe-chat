@@ -222,19 +222,6 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       // Shown by AIStatusNotice above the composer, for as long as it holds
       [SOCKET_EVENTS.AI_STATUS_CHANGED]: (data: unknown) =>
         storeAIStatus(setAiStatusByRoom, data),
-      [SOCKET_EVENTS.TOPIC_CHANGED]: (data: unknown) => {
-        const typedData = data as { newTopic?: string; changedBy?: string };
-        if (typedData?.newTopic) {
-          setRoomInfo((prev) => ({
-            ...prev,
-            topic: typedData.newTopic || prev.topic,
-          }));
-          showToast(
-            `Topic changed to "${typedData.newTopic}" by ${typedData.changedBy || "someone"}`,
-            "info",
-          );
-        }
-      },
       [SOCKET_EVENTS.ERROR]: (data: unknown) => {
         // A refused join ends the wait for it. Without a room to show, the
         // saved name stops auto-joining: otherwise every change to the name
@@ -296,13 +283,6 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     [emit, isJoinedRef, setIsAuthLoading],
   );
 
-  const changeTopic = useCallback(
-    (topic: string) => {
-      emit(SOCKET_EVENTS.CHANGE_TOPIC, { topic });
-    },
-    [emit],
-  );
-
   const startTyping = useCallback(
     () => emit(SOCKET_EVENTS.USER_TYPING_START),
     [emit],
@@ -315,7 +295,6 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   return {
     sendMessage,
     joinRoom,
-    changeTopic,
     startTyping,
     stopTyping,
   };

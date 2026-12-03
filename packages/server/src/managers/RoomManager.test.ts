@@ -159,36 +159,6 @@ describe("RoomManager", () => {
     });
   });
 
-  describe("updateRoomTopic", () => {
-    it("returns false for non-existent room", () => {
-      const result = roomManager.updateRoomTopic(
-        "unknown",
-        "New topic",
-        "admin",
-      );
-      expect(result).toBe(false);
-    });
-
-    it("updates topic and records change metadata", () => {
-      roomManager.createRoom("test-room");
-
-      const result = roomManager.updateRoomTopic(
-        "test-room",
-        "New topic",
-        "admin",
-      );
-
-      expect(result).toBe(true);
-      const room = roomManager.getRoom("test-room");
-      expect(room).toBeTruthy();
-      expect(room!.topic).toBe("New topic");
-      expect(room!.lastTopicChange).toBeTruthy();
-      expect(room!.lastTopicChange!.topic).toBe("New topic");
-      expect(room!.lastTopicChange!.changedBy).toBe("admin");
-      expect(room!.lastTopicChange!.timestamp).toBeGreaterThan(0);
-    });
-  });
-
   describe("getRoomList", () => {
     it("returns empty array when no rooms", () => {
       const list = roomManager.getRoomList();

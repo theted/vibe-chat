@@ -264,13 +264,6 @@ export interface LoadingOverlayProps {
   message?: string;
 }
 
-// Component prop types - TopicControls
-export interface TopicControlsProps {
-  currentTopic: string;
-  onTopicChange: (topic: string) => void;
-  disabled?: boolean;
-}
-
 // Component prop types - SectionHeader
 export interface SectionHeaderProps {
   title: string;

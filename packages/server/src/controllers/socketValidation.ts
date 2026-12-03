@@ -16,7 +16,6 @@ import {
   MESSAGE_MAX_LENGTH,
   RESERVED_ROOM_IDS,
   ROOM_ID_MAX_LENGTH,
-  TOPIC_MAX_LENGTH,
   USERNAME_MAX_LENGTH,
 } from "@/config/serverConfig.js";
 
@@ -66,13 +65,6 @@ export const validateMessageContent = (content: unknown): ValidationResult =>
     label: "Message content",
     maxLength: MESSAGE_MAX_LENGTH,
     invalidMessage: `Message too long (max ${MESSAGE_MAX_LENGTH} characters)`,
-  });
-
-export const validateTopic = (topic: unknown): ValidationResult =>
-  validateText(topic, {
-    label: "Topic",
-    maxLength: TOPIC_MAX_LENGTH,
-    invalidMessage: `Topic too long (max ${TOPIC_MAX_LENGTH} characters)`,
   });
 
 export type JoinRequest = {

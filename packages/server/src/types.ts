@@ -31,11 +31,6 @@ export type RoomData = {
   createdAt: number;
   maxParticipants: number;
   isActive: boolean;
-  lastTopicChange?: {
-    topic: string;
-    changedBy: string;
-    timestamp: number;
-  };
 };
 
 export type RoomSummary = {
@@ -149,6 +144,3 @@ export type UserMessagePayload = {
   replyToMessageId?: string;
 };
 
-export type TopicChangePayload = {
-  topic?: string;
-};

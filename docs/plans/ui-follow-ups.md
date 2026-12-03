@@ -5,17 +5,11 @@ redesign). Items 1-3 of that review shipped on `feat/room-roster-voices`:
 "Talking" list in sidebar, AI rest notice, per-model voice colours. Rest below,
 most valuable first. Tick off / delete as they land.
 
-## 1. Fix: anyone can reset the AI cap (security, do first)
+## 1. Done: anyone could reset the AI cap
 
-`admin-wake-ais` / `admin-sleep-ais` socket events have no auth: any joined
-user can send them (`server/src/controllers/socketAdminHandlers.ts`). Wake
-resets the room's AI message count, so a script can keep models talking
-forever without posting, bypassing the 10/hour human rate limit too, and
-burning API credits. That undermines the cap from #267.
-
-- Gate both behind an admin secret (env var, checked on the socket), or drop
-  them from the public socket API and keep them on an authenticated route.
-- Test: a normal user's wake/sleep is ignored.
+Done 2026-12-03: the `admin-wake-ais` / `admin-sleep-ais` socket events,
+along with `get-ai-status`, `get-room-info` and `change-topic`, had no UI and
+were removed from the server.
 
 ## 2. Collapse long AI replies
 

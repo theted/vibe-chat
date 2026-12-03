@@ -141,33 +141,6 @@ export class RoomManager {
   }
 
   /**
-   * Update room topic
-   * @param {string} roomId - Room identifier
-   * @param {string} newTopic - New topic
-   * @param {string} changedBy - Who changed the topic
-   * @returns {boolean} Success status
-   */
-  updateRoomTopic(
-    roomId: string,
-    newTopic: string,
-    changedBy: string,
-  ): boolean {
-    const room = this.getRoom(roomId);
-    if (!room) {
-      return false;
-    }
-
-    room.topic = newTopic;
-    room.lastTopicChange = {
-      topic: newTopic,
-      changedBy,
-      timestamp: Date.now(),
-    };
-
-    return true;
-  }
-
-  /**
    * Get room list with basic info
    * @returns {Array} Array of room info
    */
