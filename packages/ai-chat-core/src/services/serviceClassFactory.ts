@@ -5,15 +5,14 @@
  * and (for direct OpenAI-compatible APIs) a default base URL. These factories
  * build ServiceConstructor-compatible classes from that data, so such
  * providers are registry entries in AIServiceFactory instead of one-off
- * subclass files. Providers with real custom logic (Anthropic, Gemini,
- * OpenAI, Mistral, Perplexity, Zai) keep dedicated classes.
+ * subclass files. Providers with real custom logic (Anthropic, OpenAI, Zai)
+ * keep dedicated classes.
  */
 
 import { OpenAICompatibleService } from "./base/OpenAICompatibleService.js";
 import { OpenRouterCompatibleService } from "./base/OpenRouterCompatibleService.js";
-import type { OpenAIClient, ServiceConstructor } from "@/types/services.js";
-import type { AIServiceConfig, ServiceInitOptions } from "@/types/index.js";
-import OpenAI from "openai";
+import type { ServiceConstructor } from "@/types/services.js";
+import type { AIServiceConfig } from "@/types/index.js";
 
 /**
  * Service class for a provider accessed via OpenRouter.
@@ -40,13 +39,8 @@ export const openAICompatibleServiceClass = (
       super(config, displayName);
     }
 
-    protected createClient(
-      apiKey: string,
-      options?: ServiceInitOptions,
-    ): OpenAIClient {
-      return new OpenAI({
-        apiKey,
-        baseURL: options?.baseURL || this.getBaseURL() || defaultBaseURL,
-      }) as OpenAIClient;
+    /** A configured baseURL wins over the provider's default. */
+    protected getBaseURL(): string {
+      return super.getBaseURL() || defaultBaseURL;
     }
   };

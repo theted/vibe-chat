@@ -428,19 +428,4 @@ describe("BaseAIService", () => {
       expect(metadata.configured).toBe(true);
     });
   });
-
-  describe("setLogger", () => {
-    it("accepts logger without error", () => {
-      const service = new TestAIService(createValidConfig());
-      const mockLogger = {
-        info: () => {},
-        warn: () => {},
-        error: () => {},
-        debug: () => {},
-      };
-
-      service.setLogger(mockLogger);
-      // Should not throw
-    });
-  });
 });

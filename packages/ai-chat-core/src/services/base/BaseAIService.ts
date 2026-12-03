@@ -6,6 +6,8 @@
  */
 
 import { getEnvFlag, parseBooleanEnvFlag } from "@/utils/stringUtils.js";
+import { resolveServiceTimeout, runWithTimeout } from "@/utils/timeout.js";
+import { describeAPIError } from "./apiErrors.js";
 import {
   IAIServiceExtended,
   EnhancedServiceResponse,
@@ -17,13 +19,14 @@ import {
   Message,
   ServiceResponse,
   ServiceInitOptions,
-  Logger,
 } from "@/types/index.js";
+
+/** A passed health check is trusted this long before the next real one. */
+const HEALTH_CHECK_CACHE_MS = 5 * 60 * 1000;
 
 export abstract class BaseAIService implements IAIServiceExtended {
   public readonly config: AIServiceConfig;
   public readonly name: string;
-  protected logger?: Logger;
   protected initialized: boolean = false;
   protected lastHealthCheck?: number;
   protected lastValidationError?: string;
@@ -125,24 +128,13 @@ export abstract class BaseAIService implements IAIServiceExtended {
       );
     }
 
-    try {
-      const startTime = Date.now();
-      const response = await this.performGenerateResponse(messages, context);
-      const responseTime = Date.now() - startTime;
-
-      return {
-        ...response,
-        responseTime,
-        model: this.getModel(),
-      } as EnhancedServiceResponse;
-    } catch (error) {
-      this.logger?.error("Failed to generate response", {
-        service: this.name,
-        error: error instanceof Error ? error.message : String(error),
-        messageCount: messages.length,
-      });
-      throw error;
-    }
+    const startTime = Date.now();
+    const response = await this.performGenerateResponse(messages, context);
+    return {
+      ...response,
+      responseTime: Date.now() - startTime,
+      model: this.getModel(),
+    } as EnhancedServiceResponse;
   }
 
   /**
@@ -236,10 +228,6 @@ export abstract class BaseAIService implements IAIServiceExtended {
       const errorMessage =
         error instanceof Error ? error.message : String(error);
       this.lastValidationError = errorMessage;
-      this.logger?.warn("Configuration validation failed", {
-        service: this.name,
-        error: errorMessage,
-      });
       return false;
     }
   }
@@ -252,8 +240,10 @@ export abstract class BaseAIService implements IAIServiceExtended {
       // Default implementation - can be overridden by subclasses
       const now = Date.now();
 
-      // Cache health check results for 5 minutes
-      if (this.lastHealthCheck && now - this.lastHealthCheck < 300000) {
+      if (
+        this.lastHealthCheck &&
+        now - this.lastHealthCheck < HEALTH_CHECK_CACHE_MS
+      ) {
         return true;
       }
 
@@ -265,12 +255,25 @@ export abstract class BaseAIService implements IAIServiceExtended {
 
       return healthCheckResult;
     } catch (error) {
-      this.logger?.error("Health check failed", {
-        service: this.name,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      // Kept for the caller: the server records it when it drops the model,
+      // and "Health check failed" alone hides a wrong model id or a 402
+      this.lastValidationError = `Health check failed: ${describeAPIError(error)}`;
       return false;
     }
+  }
+
+  /**
+   * Bound one API request by the service's timeout. The signal is handed to
+   * the SDK so a timed-out request is aborted (and stops being billed), not
+   * just abandoned.
+   */
+  protected withRequestTimeout<T>(
+    request: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    return runWithTimeout(request, {
+      timeoutMs: resolveServiceTimeout(this.config),
+      serviceName: this.name,
+    });
   }
 
   /**
@@ -314,17 +317,9 @@ export abstract class BaseAIService implements IAIServiceExtended {
    * Shutdown the service and clean up resources
    */
   async shutdown(): Promise<void> {
-    try {
-      await this.performShutdown();
-      this.initialized = false;
-      this.lastHealthCheck = undefined;
-    } catch (error) {
-      this.logger?.error("Error during service shutdown", {
-        service: this.name,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      throw error;
-    }
+    await this.performShutdown();
+    this.initialized = false;
+    this.lastHealthCheck = undefined;
   }
 
   /**
@@ -339,16 +334,8 @@ export abstract class BaseAIService implements IAIServiceExtended {
    * Reset the service connection
    */
   async resetConnection(): Promise<void> {
-    try {
-      await this.performConnectionReset();
-      this.lastHealthCheck = undefined;
-    } catch (error) {
-      this.logger?.error("Error resetting connection", {
-        service: this.name,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      throw error;
-    }
+    await this.performConnectionReset();
+    this.lastHealthCheck = undefined;
   }
 
   /**
@@ -357,13 +344,6 @@ export abstract class BaseAIService implements IAIServiceExtended {
    */
   protected async performConnectionReset(): Promise<void> {
     // Default implementation - no reset needed
-  }
-
-  /**
-   * Set a logger for the service
-   */
-  setLogger(logger: Logger): void {
-    this.logger = logger;
   }
 
   /**

@@ -15,10 +15,37 @@ import type {
 import { ServiceError } from "@/types/services.js";
 import { DEFAULT_MAX_TOKENS } from "@/config/aiProviders/constants.js";
 
+const CONTINUE_PROMPT = "Continue the conversation.";
+
 interface AnthropicMessage {
   role: "user" | "assistant";
   content: string;
 }
+
+/**
+ * The Messages API wants user and assistant turns to alternate and the last
+ * one to be the user's (no assistant prefill). The orchestrator's transcript
+ * already looks like that; the CLI hands over its conversation as it is,
+ * where two AIs in a row are two assistant turns. Runs of one role are
+ * merged and a closing user turn is added when needed.
+ */
+const toAlternatingTurns = (messages: Message[]): AnthropicMessage[] => {
+  const turns: AnthropicMessage[] = [];
+  for (const { role, content } of messages) {
+    if (role === "system") continue;
+    const turnRole = role === "user" ? "user" : "assistant";
+    const last = turns[turns.length - 1];
+    if (last?.role === turnRole) {
+      last.content += `\n\n${content.trim()}`;
+    } else {
+      turns.push({ role: turnRole, content: content.trim() });
+    }
+  }
+  if (turns[turns.length - 1]?.role !== "user") {
+    turns.push({ role: "user", content: CONTINUE_PROMPT });
+  }
+  return turns;
+};
 
 export class AnthropicService extends BaseAIService {
   private client: Anthropic | null = null;
@@ -39,73 +66,23 @@ export class AnthropicService extends BaseAIService {
     messages: Message[],
     _context?: Record<string, unknown>,
   ): Promise<ServiceResponse> {
-    if (!this.client) {
-      await this.performInitialization();
-    }
-
-    if (!this.client) {
-      throw new ServiceError(
-        "Anthropic client not initialized",
-        "initialization",
-        this.name,
-      );
-    }
-
+    const client = this.requireClient();
     const systemMessage = messages.find((msg) => msg.role === "system");
     const systemPrompt =
       systemMessage?.content || this.getEnhancedSystemPrompt();
 
-    const mapped = messages
-      .filter((msg) => msg.role !== "system")
-      .map((msg) => ({
-        role: (msg.role === "user" ? "user" : "assistant") as
-          | "user"
-          | "assistant",
-        content: msg.content.trim(),
-        sender:
-          (msg as { sender?: string; displayName?: string }).sender ||
-          (msg as { displayName?: string }).displayName,
-      }));
-
-    // Anthropic API requires alternating user/assistant roles and the
-    // conversation must end with a user message (no assistant prefill).
-    // In multi-AI chats, consecutive AI messages produce consecutive
-    // assistant entries, and the last message is often from an AI.
-    // Merge consecutive same-role messages and ensure a trailing user turn.
-    const formattedMessages: AnthropicMessage[] = [];
-    for (const msg of mapped) {
-      const last = formattedMessages[formattedMessages.length - 1];
-      if (last && last.role === msg.role) {
-        const prefix = msg.sender ? `[${msg.sender}] ` : "";
-        last.content += `\n\n${prefix}${msg.content}`;
-      } else {
-        const prefix =
-          msg.role === "assistant" && msg.sender ? `[${msg.sender}] ` : "";
-        formattedMessages.push({
-          role: msg.role,
-          content: `${prefix}${msg.content}`,
-        });
-      }
-    }
-
-    // Ensure conversation ends with a user message
-    if (
-      formattedMessages.length === 0 ||
-      formattedMessages[formattedMessages.length - 1].role === "assistant"
-    ) {
-      formattedMessages.push({
-        role: "user",
-        content: "Continue the conversation.",
-      });
-    }
-
-    const response = await this.client.messages.create({
-      model: this.config.model.id,
-      messages: formattedMessages,
-      max_tokens: this.config.model.maxTokens || DEFAULT_MAX_TOKENS,
-      ...this.samplingParams(),
-      system: systemPrompt,
-    });
+    const response = await this.withRequestTimeout((signal) =>
+      client.messages.create(
+        {
+          model: this.config.model.id,
+          messages: toAlternatingTurns(messages),
+          max_tokens: this.config.model.maxTokens ?? DEFAULT_MAX_TOKENS,
+          ...this.samplingParams(),
+          system: systemPrompt,
+        },
+        { signal },
+      ),
+    );
 
     if (!response?.content || !Array.isArray(response.content)) {
       throw new ServiceError(
@@ -158,25 +135,39 @@ export class AnthropicService extends BaseAIService {
       .trim();
   }
 
+  /**
+   * Bounded like a reply: the server's background revalidation otherwise
+   * had no limit on how long a Claude health check could hang.
+   */
   protected async performHealthCheck(): Promise<boolean> {
-    if (!this.client) {
-      await this.performInitialization();
-    }
-
+    const client = this.requireClient();
     const payload = {
       model: this.config.model.id,
       messages: [{ role: "user" as const, content: "Hi" }],
-      max_tokens: this.config.model.maxTokens || DEFAULT_MAX_TOKENS,
+      max_tokens: this.config.model.maxTokens ?? DEFAULT_MAX_TOKENS,
       ...this.samplingParams(),
       system: this.getEnhancedSystemPrompt(),
     };
     const url = "https://api.anthropic.com/v1/messages";
     this.logHealthCheckDetails("request", { url, payload });
 
-    const response = await this.client?.messages.create(payload);
+    const response = await this.withRequestTimeout((signal) =>
+      client.messages.create(payload, { signal }),
+    );
     this.logHealthCheckDetails("response", { url, response });
 
     return Array.isArray(response?.content);
+  }
+
+  private requireClient(): Anthropic {
+    if (!this.client) {
+      throw new ServiceError(
+        "Anthropic client not initialized",
+        "initialization",
+        this.name,
+      );
+    }
+    return this.client;
   }
 
   protected async performShutdown(): Promise<void> {

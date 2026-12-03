@@ -45,7 +45,5 @@ export const resolveReplyRef = (
 ): ContextMessage | null => {
   if (ref === null) return null;
   const quoted = context[ref - 1];
-  return quoted?.id && !quoted.isInternal && quoted.senderType !== "system"
-    ? quoted
-    : null;
+  return quoted?.id && quoted.senderType !== "system" ? quoted : null;
 };

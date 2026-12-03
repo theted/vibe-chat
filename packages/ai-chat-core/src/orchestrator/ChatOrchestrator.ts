@@ -17,51 +17,29 @@ import { PromptLog, type PromptRecord } from "./PromptLog.js";
 import { ResponseQueue } from "./ResponseQueue.js";
 import type { GenerateResponseOptions } from "./ResponseQueue.js";
 import { RoomScope } from "./RoomScope.js";
-import { ResponseScheduler } from "./ResponseScheduler.js";
+import { ResponseScheduler, type ResponseDelays } from "./ResponseScheduler.js";
 import { ResponseGenerator } from "./ResponseGenerator.js";
 import { BackgroundConversationLoop } from "./BackgroundConversationLoop.js";
 import { UnansweredWatch } from "./UnansweredWatch.js";
-import { DEFAULTS } from "./constants.js";
+import { MESSAGE_PRIORITY } from "./constants.js";
+import {
+  resolveOrchestratorOptions,
+  type ChatOrchestratorOptions,
+} from "./orchestratorOptions.js";
 import type { ContextMessage } from "@/types/orchestrator.js";
 import {
   findAIByNormalizedAlias,
-  findAIFromContextMessage,
   getAIDisplayName,
   getMentionTokenForAI,
   OrchestratorAIService,
 } from "@/utils/orchestrator/aiLookup.js";
-import { limitMentionsInResponse } from "@/utils/orchestrator/mentionUtils.js";
-import {
-  createEnhancedSystemPrompt,
-  type ChatAssistantPromptInfo,
-} from "@/utils/orchestrator/promptBuilder.js";
+import type { ChatAssistantPromptInfo } from "@/utils/orchestrator/promptBuilder.js";
 import {
   toReplyFields,
   type ReplyFields,
 } from "@/utils/orchestrator/quoteReplies.js";
-import { determineInteractionStrategy } from "@/utils/orchestrator/strategyUtils.js";
 import { describeUnanswered } from "@/utils/orchestrator/unanswered.js";
 import { getEnvFlag, parseBooleanEnvFlag } from "@/utils/stringUtils.js";
-
-type ChatOrchestratorOptions = {
-  maxMessages?: number;
-  maxAIMessages?: number;
-  maxConcurrentResponses?: number;
-  minUserResponseDelay?: number;
-  maxUserResponseDelay?: number;
-  minBackgroundDelay?: number;
-  maxBackgroundDelay?: number;
-  minDelayBetweenAI?: number;
-  maxDelayBetweenAI?: number;
-  verboseContextLogging?: boolean;
-  /**
-   * How long a person's message may go unanswered before "message-unanswered"
-   * fires (see UnansweredWatch). 0 turns it off; defaults to UNANSWERED.QUIET_MS.
-   */
-  unansweredQuietMs?: number;
-  /** How often to look again while replies are pending (UNANSWERED.RECHECK_MS). */
-  unansweredRecheckMs?: number;
-};
 
 /**
  * Orchestrates multi-AI conversations and background scheduling.
@@ -72,12 +50,7 @@ export class ChatOrchestrator extends EventEmitter {
   messageBroker: MessageBroker;
   /** When an AI last posted in the default room (drives background chatter). */
   lastAIMessageTime: number;
-  minUserResponseDelay: number;
-  maxUserResponseDelay: number;
-  minBackgroundDelay: number;
-  maxBackgroundDelay: number;
-  minDelayBetweenAI: number;
-  maxDelayBetweenAI: number;
+  private delays: ResponseDelays;
   verboseContextLogging: boolean;
   private responseQueue: ResponseQueue;
   private roomScope: RoomScope;
@@ -94,33 +67,19 @@ export class ChatOrchestrator extends EventEmitter {
 
   constructor(options: ChatOrchestratorOptions = {}) {
     super();
-    this.contextManager = new ContextManager(
-      options.maxMessages || DEFAULTS.MAX_MESSAGES,
-    );
+    const { maxMessages, maxAIMessages, maxConcurrentResponses, delays } =
+      resolveOrchestratorOptions(options);
+    this.contextManager = new ContextManager(maxMessages);
     this.messageBroker = new MessageBroker();
     this.registry = new AIRegistry();
-    this.streak = new AIStreakTracker(
-      options.maxAIMessages || DEFAULTS.MAX_AI_MESSAGES,
-      {
-        onSleep: (roomId, reason) =>
-          this.emit("ais-sleeping", { roomId, reason }),
-        onWake: (roomId) => this.emit("ais-awakened", { roomId }),
-        onChange: (status) => this.emit("ai-status-changed", status),
-      },
-    );
+    this.streak = new AIStreakTracker(maxAIMessages, {
+      onSleep: (roomId, reason) =>
+        this.emit("ais-sleeping", { roomId, reason }),
+      onWake: (roomId) => this.emit("ais-awakened", { roomId }),
+      onChange: (status) => this.emit("ai-status-changed", status),
+    });
     this.lastAIMessageTime = 0;
-    this.minUserResponseDelay =
-      options.minUserResponseDelay || DEFAULTS.MIN_USER_RESPONSE_DELAY;
-    this.maxUserResponseDelay =
-      options.maxUserResponseDelay || DEFAULTS.MAX_USER_RESPONSE_DELAY;
-    this.minBackgroundDelay =
-      options.minBackgroundDelay || DEFAULTS.MIN_BACKGROUND_DELAY;
-    this.maxBackgroundDelay =
-      options.maxBackgroundDelay || DEFAULTS.MAX_BACKGROUND_DELAY;
-    this.minDelayBetweenAI =
-      options.minDelayBetweenAI || DEFAULTS.MIN_DELAY_BETWEEN_AI;
-    this.maxDelayBetweenAI =
-      options.maxDelayBetweenAI || DEFAULTS.MAX_DELAY_BETWEEN_AI;
+    this.delays = delays;
 
     this.roomScope = new RoomScope();
 
@@ -146,8 +105,7 @@ export class ChatOrchestrator extends EventEmitter {
     });
 
     this.responseQueue = new ResponseQueue({
-      maxConcurrent:
-        options.maxConcurrentResponses || DEFAULTS.MAX_CONCURRENT_RESPONSES,
+      maxConcurrent: maxConcurrentResponses,
       // A room that hit its limit since scheduling drops what it had queued
       canDispatch: ({ roomId }) => this.streak.canSpeak(roomId),
       onDispatch: (aiId, roomId, isUserResponse, opts) =>
@@ -170,14 +128,7 @@ export class ChatOrchestrator extends EventEmitter {
         this.responseQueue.findPending(roomId, aiId),
       retarget: (pending, update) =>
         this.responseQueue.retarget(pending, update),
-      getDelays: () => ({
-        minUserResponseDelay: this.minUserResponseDelay,
-        maxUserResponseDelay: this.maxUserResponseDelay,
-        minBackgroundDelay: this.minBackgroundDelay,
-        maxBackgroundDelay: this.maxBackgroundDelay,
-        minDelayBetweenAI: this.minDelayBetweenAI,
-        maxDelayBetweenAI: this.maxDelayBetweenAI,
-      }),
+      getDelays: () => this.delays,
     });
 
     this.unanswered = new UnansweredWatch({
@@ -197,10 +148,7 @@ export class ChatOrchestrator extends EventEmitter {
         this.scheduler.schedule(DEFAULT_ROOM_ID, false),
       triggerReopening: () =>
         this.scheduler.schedule(DEFAULT_ROOM_ID, false, { isReopening: true }),
-      getDelays: () => ({
-        minBackgroundDelay: this.minBackgroundDelay,
-        maxBackgroundDelay: this.maxBackgroundDelay,
-      }),
+      getDelays: () => this.delays,
     });
 
     const envVerboseFlag = parseBooleanEnvFlag(
@@ -227,7 +175,9 @@ export class ChatOrchestrator extends EventEmitter {
 
   setupMessageBroker() {
     this.messageBroker.on("message-ready", (message) => {
-      this.handleMessage(message);
+      this.handleMessage(message).catch((error) => {
+        this.reportError(message, error);
+      });
     });
 
     this.messageBroker.on("broadcast", ({ message, roomId }) => {
@@ -235,8 +185,24 @@ export class ChatOrchestrator extends EventEmitter {
     });
 
     this.messageBroker.on("message-error", ({ message, error }) => {
-      this.emit("error", { message, error });
+      this.reportError(message, error);
     });
+  }
+
+  /**
+   * A message could not be handled. Emitted as "error" for whoever listens;
+   * EventEmitter throws on an "error" nobody listens for, so without a
+   * listener it is logged instead.
+   */
+  private reportError(message: ContextMessage, error: unknown): void {
+    if (this.listenerCount("error") > 0) {
+      this.emit("error", { message, error });
+      return;
+    }
+    console.error(
+      `[Orchestrator] Failed to handle message ${message.id ?? "(no id)"}:`,
+      error,
+    );
   }
 
   async initializeAIs(
@@ -282,9 +248,6 @@ export class ChatOrchestrator extends EventEmitter {
     const roomId = normalizeRoomId(message.roomId);
     this.streak.recordHumanMessage(roomId);
     this.unanswered.watch(roomId, message);
-    if (!this.backgroundLoop.isRunning) {
-      this.startBackgroundConversation();
-    }
 
     // Replies someone explicitly asked for (@mentions) survive
     this.responseQueue.removeWhere(
@@ -339,16 +302,6 @@ export class ChatOrchestrator extends EventEmitter {
       `[Orchestrator] Message ${message.id ?? "(no id)"} in ${roomId} went unanswered (${unanswered.reason}); handing it to ${unanswered.handoffAIId ?? "nobody"}.`,
     );
     this.emit("message-unanswered", unanswered);
-  }
-
-  /** Schedule a round of replies to the room's latest message. */
-  scheduleAIResponses(roomId: string | undefined, isUserResponse = true) {
-    this.scheduler.schedule(normalizeRoomId(roomId), isUserResponse);
-  }
-
-  /** How close a room's AI-message budget is to running out, 0..1. */
-  getFatigue(roomId?: string): number {
-    return this.streak.getFatigue(normalizeRoomId(roomId));
   }
 
   async generateAIResponse(
@@ -412,7 +365,7 @@ export class ChatOrchestrator extends EventEmitter {
     return this.roomScope.filter(roomId, aiIds);
   }
 
-  // --- Delegate lookups (convenience wrappers used by tests and external callers) ---
+  // --- Lookups the server uses ---
 
   findAIByNormalizedAlias(normalizedAlias: string | null | undefined) {
     return findAIByNormalizedAlias(this.aiServices, normalizedAlias);
@@ -424,38 +377,6 @@ export class ChatOrchestrator extends EventEmitter {
 
   getMentionTokenForAI(ai: OrchestratorAIService | null) {
     return getMentionTokenForAI(ai);
-  }
-
-  createEnhancedSystemPrompt(
-    aiService: OrchestratorAIService,
-    context: ContextMessage[],
-    isUserResponse: boolean,
-  ) {
-    return createEnhancedSystemPrompt(
-      aiService,
-      context,
-      isUserResponse,
-      this.aiServices,
-      { chatAssistant: this.getChatAssistantInfo(DEFAULT_ROOM_ID) },
-    );
-  }
-
-  determineInteractionStrategy(
-    aiService: OrchestratorAIService,
-    context: ContextMessage[],
-    isUserResponse: boolean,
-  ) {
-    return determineInteractionStrategy(
-      aiService,
-      context,
-      isUserResponse,
-      (message) => findAIFromContextMessage(this.aiServices, message),
-      (ai) => getMentionTokenForAI(ai),
-    );
-  }
-
-  limitMentionsInResponse(response: string) {
-    return limitMentionsInResponse(response);
   }
 
   // --- AI message budget (see AIStreakTracker) ---
@@ -516,9 +437,6 @@ export class ChatOrchestrator extends EventEmitter {
   wakeUpAIs(roomId?: string) {
     for (const room of this.targetRooms(roomId)) {
       this.streak.wake(room);
-    }
-    if (!this.backgroundLoop.isRunning) {
-      this.startBackgroundConversation();
     }
   }
 
@@ -604,7 +522,7 @@ export class ChatOrchestrator extends EventEmitter {
       content: `Topic changed to: "${newTopic}" by ${changedBy}`,
       senderType: "system",
       roomId,
-      priority: 1000,
+      priority: MESSAGE_PRIORITY.USER,
     };
     this.addMessage(topicMessage);
     this.emit("topic-changed", { newTopic, changedBy, roomId });

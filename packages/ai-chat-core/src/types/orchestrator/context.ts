@@ -24,33 +24,20 @@ export interface ContextMessage extends Omit<
   priority?: number;
   suppressAIResponses?: boolean;
   normalizedAlias?: string;
-  /** Strategy that produced this AI message (diagnostics only). */
-  responseType?: string;
-  interactionStrategy?: string;
-  // Context-window bookkeeping
-  importance?: number;
-  tokens?: number;
+  // Filled in by ContextManager.addMessage
   mentions?: string[];
   mentionsNormalized?: string[];
-  isInternal?: boolean;
-  metadata?: Record<string, unknown>;
 }
 
 export interface ContextManagerConfig {
+  /** Messages each room keeps before the oldest folds into its digest. */
   maxMessages: number;
-  maxTokens?: number;
-  prioritizeRecent?: boolean;
-  includeSystemMessages?: boolean;
-  includeMetadata?: boolean;
-  preserveMentions?: boolean;
 }
 
 export interface IContextManager {
   addMessage(message: ContextMessage): ContextMessage | undefined;
-  getContext(maxMessages?: number): ContextMessage[];
+  getContext(limit?: number, roomId?: string): ContextMessage[];
   clear(): void;
-  updateConfig(config: Partial<ContextManagerConfig>): void;
   getConfig(): ContextManagerConfig;
   size(): number;
-  hasMessages(): boolean;
 }

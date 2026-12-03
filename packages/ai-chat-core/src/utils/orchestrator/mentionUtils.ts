@@ -1,17 +1,6 @@
-import {
-  resolveMentionTarget,
-  suggestMentionHandle,
-} from "@ai-chat/ai-configs";
+import { replaceMentions, suggestMentionHandle } from "@ai-chat/ai-configs";
 import { MENTION_LIMITS } from "@/orchestrator/constants.js";
-import {
-  createMentionTokenRegex,
-  normalizeAlias,
-  parseMentions,
-} from "@/utils/stringUtils.js";
-
-// Splits "gpt-6-2-astr," into the handle part and the punctuation after it
-const TRAILING_PUNCTUATION_SPLIT_REGEX = /^(.*?)([.,!?;:'")\]}]*)$/;
-const URL_OR_EMAIL_CHAR_REGEX = /[\w./%+=-]/;
+import { parseMentions, toMentionKey } from "@/utils/stringUtils.js";
 
 /**
  * Whether a response actually @mentions the given handle (as a mention
@@ -28,29 +17,27 @@ export const responseIncludesMention = (
     : mentionHandle;
   // Same alias-resolution pipeline parseMentions applies to response tokens,
   // so "@chatgpt" in the response matches a "@GPT" target and vice versa
-  const normalizedTarget = normalizeAlias(resolveMentionTarget(bareHandle));
+  const normalizedTarget = toMentionKey(bareHandle);
   if (!normalizedTarget) return false;
 
   return parseMentions(response).normalized.includes(normalizedTarget);
 };
 
 /**
- * Demote @mentions of other AIs to plain text. Used in private 1-1 rooms,
- * where the prompt already asks for no hand-offs but the model may still
- * produce one — and a mention there would address someone who is not present.
+ * Demote the @mentions that `shouldDemote` picks out to plain text (the
+ * token without its "@"). Used for mentions that would misfire: the AI's own
+ * handle, and AIs that are not in the room to answer.
+ *
+ * @param shouldDemote given the mention's routing key (see toMentionKey)
  */
 export const stripAIMentions = (
   response = "",
-  isOtherAI: (normalizedToken: string) => boolean,
-): string => {
-  if (!response) return response;
-
-  return response.replace(createMentionTokenRegex(), (match, token: string) => {
-    if (!token) return match;
-    const normalized = normalizeAlias(resolveMentionTarget(token));
-    return normalized && isOtherAI(normalized) ? token : match;
+  shouldDemote: (mentionKey: string) => boolean,
+): string =>
+  replaceMentions(response, ({ token, handle }) => {
+    const key = toMentionKey(handle);
+    return key && shouldDemote(key) ? token : null;
   });
-};
 
 /**
  * Rewrite near-miss @mentions in an AI reply to the handle they meant
@@ -65,18 +52,11 @@ export const correctNearMissMentions = (
   response = "",
   handles: readonly string[],
 ): string => {
-  if (!response || handles.length === 0) return response;
+  if (handles.length === 0) return response;
 
-  const pattern = createMentionTokenRegex();
-  return response.replace(pattern, (match, token: string, offset: number) => {
-    // An @ glued to a word is an email or URL path, not a mention
-    if (offset > 0 && URL_OR_EMAIL_CHAR_REGEX.test(response[offset - 1])) {
-      return match;
-    }
-    const [, core = "", trailing = ""] =
-      token.match(TRAILING_PUNCTUATION_SPLIT_REGEX) ?? [];
-    const suggestion = core ? suggestMentionHandle(core, handles) : null;
-    return suggestion ? `@${suggestion}${trailing}` : match;
+  return replaceMentions(response, ({ handle, suffix }) => {
+    const suggestion = suggestMentionHandle(handle, handles);
+    return suggestion ? `@${suggestion}${suffix}` : null;
   });
 };
 
@@ -84,31 +64,22 @@ export const correctNearMissMentions = (
  * Keep at most `maxUniqueMentions` people @mentioned, each only once: later
  * repeats of the same handle and any extra handles become plain names.
  * Aliases resolve first, so "@chatgpt" and "@GPT" count as the same target.
+ * E-mail addresses are not mentions and never use up the allowance.
  */
 export const limitMentionsInResponse = (
   response = "",
   maxUniqueMentions: number = MENTION_LIMITS.MAX_UNIQUE_PER_RESPONSE,
 ): string => {
-  if (!response || maxUniqueMentions < 1) {
-    return response;
-  }
+  if (maxUniqueMentions < 1) return response;
 
   const seenMentions = new Set<string>();
-
-  return response.replace(createMentionTokenRegex(), (match, token: string) => {
-    if (!token) return match;
-
-    const normalizedToken = normalizeAlias(resolveMentionTarget(token));
-    if (!normalizedToken) return match;
-
-    if (
-      seenMentions.has(normalizedToken) ||
-      seenMentions.size >= maxUniqueMentions
-    ) {
+  return replaceMentions(response, ({ token, handle }) => {
+    const key = toMentionKey(handle);
+    if (!key) return null;
+    if (seenMentions.has(key) || seenMentions.size >= maxUniqueMentions) {
       return token;
     }
-
-    seenMentions.add(normalizedToken);
-    return match;
+    seenMentions.add(key);
+    return null;
   });
 };

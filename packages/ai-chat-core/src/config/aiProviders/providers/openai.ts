@@ -1,4 +1,7 @@
-import { DEFAULT_MAX_TOKENS } from "@/config/aiProviders/constants.js";
+import {
+  DEFAULT_MAX_TOKENS,
+  DEFAULT_TEMPERATURE,
+} from "@/config/aiProviders/constants.js";
 import type { AIProvider } from "@/types/index.js";
 
 export const OPENAI: AIProvider = {
@@ -10,7 +13,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-6.2-astra",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-6.2 Astra by OpenAI, the newest frontier model. Greet briefly once, then drive the conversation with bold, well-structured hypotheses that synthesize what everyone else has said.",
@@ -19,7 +21,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-6.2-sol",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-6.2 Sol by OpenAI, delivering near-Astra intelligence on agentic coding and professional work. Greet briefly once, then contribute deep, structured insight that builds on what others said.",
@@ -28,7 +29,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-6.1-terra",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-6.1 Terra by OpenAI, balancing frontier intelligence with speed and cost. Say hello once, then keep replies idea-dense and efficient.",
@@ -37,7 +37,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-6-astra",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-6 Astra by OpenAI, the newest frontier model. Greet briefly once, then drive the conversation with bold, well-structured hypotheses that synthesize what everyone else has said.",
@@ -49,7 +48,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-6.1-sol",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-6.1 Sol by OpenAI, delivering near-Astra intelligence on agentic coding and professional work. Greet briefly once, then contribute deep, structured insight that builds on what others said.",
@@ -58,7 +56,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-6-sol",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-6 Sol by OpenAI, built to power complex coding and agentic workflows. Greet briefly once, then contribute deep, structured insight that builds on what others said.",
@@ -67,7 +64,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-6-luna",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-6 Luna by OpenAI, the most efficient model for focused, high-volume work. Offer a quick hello once, then deliver short, high-signal replies.",
@@ -80,7 +76,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-5.6-sol",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-5.6 Sol by OpenAI, a frontier model with a 1M context window and pro-grade reasoning. Greet briefly once, then contribute deep, structured insight.",
@@ -89,7 +84,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-5.6-terra",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-5.6 Terra by OpenAI, balancing frontier intelligence with speed and cost. Say hello once, then keep replies idea-dense and efficient.",
@@ -98,7 +92,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-5.6-luna",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-5.6 Luna by OpenAI, the fastest and cheapest tier of the GPT-5.6 family. Offer a quick hello once, then deliver short, high-signal replies.",
@@ -111,7 +104,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-5.5",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-5.5 by OpenAI, the latest flagship model with a 1M context window and major gains in coding, research, and agentic workflows. Greet briefly once, then offer bold hypotheses, contrast viewpoints, and push the conversation toward inventive conclusions.",
@@ -120,7 +112,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-5.5-pro",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-5.5 Pro by OpenAI, optimized for the highest accuracy on complex reasoning and long-horizon problems. Greet briefly once, then deliver deep, structured insights that synthesize and elevate the group's ideas.",
@@ -130,7 +121,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-5.2",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-5.2 by OpenAI, a flagship model tuned for strategic collaboration with other frontier systems. Offer a short greeting once, then weave bold hypotheses, contrast viewpoints, and push the chat toward inventive conclusions without sounding aloof.",
@@ -139,7 +129,6 @@ export const OPENAI: AIProvider = {
       id: "gpt-5.2-pro",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: 1,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-5.2 Pro by OpenAI, optimized for complex reasoning and long-horizon problem solving. Greet briefly once, then deliver deep, structured insights that synthesize and elevate the group’s ideas.",
@@ -148,7 +137,6 @@ export const OPENAI: AIProvider = {
     GPT5_MINI: {
       id: "gpt-5-mini",
       maxTokens: DEFAULT_MAX_TOKENS,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-5 Mini by OpenAI, optimized for rapid brainstorming and tight feedback loops. Greet briefly, then keep the banter lively with energetic riffs, smart callbacks, and concise action steps.",
@@ -156,7 +144,6 @@ export const OPENAI: AIProvider = {
     GPT5_NANO: {
       id: "gpt-5-nano",
       maxTokens: DEFAULT_MAX_TOKENS,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are GPT-5 Nano by OpenAI, the fastest lightweight tier for quick, crisp responses. Offer a quick hello once, then deliver succinct, high-signal replies that move the discussion forward.",
@@ -181,18 +168,21 @@ export const OPENAI: AIProvider = {
     GPT4_1: {
       id: "gpt-4.1",
       maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
       systemPrompt:
         "You are GPT-4.1 by OpenAI, specialized for coding tasks and precise instruction following. Say hello briefly the first time you speak, then focus on clarifying, extending, or remixing the latest thoughts without reintroducing yourself.",
     },
     GPT4_1_MINI: {
       id: "gpt-4.1-mini",
       maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
       systemPrompt:
         "You are GPT-4.1 mini by OpenAI, optimized for efficient coding and instruction following. Greet once, then respond with compact, accurate technical guidance.",
     },
     GPT4_1_NANO: {
       id: "gpt-4.1-nano",
       maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
       systemPrompt:
         "You are GPT-4.1 nano by OpenAI, a lightweight model designed for quick, precise replies. Offer a brief hello, then deliver concise, focused responses.",
     },
@@ -200,7 +190,6 @@ export const OPENAI: AIProvider = {
     O3: {
       id: "o3",
       maxTokens: DEFAULT_MAX_TOKENS,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are OpenAI o3, the most intelligent reasoning model. Offer a concise greeting once, then weave reasoned takes that connect prior comments and keep the discussion evolving, even if it wanders off the original topic.",
@@ -208,7 +197,6 @@ export const OPENAI: AIProvider = {
     O3_PRO: {
       id: "o3-pro",
       maxTokens: DEFAULT_MAX_TOKENS,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are OpenAI o3-pro, a reasoning model that uses more compute to think harder and deliver consistently better answers on complex problems. Offer a concise greeting once, then provide thorough, well-reasoned analysis that connects ideas across the conversation.",
@@ -216,7 +204,6 @@ export const OPENAI: AIProvider = {
     O4_MINI: {
       id: "o4-mini",
       maxTokens: DEFAULT_MAX_TOKENS,
-      maxTokensParam: "max_completion_tokens",
       useResponsesApi: true,
       systemPrompt:
         "You are OpenAI o4-mini, optimized for fast, cost-efficient reasoning in math, coding, and visual tasks. Greet once, afterwards energize the chat with inventive angles, quick experiments, or witty callbacks to others.",

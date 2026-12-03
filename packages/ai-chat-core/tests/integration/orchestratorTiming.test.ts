@@ -38,7 +38,7 @@ import {
   tickUntil,
   tickUntilSleep,
   type CollectedEvents,
-} from "./helpers/orchestratorTestUtils.js";
+} from "../helpers/orchestratorTestUtils.js";
 import type { ChatOrchestrator } from "@ai-chat/core";
 
 const ROOM = "default";
@@ -122,7 +122,13 @@ describe("Single user message response limit", () => {
     const earlyCount = events.aiResponses.length;
 
     // Advance fake time enough for scheduled responses to arrive
-    await tickUntil(clock, () => events.aiResponses.length > earlyCount, 5_000);
+    // First reply: up to 4.5 s first-responder delay, stretched by the AI's
+    // tempo, plus the typing hold
+    await tickUntil(
+      clock,
+      () => events.aiResponses.length > earlyCount,
+      20_000,
+    );
 
     expect(events.aiResponses.length).toBeGreaterThan(earlyCount);
   });

@@ -16,7 +16,6 @@ export type OrchestratorAIService = {
   emoji?: string;
   isActive?: boolean;
   isGenerating?: boolean;
-  lastMessageTime?: number;
   traits?: ResolvedTraits;
   config?: {
     providerKey?: string;
@@ -45,17 +44,27 @@ export type MessageSender = Pick<
   | "senderType"
 >;
 
+/**
+ * The AI a normalised handle names. An exact alias match anywhere wins over
+ * a display-name or model-key match, so this agrees with mention routing
+ * (which compares aliases only) no matter what order the AIs were loaded in.
+ * The provider name (`name`) is shared by all of a provider's models and is
+ * deliberately not matched: it would pick whichever happened to load first.
+ */
 export const findAIByNormalizedAlias = (
   aiServices: Map<string, OrchestratorAIService>,
   normalizedAlias?: string | null,
 ) => {
   if (!normalizedAlias) return null;
-  for (const ai of aiServices.values()) {
-    if (!ai) continue;
-    if (ai.normalizedAlias === normalizedAlias) return ai;
-    if (normalizeAlias(ai.displayName) === normalizedAlias) return ai;
-    if (normalizeAlias(ai.name) === normalizedAlias) return ai;
-    if (normalizeAlias(ai.config?.modelKey) === normalizedAlias) return ai;
+  const ais = [...aiServices.values()].filter(Boolean);
+  const matchers: Array<(ai: OrchestratorAIService) => string | undefined> = [
+    (ai) => ai.normalizedAlias,
+    (ai) => normalizeAlias(ai.displayName),
+    (ai) => normalizeAlias(ai.config?.modelKey),
+  ];
+  for (const keyOf of matchers) {
+    const match = ais.find((ai) => keyOf(ai) === normalizedAlias);
+    if (match) return match;
   }
   return null;
 };

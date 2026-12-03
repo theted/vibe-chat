@@ -1,18 +1,13 @@
 /**
  * Zai Service
  *
- * This service handles interactions with the Zai API.
- * Zai uses an OpenAI-compatible API format.
+ * Z.ai speaks the OpenAI chat-completions format. Its endpoint can be moved
+ * with Z_BASE_URL (or ZAI_BASE_URL) without a config change.
  */
 
 import { OpenAICompatibleService } from "./base/OpenAICompatibleService.js";
 import { PROVIDER_BASE_URLS } from "@/config/aiProviders/constants.js";
-import type { OpenAIClient } from "@/types/services.js";
-import type { AIServiceConfig, ServiceInitOptions } from "@/types/index.js";
-import OpenAI from "openai";
-
-const getZaiBaseUrl = (): string =>
-  process.env.Z_BASE_URL || process.env.ZAI_BASE_URL || PROVIDER_BASE_URLS.ZAI;
+import type { AIServiceConfig } from "@/types/index.js";
 
 export class ZaiService extends OpenAICompatibleService {
   constructor(config: AIServiceConfig) {
@@ -20,16 +15,11 @@ export class ZaiService extends OpenAICompatibleService {
   }
 
   protected getBaseURL(): string {
-    return getZaiBaseUrl();
-  }
-
-  protected createClient(
-    apiKey: string,
-    options?: ServiceInitOptions,
-  ): OpenAIClient {
-    return new OpenAI({
-      apiKey,
-      baseURL: options?.baseURL || getZaiBaseUrl(),
-    }) as OpenAIClient;
+    return (
+      process.env.Z_BASE_URL ||
+      process.env.ZAI_BASE_URL ||
+      super.getBaseURL() ||
+      PROVIDER_BASE_URLS.ZAI
+    );
   }
 }

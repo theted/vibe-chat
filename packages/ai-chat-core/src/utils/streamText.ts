@@ -2,8 +2,6 @@
  * Utility functions for streaming text to the console
  */
 
-import readline from "readline";
-
 /**
  * Stream text to the console with a delay between words
  * @param text - The text to stream
@@ -16,13 +14,6 @@ export const streamText = async (
   prefix: string = "",
   wordDelayMs: number = 30,
 ): Promise<void> => {
-  // Create a readline interface to control the console output
-  const rl = readline.createInterface({
-    input: process.stdin,
-    output: process.stdout,
-    terminal: false,
-  });
-
   // Print the prefix without a newline
   process.stdout.write(prefix);
 
@@ -37,7 +28,4 @@ export const streamText = async (
 
   // Add a newline at the end
   process.stdout.write("\n");
-
-  // Close the readline interface
-  rl.close();
 };

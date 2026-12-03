@@ -5,6 +5,7 @@
  */
 
 import {
+  findMentionTokens,
   normalizeAliasKey,
   parseBooleanFlag,
   resolveMentionTarget,
@@ -41,37 +42,32 @@ export const getEnvFlag = (name: string): string | undefined => {
 };
 
 /**
- * Single source of truth for the @mention token pattern.
- * Returns a fresh RegExp per call so callers never share lastIndex state.
- * Note: matches single-word tokens only; the client's display-name matcher
- * (client/src/utils/mentions.ts) intentionally has different semantics.
+ * The canonical key a mention handle routes by: generic aliases resolve to
+ * their participant alias first (`chatgpt` -> the GPT flagship), then
+ * everything but letters and digits is dropped.
  */
-export const createMentionTokenRegex = (): RegExp => /@([^\s@]+)/g;
+export const toMentionKey = (handle: string): string =>
+  normalizeAlias(resolveMentionTarget(handle));
 
 /**
  * Parse @mentions from message content.
  * Returns raw mentions plus normalized targets: generic aliases are resolved
  * to canonical participant aliases first (e.g. "@chatgpt" -> "gpt55"), so
  * mention targeting works for the whole alias vocabulary, not just exact
- * participant aliases.
+ * participant aliases. E-mail addresses and URL paths are not mentions, and
+ * `@claude's` addresses `claude` (see ai-configs mentionTokens).
  */
 export const parseMentions = (
   content = "",
 ): { mentions: string[]; normalized: string[] } => {
-  const mentionRegex = createMentionTokenRegex();
   const mentions: string[] = [];
   const normalized: string[] = [];
-  const seen = new Set<string>();
 
-  let match;
-  while ((match = mentionRegex.exec(content)) !== null) {
-    const token = match[1];
-    if (!token) continue;
-    const normalizedToken = normalizeAlias(resolveMentionTarget(token));
-    if (normalizedToken && !seen.has(normalizedToken)) {
+  for (const { token, handle } of findMentionTokens(content)) {
+    const key = toMentionKey(handle);
+    if (key && !normalized.includes(key)) {
       mentions.push(token);
-      normalized.push(normalizedToken);
-      seen.add(normalizedToken);
+      normalized.push(key);
     }
   }
 
