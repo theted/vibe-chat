@@ -22,6 +22,17 @@ describe("isBlockedAddress", () => {
     "::ffff:10.0.0.1",
     "::ffff:a00:1", // same address, the way new URL() spells it
     "::ffff:a9fe:a9fe", // 169.254.169.254
+    "::",
+    "0:0:0:0:0:0:0:1",
+    "::a9fe:a9fe", // IPv4-compatible 169.254.169.254, as new URL() spells it
+    "::127.0.0.1",
+    "64:ff9b::a9fe:a9fe", // NAT64 to 169.254.169.254
+    "64:ff9b:1::1", // local-use NAT64
+    "2002:a9fe:a9fe::1", // 6to4 from 169.254.169.254
+    "2002:0a00:0001::", // 6to4 from 10.0.0.1
+    "2001:0:4136:e378::1", // Teredo
+    "ff02::1",
+    "not:an:address::1::2",
   ])("blocks %s", (ip) => {
     expect(isBlockedAddress(ip)).toBe(true);
   });
@@ -32,6 +43,10 @@ describe("isBlockedAddress", () => {
     "172.32.0.1",
     "2606:4700::1111",
     "::ffff:5db8:d70e", // 93.184.215.14, IPv4-mapped
+    "64:ff9b::5db8:d70e", // NAT64 to a public address
+    "2002:5db8:d70e::1", // 6to4 from a public address
+    "2001:db8:85a3::8a2e:370:7334",
+    "2a00:1450:4001:82a::200e",
   ])("allows public %s", (ip) => {
     expect(isBlockedAddress(ip)).toBe(false);
   });
@@ -47,6 +62,8 @@ describe("resolvePublicTarget", () => {
     "http://[::1]/",
     "http://169.254.169.254/latest/meta-data/",
     "http://[::ffff:10.0.0.1]/",
+    "http://[::169.254.169.254]/latest/meta-data/",
+    "http://[64:ff9b::169.254.169.254]/",
     "not a url",
   ])("rejects %s", async (url) => {
     await expect(resolvePublicTarget(url)).rejects.toBeInstanceOf(

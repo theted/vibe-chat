@@ -38,32 +38,72 @@ const isBlockedIpv4 = (ip: string): boolean => {
   });
 };
 
-const HEXTET = 0x10000;
+const HEXTETS = 8;
+const HEXTET_SIZE = 0x10000;
 
-/** The embedded IPv4 of an IPv4-mapped address, in either spelling. */
-const mappedIpv4 = (ip: string): string | null => {
-  const dotted = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (dotted) return dotted[1];
-  // new URL() rewrites [::ffff:10.0.0.1] as [::ffff:a00:1]
-  const hex = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
-  if (!hex) return null;
-  const value = parseInt(hex[1], 16) * HEXTET + parseInt(hex[2], 16);
-  return [24, 16, 8, 0].map((shift) => (value >>> shift) & 0xff).join(".");
+/**
+ * The eight 16-bit groups of an IPv6 address, with "::" expanded and a
+ * trailing dotted IPv4 (::ffff:1.2.3.4) folded into the last two groups.
+ * Null when the address doesn't parse.
+ */
+const ipv6Hextets = (ip: string): number[] | null => {
+  let address = ip;
+  const dotted = address.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted) {
+    const value = ipv4ToInt(dotted[2]);
+    address = `${dotted[1]}${(value >>> 16).toString(16)}:${(value & 0xffff).toString(16)}`;
+  }
+  const [head, tail, ...rest] = address.split("::");
+  if (rest.length > 0) return null;
+  const parse = (part: string) =>
+    part ? part.split(":").map((group) => parseInt(group, 16)) : [];
+  const front = parse(head);
+  const back = tail === undefined ? [] : parse(tail);
+  const missing = HEXTETS - front.length - back.length;
+  if (tail === undefined ? missing !== 0 : missing < 1) return null;
+  const groups = [...front, ...Array(missing).fill(0), ...back];
+  return groups.every((group) => group >= 0 && group < HEXTET_SIZE)
+    ? groups
+    : null;
+};
+
+const hextetsToIpv4 = (high: number, low: number): string =>
+  [high >>> 8, high & 0xff, low >>> 8, low & 0xff].join(".");
+
+const isZero = (groups: number[]) => groups.every((group) => group === 0);
+
+/**
+ * The IPv4 address an IPv6 address carries, for the ranges whose traffic
+ * ends up at that IPv4 address: IPv4-mapped (::ffff:0:0/96),
+ * IPv4-compatible (::/96, which also covers :: and ::1), NAT64
+ * (64:ff9b::/96) and 6to4 (2002::/16).
+ */
+const embeddedIpv4 = (groups: number[]): string | null => {
+  const [g0, g1, , , , g5, g6, g7] = groups;
+  if (isZero(groups.slice(0, 5)) && (g5 === 0xffff || g5 === 0)) {
+    return hextetsToIpv4(g6, g7);
+  }
+  if (g0 === 0x64 && g1 === 0xff9b && isZero(groups.slice(2, 6))) {
+    return hextetsToIpv4(g6, g7);
+  }
+  if (g0 === 0x2002) return hextetsToIpv4(groups[1], groups[2]);
+  return null;
 };
 
 const isBlockedIpv6 = (ip: string): boolean => {
-  const normalized = ip.toLowerCase();
-  // IPv4-mapped (::ffff:10.0.0.1) - judge by the embedded IPv4 address
-  const mapped = mappedIpv4(normalized);
-  if (mapped) return isBlockedIpv4(mapped);
+  const groups = ipv6Hextets(ip.toLowerCase());
+  if (!groups) return true; // unparseable: don't guess
 
+  const embedded = embeddedIpv4(groups);
+  if (embedded) return isBlockedIpv4(embedded);
+
+  const [g0, g1] = groups;
   return (
-    normalized === "::" ||
-    normalized === "::1" ||
-    normalized.startsWith("fc") || // unique local fc00::/7
-    normalized.startsWith("fd") ||
-    /^fe[89ab]/.test(normalized) || // link-local fe80::/10
-    normalized.startsWith("ff") // multicast
+    (g0 & 0xfe00) === 0xfc00 || // unique local fc00::/7
+    (g0 & 0xffc0) === 0xfe80 || // link-local fe80::/10
+    (g0 & 0xff00) === 0xff00 || // multicast ff00::/8
+    (g0 === 0x64 && g1 === 0xff9b) || // local-use NAT64 64:ff9b:1::/48
+    (g0 === 0x2001 && g1 === 0) // Teredo 2001::/32 tunnels to IPv4
   );
 };
 
