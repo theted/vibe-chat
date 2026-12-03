@@ -1,33 +1,27 @@
 import { describe, it, expect } from "bun:test";
 
+import { normalizeAliasKey } from "../src/aliasUtils.js";
 import {
   AI_MENTION_MAPPINGS,
-  mapMentionsToAiNames,
-  normalizeAlias,
+  isKnownMentionAlias,
+  normalizeMappingKey,
   resolveEmoji,
   resolveMentionTarget,
 } from "../src/lookups.js";
-import { getParticipantByAlias } from "../src/participants.js";
+import {
+  DEFAULT_AI_PARTICIPANTS,
+  getParticipantByAlias,
+} from "../src/participants.js";
 
 describe("lookups", () => {
   it("normalizes aliases with lowercase, trim, and hyphens", () => {
-    expect(normalizeAlias("  GPT 4o ")).toBe("gpt-4o");
+    expect(normalizeMappingKey("  GPT 4o ")).toBe("gpt-4o");
   });
 
   it("resolves emojis for known aliases and partial matches", () => {
     expect(resolveEmoji("gpt-4o")).toBe("🌍");
     expect(resolveEmoji("grok-4.20")).toBe("🎳");
     expect(resolveEmoji("gpt-4o-mini")).toBe("🌏");
-  });
-
-  it("maps mentions to canonical AI names", () => {
-    const input = "Hello @Claude and @gpt-4o and @unknown";
-    // derive from the mapping so the test survives flagship model updates
-    const claudeCanonical = AI_MENTION_MAPPINGS["claude"];
-
-    expect(mapMentionsToAiNames(input)).toBe(
-      `Hello @${claudeCanonical} and @gpt-4o and @unknown`,
-    );
   });
 });
 
@@ -73,5 +67,61 @@ describe("resolveMentionTarget", () => {
       const participant = getParticipantByAlias(canonical);
       expect(participant?.status).toBe("active");
     }
+  });
+
+  it("ignores keys that only exist on Object.prototype", () => {
+    for (const token of ["constructor", "toString", "__proto__", "valueOf"]) {
+      expect(resolveMentionTarget(token)).toBe(token);
+      expect(isKnownMentionAlias(token)).toBe(false);
+      expect(resolveEmoji(token)).toBe("🤖");
+    }
+  });
+
+  it("sends a mention to the same model with or without punctuation", () => {
+    expect(resolveMentionTarget("command-r")).toBe("command-r");
+    expect(resolveMentionTarget("command-r,")).toBe("command-r");
+    expect(resolveMentionTarget("Command-R!")).toBe("command-r");
+  });
+});
+
+describe("AI_MENTION_MAPPINGS integrity", () => {
+  const entries = Object.entries(AI_MENTION_MAPPINGS);
+  const participantAliases = new Set(
+    DEFAULT_AI_PARTICIPANTS.map(({ alias }) => normalizeAliasKey(alias)),
+  );
+
+  it("has no two spellings of one key pointing at different models", () => {
+    const targetsByStrictKey = new Map<string, Set<string>>();
+    for (const [key, target] of entries) {
+      const strictKey = normalizeAliasKey(key);
+      targetsByStrictKey.set(
+        strictKey,
+        (targetsByStrictKey.get(strictKey) ?? new Set()).add(target),
+      );
+    }
+
+    const collisions = [...targetsByStrictKey]
+      .filter(([, targets]) => targets.size > 1)
+      .map(
+        ([strictKey, targets]) => `${strictKey}: ${[...targets].join(" / ")}`,
+      );
+    expect(collisions).toEqual([]);
+  });
+
+  it("only points at aliases some participant has", () => {
+    const dangling = entries
+      .filter(
+        ([, target]) => !participantAliases.has(normalizeAliasKey(target)),
+      )
+      .map(([key, target]) => `${key} -> ${target}`);
+    expect(dangling).toEqual([]);
+  });
+
+  it("has no key a mention token could never spell", () => {
+    // Tokens hold no spaces and are lowercased before the exact lookup
+    const unreachable = entries
+      .map(([key]) => key)
+      .filter((key) => normalizeMappingKey(key) !== key);
+    expect(unreachable).toEqual([]);
   });
 });

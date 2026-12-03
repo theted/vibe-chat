@@ -48,6 +48,3 @@ export const SOCKET_EVENTS = {
   LAST_PROMPT: "last-prompt",
   ERROR: "error",
 } as const;
-
-export type SocketEventName =
-  (typeof SOCKET_EVENTS)[keyof typeof SOCKET_EVENTS];

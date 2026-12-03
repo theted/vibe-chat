@@ -19,23 +19,16 @@ export {
   getParticipantById,
   getParticipantByAlias,
   getActiveParticipants,
-  getParticipantsByProvider,
 } from "./participants.js";
 
 // Display Info
-export {
-  AI_DISPLAY_INFO,
-  getDisplayInfo,
-  getEmojiByModelId,
-} from "./displayInfo.js";
+export { AI_DISPLAY_INFO } from "./displayInfo.js";
 
 // Lookups
 export {
   AI_EMOJI_LOOKUP,
   AI_MENTION_MAPPINGS,
-  normalizeAlias,
   resolveEmoji,
-  mapMentionsToAiNames,
   resolveMentionTarget,
   isKnownMentionAlias,
 } from "./lookups.js";
@@ -50,6 +43,14 @@ export {
   toMentionHandle,
 } from "./mentionHandles.js";
 export type { MentionSuggestion } from "./mentionHandles.js";
+
+// What counts as an @mention token (shared by server, core and client)
+export {
+  createMentionTokenRegex,
+  findMentionTokens,
+  replaceMentions,
+} from "./mentionTokens.js";
+export type { MentionToken } from "./mentionTokens.js";
 
 // Alias utilities
 export { normalizeAliasKey } from "./aliasUtils.js";
@@ -69,7 +70,6 @@ export {
 
 // Socket wire-protocol events
 export { SOCKET_EVENTS } from "./socketEvents.js";
-export type { SocketEventName } from "./socketEvents.js";
 
 // Socket wire-protocol types
 export type {

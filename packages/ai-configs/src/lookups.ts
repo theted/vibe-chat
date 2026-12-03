@@ -2,10 +2,25 @@ import { DEFAULT_AI_PARTICIPANTS } from "./participants.js";
 import { normalizeAliasKey } from "./aliasUtils.js";
 
 /**
- * Normalize an alias string for lookup
+ * Key for AI_MENTION_MAPPINGS and AI_EMOJI_LOOKUP: lowercased, trimmed,
+ * spaces as hyphens. Looser keys than normalizeAliasKey (which drops every
+ * non-alphanumeric), and deliberately not called normalizeAlias: that name
+ * means the strict variant everywhere else.
  */
-export const normalizeAlias = (alias: string): string =>
+export const normalizeMappingKey = (alias: string): string =>
   alias.toLowerCase().trim().replace(/\s+/g, "-");
+
+/**
+ * Own-property read: a plain-object lookup keyed by user text would
+ * otherwise answer "constructor" or "toString" with Object.prototype's.
+ */
+const hasOwn = (lookup: Record<string, string>, key: string): boolean =>
+  Object.prototype.hasOwnProperty.call(lookup, key);
+
+const getOwn = (
+  lookup: Record<string, string>,
+  key: string,
+): string | undefined => (hasOwn(lookup, key) ? lookup[key] : undefined);
 
 /**
  * Mention mappings from various aliases to canonical names.
@@ -130,9 +145,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "gemini-3.5-flash": "gemini-3.5-flash",
   gemini3: "gemini-3.1-pro",
   "gemini-3": "gemini-3.1-pro",
-  "gemini 3": "gemini-3.1-pro",
   "gemini-3.1": "gemini-3.1-pro",
-  "gemini 3.1": "gemini-3.1-pro",
   "gemini-3.1-pro": "gemini-3.1-pro",
   "gemini-3.1-flash": "gemini-3.1-flash",
   "gemini-3.1-flash-lite": "gemini-3.1-flash-lite",
@@ -145,7 +158,9 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
 
   // Cohere
   command: "cohere",
-  commandr: "cohere",
+  // Same model as `command-r`: the two spellings share a strict key, so they
+  // must agree or punctuation decides who is addressed (`@command-r,`)
+  commandr: "command-r",
   cohere: "cohere",
   "cohere-reasoning": "cohere-reasoning",
   "cohere-translate": "cohere-translate",
@@ -304,7 +319,6 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   microsoft: "phi-4",
   wizardlm: "wizardlm-2-8x22b",
   "wizardlm-2-8x22b": "wizardlm-2-8x22b",
-  "wizardlm-2-7b": "wizardlm-2-7b",
 
   // Snowflake (OpenRouter)
 
@@ -364,7 +378,7 @@ const buildEmojiLookup = (): Record<string, string> => {
   const lookup: Record<string, string> = {};
   const emojiByAlias = new Map(
     DEFAULT_AI_PARTICIPANTS.map((participant) => [
-      normalizeAlias(participant.alias),
+      normalizeMappingKey(participant.alias),
       participant.emoji,
     ]),
   );
@@ -378,9 +392,9 @@ const buildEmojiLookup = (): Record<string, string> => {
   ]);
 
   const addEntry = (key: string, canonicalAlias: string) => {
-    const emoji = emojiByAlias.get(normalizeAlias(canonicalAlias));
+    const emoji = emojiByAlias.get(normalizeMappingKey(canonicalAlias));
     if (emoji) {
-      lookup[normalizeAlias(key)] = emoji;
+      lookup[normalizeMappingKey(key)] = emoji;
     }
   };
 
@@ -389,7 +403,7 @@ const buildEmojiLookup = (): Record<string, string> => {
   }
 
   for (const participant of DEFAULT_AI_PARTICIPANTS) {
-    lookup[normalizeAlias(participant.alias)] = participant.emoji;
+    lookup[normalizeMappingKey(participant.alias)] = participant.emoji;
   }
 
   for (const [alias, canonical] of emojiAliasOverrides.entries()) {
@@ -409,26 +423,15 @@ export const AI_EMOJI_LOOKUP: Record<string, string> = buildEmojiLookup();
  * Resolve emoji from alias
  */
 export const resolveEmoji = (alias: string): string => {
-  const normalized = normalizeAlias(alias);
+  const normalized = normalizeMappingKey(alias);
 
-  const directMatch = AI_EMOJI_LOOKUP[normalized];
+  const directMatch = getOwn(AI_EMOJI_LOOKUP, normalized);
   if (directMatch) return directMatch;
 
   const aliasKey = Object.keys(AI_EMOJI_LOOKUP).find((key) =>
     normalized.includes(key),
   );
   return aliasKey ? AI_EMOJI_LOOKUP[aliasKey] : "🤖";
-};
-
-/**
- * Map mentions to canonical AI names
- */
-export const mapMentionsToAiNames = (text: string): string => {
-  const mentionRegex = /@(\S+)/g;
-  return text.replace(mentionRegex, (_, mention) => {
-    const normalized = normalizeAlias(mention);
-    return `@${AI_MENTION_MAPPINGS[normalized] || mention}`;
-  });
 };
 
 // Strict-normalized mapping keys so tokens with stray punctuation
@@ -438,7 +441,7 @@ const STRICT_MENTION_LOOKUP: Record<string, string> = Object.entries(
 ).reduce(
   (lookup, [key, value]) => {
     const strictKey = normalizeAliasKey(key);
-    if (strictKey && !(strictKey in lookup)) {
+    if (strictKey && !hasOwn(lookup, strictKey)) {
       lookup[strictKey] = value;
     }
     return lookup;
@@ -453,8 +456,8 @@ const STRICT_MENTION_LOOKUP: Record<string, string> = Object.entries(
  * and usernames pass through.
  */
 export const resolveMentionTarget = (token: string): string =>
-  AI_MENTION_MAPPINGS[normalizeAlias(token)] ??
-  STRICT_MENTION_LOOKUP[normalizeAliasKey(token)] ??
+  getOwn(AI_MENTION_MAPPINGS, normalizeMappingKey(token)) ??
+  getOwn(STRICT_MENTION_LOOKUP, normalizeAliasKey(token)) ??
   token;
 
 /**
@@ -463,5 +466,5 @@ export const resolveMentionTarget = (token: string): string =>
  * purpose, even a parked one, so they are never "corrected" to a near handle.
  */
 export const isKnownMentionAlias = (token: string): boolean =>
-  normalizeAlias(token) in AI_MENTION_MAPPINGS ||
-  normalizeAliasKey(token) in STRICT_MENTION_LOOKUP;
+  hasOwn(AI_MENTION_MAPPINGS, normalizeMappingKey(token)) ||
+  hasOwn(STRICT_MENTION_LOOKUP, normalizeAliasKey(token));

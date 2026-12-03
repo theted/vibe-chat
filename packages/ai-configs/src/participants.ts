@@ -1810,11 +1810,3 @@ export const getParticipantByAlias = (
  */
 export const getActiveParticipants = (): AiParticipant[] =>
   DEFAULT_AI_PARTICIPANTS.filter((p) => p.status === "active");
-
-/**
- * Get participants by provider
- */
-export const getParticipantsByProvider = (provider: string): AiParticipant[] =>
-  DEFAULT_AI_PARTICIPANTS.filter(
-    (p) => p.provider.toLowerCase() === provider.toLowerCase(),
-  );
