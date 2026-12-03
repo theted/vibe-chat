@@ -374,40 +374,24 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   laguna: "laguna-s-2.1",
 };
 
+/**
+ * Every alias shows the emoji of the model a mention of it reaches. Routing
+ * (resolveMentionTarget) reads AI_MENTION_MAPPINGS before a participant's
+ * own alias, so a parked model's alias that now points at its successor
+ * shows the successor's emoji, and so does a bare alias like "kimi".
+ */
 const buildEmojiLookup = (): Record<string, string> => {
-  const lookup: Record<string, string> = {};
   const emojiByAlias = new Map(
     DEFAULT_AI_PARTICIPANTS.map((participant) => [
       normalizeMappingKey(participant.alias),
       participant.emoji,
     ]),
   );
-  const emojiAliasOverrides = new Map<string, string>([
-    ["perplexity", "sonar"],
-    ["pplx", "sonar"],
-    ["qwen", "qwen3-max"], // 🐲
-    // Base provider aliases -> specific model with expected emoji
-    ["kimi", "kimi-k2.5"], // 🌕
-    ["moonshot", "kimi-k2.5"],
-  ]);
-
-  const addEntry = (key: string, canonicalAlias: string) => {
-    const emoji = emojiByAlias.get(normalizeMappingKey(canonicalAlias));
-    if (emoji) {
-      lookup[normalizeMappingKey(key)] = emoji;
-    }
-  };
+  const lookup: Record<string, string> = Object.fromEntries(emojiByAlias);
 
   for (const [alias, canonical] of Object.entries(AI_MENTION_MAPPINGS)) {
-    addEntry(alias, canonical);
-  }
-
-  for (const participant of DEFAULT_AI_PARTICIPANTS) {
-    lookup[normalizeMappingKey(participant.alias)] = participant.emoji;
-  }
-
-  for (const [alias, canonical] of emojiAliasOverrides.entries()) {
-    addEntry(alias, canonical);
+    const emoji = emojiByAlias.get(normalizeMappingKey(canonical));
+    if (emoji) lookup[normalizeMappingKey(alias)] = emoji;
   }
 
   return lookup;
