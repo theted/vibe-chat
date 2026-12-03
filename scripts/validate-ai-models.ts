@@ -5,7 +5,7 @@
  * misbehaves at runtime:
  *
  *   1. providers/<p>.ts        -> AI_PROVIDERS[P].models[KEY]   (the API id)
- *   2. participants.ts         -> DEFAULT_AI_PARTICIPANTS       (UI identity + status)
+ *   2. participants/<p>.ts     -> DEFAULT_AI_PARTICIPANTS       (UI identity + status)
  *
  * Everything else is derived from those two: the server's enabled list and
  * its API-key lookup, DEFAULT_MODELS, displayInfo.ts. Checks that could only
@@ -67,7 +67,7 @@ for (const [providerKey, provider] of Object.entries(AI_PROVIDERS)) {
 for (const id of declaredIds) {
   if (!participantsById.has(id)) {
     warn(
-      `model "${id}" exists in provider config but has no participants.ts entry (it can never appear in the UI)`,
+      `model "${id}" exists in provider config but has no participant entry (it can never appear in the UI)`,
     );
   }
 }

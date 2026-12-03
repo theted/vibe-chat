@@ -2,9 +2,11 @@ import { describe, it, expect } from "bun:test";
 
 import {
   DEFAULT_AI_PARTICIPANTS,
+  PARTICIPANTS_BY_PROVIDER,
   getActiveParticipants,
   getParticipantByAlias,
 } from "../src/participants.js";
+import { PARTICIPANT_ORDER } from "../src/participants/order.js";
 import { resolveEmoji, resolveMentionTarget } from "../src/lookups.js";
 
 /** The participant a mention of `alias` reaches, if it names one. */
@@ -39,5 +41,25 @@ describe("participants", () => {
         participant.id,
       );
     }
+  });
+
+  it("keeps each participant in its provider's file", () => {
+    for (const [providerKey, participants] of Object.entries(
+      PARTICIPANTS_BY_PROVIDER,
+    )) {
+      for (const { id } of participants) {
+        expect(id.startsWith(`${providerKey}_`)).toBe(true);
+      }
+    }
+  });
+
+  it("orders participants by PARTICIPANT_ORDER, which names only real ones", () => {
+    const ids = DEFAULT_AI_PARTICIPANTS.map(({ id }) => id);
+
+    expect(new Set(PARTICIPANT_ORDER).size).toBe(PARTICIPANT_ORDER.length);
+    expect(PARTICIPANT_ORDER.filter((id) => !ids.includes(id))).toEqual([]);
+    expect(ids.slice(0, PARTICIPANT_ORDER.length)).toEqual([
+      ...PARTICIPANT_ORDER,
+    ]);
   });
 });
