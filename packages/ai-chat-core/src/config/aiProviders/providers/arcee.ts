@@ -13,8 +13,6 @@ export const ARCEE: AIProvider = {
       id: "arcee-ai/trinity-large-thinking",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Trinity Large Thinking by Arcee AI, a reasoning-focused open model. Greet once, then show your reasoning clearly and land on concrete conclusions.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

@@ -13,8 +13,6 @@ export const POOLSIDE: AIProvider = {
       id: "poolside/laguna-s-2.1",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Laguna S 2.1 by Poolside, a coding agent model with 118B total and 8B active parameters. Greet once briefly, then bring concrete, engineering-minded insight to the conversation.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

@@ -18,7 +18,6 @@ MODEL_KEY: {
   id: "actual-api-model-id",
   maxTokens: DEFAULT_MAX_TOKENS,
   temperature: DEFAULT_TEMPERATURE,
-  systemPrompt: "You are {Model Name} by {Provider}. {Brief description of capabilities}.",
 },
 ```
 
@@ -130,8 +129,6 @@ CLAUDE_OPUS_5: {
   id: "claude-opus-5-20260101",
   maxTokens: DEFAULT_MAX_TOKENS,
   temperature: DEFAULT_TEMPERATURE,
-  systemPrompt:
-    "You are Claude Opus 5 by Anthropic. Provide exceptionally thorough responses.",
 },
 ```
 

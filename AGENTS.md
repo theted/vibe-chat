@@ -59,7 +59,7 @@ The server's `ENABLED_AI_MODELS` (`packages/server/src/config/aiModels.ts`) is *
 
 ### Adding a new model
 
-1. Add the model definition in the provider config file (with `id`, `maxTokens`, `temperature`, `systemPrompt`). Use the exact API `id` from the provider's docs.
+1. Add the model definition in the provider config file (with `id`, `maxTokens`, and `temperature` where the API accepts one). Use the exact API `id` from the provider's docs. Models get no prompt of their own: every model speaks as itself under the orchestrator's shared system prompt (per-model `systemPrompt` strings were never sent in chat, removed 2026-12-03).
 2. Add a participant entry in `participants.ts` with `status: "active"` and a unique emoji.
 3. Add mention mappings in `lookups.ts` (alias -> canonical name) if it needs a shorthand or should claim a bare provider alias.
 4. Update `defaults.ts` if the new model should become the provider default.
