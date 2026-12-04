@@ -130,7 +130,6 @@ describe("ChatOrchestrator resilience", () => {
     ).backgroundLoop;
 
     await orchestrator.handleMessage(userMessage("anyone there?"));
-    orchestrator.wakeUpAIs(MAIN_ROOM);
 
     expect(loop.isRunning).toBe(false);
   });

@@ -5,10 +5,12 @@
  * wires them to the component state and socket lifecycle.
  */
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DEFAULT_ROOM_ID, SOCKET_EVENTS } from "@ai-chat/ai-configs";
-import { ERROR_BANNER_DURATION_MS } from "@/constants/chat";
-import { LOCAL_STORAGE_MESSAGES_LIMIT } from "@/constants/storage";
+import {
+  ERROR_BANNER_DURATION_MS,
+  MAX_LOADED_MESSAGES,
+} from "@/constants/chat";
 import { CONNECTION_STATUS_EVENT } from "@/services/SocketService";
 import {
   createConnectionStatusHandler,
@@ -28,6 +30,7 @@ import type {
   ConnectionStatus,
   RoomInfo,
   Participant,
+  RejectedDraft,
   TypingUser,
   TypingAI,
 } from "@/types";
@@ -35,6 +38,9 @@ import type { AiParticipant } from "@/config/aiParticipants";
 
 type StateSetter<T> = React.Dispatch<React.SetStateAction<T>>;
 type ShowToast = (message: string, type?: string) => void;
+
+// The server's error code for a message refused by the rate limit
+const RATE_LIMITED_CODE = "RATE_LIMITED";
 
 export interface JoinRoomOptions {
   /** Private room being left for this one; its transcript seeds an empty room */
@@ -109,6 +115,12 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   /** The room this client is in, or is on its way into. */
   const currentRoomIdRef = useRef<string>(DEFAULT_ROOM_ID);
   const isJoinPendingRef = useRef(false);
+  // The composer clears on send, so a message the server refuses for the
+  // rate limit is handed back from here
+  const lastSentRef = useRef<string | null>(null);
+  const [rejectedDraft, setRejectedDraft] = useState<RejectedDraft | null>(
+    null,
+  );
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -173,9 +185,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       [SOCKET_EVENTS.ROOM_JOINED]: createRoomJoinedHandler(roomJoinState),
       [SOCKET_EVENTS.NEW_MESSAGE]: inRoom((data: unknown) => {
         const message = data as Message;
-        setMessages((prev) =>
-          [...prev, message].slice(-LOCAL_STORAGE_MESSAGES_LIMIT),
-        );
+        setMessages((prev) => [...prev, message].slice(-MAX_LOADED_MESSAGES));
       }),
       // The server pushes the roster when a model drops out (failed health
       // check), so the sidebar stops offering it
@@ -222,19 +232,6 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       // Shown by AIStatusNotice above the composer, for as long as it holds
       [SOCKET_EVENTS.AI_STATUS_CHANGED]: (data: unknown) =>
         storeAIStatus(setAiStatusByRoom, data),
-      [SOCKET_EVENTS.TOPIC_CHANGED]: (data: unknown) => {
-        const typedData = data as { newTopic?: string; changedBy?: string };
-        if (typedData?.newTopic) {
-          setRoomInfo((prev) => ({
-            ...prev,
-            topic: typedData.newTopic || prev.topic,
-          }));
-          showToast(
-            `Topic changed to "${typedData.newTopic}" by ${typedData.changedBy || "someone"}`,
-            "info",
-          );
-        }
-      },
       [SOCKET_EVENTS.ERROR]: (data: unknown) => {
         // A refused join ends the wait for it. Without a room to show, the
         // saved name stops auto-joining: otherwise every change to the name
@@ -244,7 +241,12 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
           setIsAuthLoading(false);
           if (!isJoinedRef.current) setHasSavedUsername(false);
         }
-        const typedData = data as { message?: string };
+        const typedData = data as { message?: string; code?: string };
+        if (typedData?.code === RATE_LIMITED_CODE && lastSentRef.current) {
+          const content = lastSentRef.current;
+          lastSentRef.current = null;
+          setRejectedDraft({ content, rejectedAt: Date.now() });
+        }
         if (typedData?.message) {
           showError(typedData.message);
           showToast(typedData.message, "error");
@@ -268,6 +270,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
 
   const sendMessage = useCallback(
     (content: string, replyToMessageId?: string) => {
+      lastSentRef.current = content;
       emit(SOCKET_EVENTS.USER_MESSAGE, { content, replyToMessageId });
     },
     [emit],
@@ -296,13 +299,6 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     [emit, isJoinedRef, setIsAuthLoading],
   );
 
-  const changeTopic = useCallback(
-    (topic: string) => {
-      emit(SOCKET_EVENTS.CHANGE_TOPIC, { topic });
-    },
-    [emit],
-  );
-
   const startTyping = useCallback(
     () => emit(SOCKET_EVENTS.USER_TYPING_START),
     [emit],
@@ -315,8 +311,8 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   return {
     sendMessage,
     joinRoom,
-    changeTopic,
     startTyping,
     stopTyping,
+    rejectedDraft,
   };
 };

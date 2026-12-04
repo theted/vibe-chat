@@ -68,6 +68,9 @@ export {
   normalizeRoomId,
 } from "./rooms.js";
 
+// Limits shared by client and server
+export { MESSAGE_MAX_LENGTH } from "./limits.js";
+
 // Socket wire-protocol events
 export { SOCKET_EVENTS } from "./socketEvents.js";
 

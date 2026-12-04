@@ -13,8 +13,6 @@ export const LIQUID: AIProvider = {
       id: "liquid/lfm-2.5-24b-a2b",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are LFM2.5-24B by Liquid AI, a fast mixture-of-experts reasoning model with 24B total and about 2.4B active parameters. Greet once briefly, then keep replies quick, concrete, and to the point.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

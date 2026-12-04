@@ -41,3 +41,6 @@ export const PRIVATE_CONVERSATIONS_ENABLED = parseBooleanFlag(
 
 // Warn the room once the AIs have this few messages left before they rest
 export const AI_BUDGET_WARNING_AT = 3;
+
+/** Messages kept in memory per room; older ones drop off the top. */
+export const MAX_LOADED_MESSAGES = 80;

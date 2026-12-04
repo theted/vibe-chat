@@ -103,8 +103,8 @@ describe("chat constants", () => {
       expect(AI_EMOJI_LOOKUP.mistral).toBe("🌪️");
     });
 
-    it("should map Kimi/Moonshot to moon emojis", () => {
-      const kimiEmoji = resolveParticipantEmoji("kimi-k2.5");
+    it("should map Kimi/Moonshot to the emoji of the Kimi they reach", () => {
+      const kimiEmoji = resolveParticipantEmoji(AI_MENTION_MAPPINGS.kimi);
       expect(AI_EMOJI_LOOKUP.kimi).toBe(kimiEmoji);
       expect(AI_EMOJI_LOOKUP.moonshot).toBe(kimiEmoji);
     });

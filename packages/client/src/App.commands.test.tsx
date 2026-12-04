@@ -41,9 +41,11 @@ vi.mock("./components/ChatView", () => ({
     onLogout,
     onModelSelect,
     isPrivateChat,
+    rejectedDraft,
   }: {
     messages: Message[];
-    onSendMessage: (msg: string) => void;
+    onSendMessage: (msg: string) => boolean;
+    rejectedDraft?: { content: string } | null;
     onJoin: (event: React.FormEvent<HTMLFormElement>) => void;
     onUsernameChange: (name: string) => void;
     onLogout: () => void;
@@ -60,6 +62,7 @@ vi.mock("./components/ChatView", () => ({
       </span>
       <span data-testid="ai-count">{aiParticipants?.length ?? "pending"}</span>
       <span data-testid="is-private">{String(Boolean(isPrivateChat))}</span>
+      <span data-testid="rejected-draft">{rejectedDraft?.content}</span>
       <form data-testid="login-form" onSubmit={onJoin}>
         <input
           data-testid="username"
@@ -79,28 +82,47 @@ vi.mock("./components/ChatView", () => ({
       <button
         type="button"
         data-testid="command-clear"
-        onClick={() => onSendMessage("/clear")}
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(onSendMessage("/clear"));
+        }}
       >
         Clear
       </button>
       <button
         type="button"
         data-testid="command-debug"
-        onClick={() => onSendMessage("/debug")}
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(onSendMessage("/debug"));
+        }}
       >
         Debug
       </button>
       <button
         type="button"
         data-testid="command-unknown"
-        onClick={() => onSendMessage("/shrug")}
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(onSendMessage("/shrug"));
+        }}
       >
         Shrug
       </button>
       <button
         type="button"
+        data-testid="command-clear-text"
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(
+            onSendMessage("/clear the typo"),
+          );
+        }}
+      >
+        Clear with text
+      </button>
+      <button
+        type="button"
         data-testid="send-message"
-        onClick={() => onSendMessage("hello")}
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(onSendMessage("hello"));
+        }}
       >
         Send
       </button>
@@ -163,20 +185,19 @@ describe("App command handling", () => {
   };
 
   it("has the server clear the room, and empties it when told", async () => {
-    const storedMessages: Message[] = [
+    const serverMessages: Message[] = [
       {
         id: "1",
-        content: "Stored message",
+        content: "Earlier message",
         sender: "test",
         senderType: "user",
         timestamp: Date.now(),
       },
     ];
-    localStorage.setItem("ai-chat-messages", JSON.stringify(storedMessages));
 
     render(<App />);
 
-    await joinRoomWithMessages(storedMessages);
+    await joinRoomWithMessages(serverMessages);
 
     await waitFor(() => {
       expect(screen.getByTestId("message-count")).toHaveTextContent("1");
@@ -204,9 +225,31 @@ describe("App command handling", () => {
       );
     });
     expect(screen.getByTestId("message-count")).toHaveTextContent("1");
-    expect(localStorage.getItem("ai-chat-messages")).not.toContain(
-      "Stored message",
+  });
+
+  // The cache kept every room, private chats included, under one key and
+  // every connect overwrote it anyway (dropped 2026-12-03)
+  it("keeps no transcript in localStorage, and deletes an old one", async () => {
+    localStorage.setItem(
+      "ai-chat-messages",
+      JSON.stringify([{ id: "old", content: "private words" }]),
     );
+
+    render(<App />);
+    await joinRoomWithMessages([
+      {
+        id: "1",
+        content: "From the server",
+        sender: "test",
+        senderType: "user",
+        timestamp: Date.now(),
+      },
+    ]);
+
+    expect(screen.getByTestId("last-message")).toHaveTextContent(
+      "From the server",
+    );
+    expect(localStorage.getItem("ai-chat-messages")).toBeNull();
   });
 
   it("shows the server's answer to /debug in the prompt viewer", async () => {
@@ -248,6 +291,45 @@ describe("App command handling", () => {
     fireEvent.click(screen.getByTestId("command-unknown"));
 
     expect(emitMock).not.toHaveBeenCalled();
+  });
+
+  it("runs /clear only on its own", async () => {
+    render(<App />);
+    await joinRoomWithMessages();
+    emitMock.mockClear();
+
+    fireEvent.click(screen.getByTestId("command-clear-text"));
+
+    expect(emitMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("command-clear-text").dataset.sent).toBe("false");
+  });
+
+  it("keeps an unknown command in the composer, and clears the rest", async () => {
+    render(<App />);
+    await joinRoomWithMessages();
+
+    for (const id of ["command-unknown", "command-clear", "send-message"]) {
+      fireEvent.click(screen.getByTestId(id));
+    }
+
+    expect(screen.getByTestId("command-unknown").dataset.sent).toBe("false");
+    expect(screen.getByTestId("command-clear").dataset.sent).toBe("true");
+    expect(screen.getByTestId("send-message").dataset.sent).toBe("true");
+  });
+
+  it("hands back a message the rate limit refused", async () => {
+    render(<App />);
+    await joinRoomWithMessages();
+
+    fireEvent.click(screen.getByTestId("send-message"));
+    await triggerEvent("error", { message: "Slow down" });
+    expect(screen.getByTestId("rejected-draft")).toHaveTextContent("");
+
+    await triggerEvent("error", {
+      message: "You can send 10 messages per hour.",
+      code: "RATE_LIMITED",
+    });
+    expect(screen.getByTestId("rejected-draft")).toHaveTextContent("hello");
   });
 
   it("sends non-command messages through the socket", async () => {

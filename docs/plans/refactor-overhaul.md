@@ -93,10 +93,29 @@ tests were deleted).
   - Core tests that import `@ai-chat/core` get `dist/` (turbo builds before
     `test`), while `@/` imports get `src/`. Mixing them breaks `instanceof`.
     New tests import from `@/` only.
-- **Next:** the owner took every recommendation in the decisions table on
-  2026-12-03. The work above ships as the first PR from
-  `refactor/overhaul`. The decisions follow in a PR stacked on it, then the
-  rest of phases 8 and 9 in another.
+- **Owner decisions done (2026-12-03, branch `refactor/owner-decisions`,
+  stacked on `refactor/overhaul`).** The owner took every recommendation in
+  the table below. One commit each:
+  - 2: the admin and topic socket events are removed (SRV-5, SRV-6).
+  - 3: was already covered by SRV-1 and SRV-4.
+  - 4: 1-1 replies no longer auto-quote (ORCH-9).
+  - 5: `MESSAGE_MAX_LENGTH` (1000) now lives in ai-configs. Refused drafts
+    stay in the composer, and rate-limited ones come back (UI-6).
+  - 6: a command only runs on its own (UI-16).
+  - 7: the per-model `systemPrompt` field is removed.
+  - 8: emoji follows routing. This went past DATA-5: 19 parked-model
+    aliases had the same problem.
+  - 9: the favorites pages are deleted.
+  - 10: the hand-off checks `ChatAssistantService.isReady` (SRV-16).
+  - 11: `OPENAI_MODEL_ALLOWLIST` is removed.
+  - 12: `participants/<provider>.ts` plus `participants/order.ts`.
+  - 13: the localStorage transcript cache is removed (UI-15).
+- **Next:** the rest of phases 8 and 9: `strategyUtils.ts`, the client
+  session reducer, the `constants.ts` prompt copy, and an audit of the CLI
+  adapter and tooling. Open owner items that the table does not cover:
+  DATA-2 (`ZAI_ZAI_DEFAULT` duplicates GLM 5.2), DATA-3 (lookups that point
+  at parked models), DATA-6 (Grok's provider label), ORCH-13 and SRV-20
+  (design).
 
 ## Where things stand
 

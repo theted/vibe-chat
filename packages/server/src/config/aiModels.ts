@@ -90,53 +90,15 @@ export const createAIConfig = (
 };
 
 /**
- * Parses an allowlist env var and filters to valid model keys
+ * AI configs for one provider's enabled models. Which models load is decided
+ * by participant status alone; the OPENAI_MODEL_ALLOWLIST env var that used
+ * to narrow OpenAI further was removed 2026-12-03 (use DISABLED_AI_MODELS).
  */
-export const parseModelAllowlist = (
-  envVarName: string,
-  validKeys: string[],
-): string[] => {
-  const rawList = process.env[envVarName];
-  if (!rawList) return [];
-
-  const normalized = rawList
-    .split(",")
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .map((item) => item.replace(/-/g, "_").toUpperCase());
-
-  return normalized.filter((item) => validKeys.includes(item));
-};
-
-/**
- * Gets AI configs for a specific provider, optionally filtered by allowlist
- */
-export const getProviderAIConfigs = (
-  providerKey: string,
-  allowlistEnvVar?: string,
-): AIConfig[] => {
-  const allModels = getProviderModels(providerKey);
-  if (allModels.length === 0) return [];
-
-  let selectedModels = allModels;
-
-  // Apply allowlist if provided and has valid entries
-  if (allowlistEnvVar) {
-    const allowlist = parseModelAllowlist(allowlistEnvVar, allModels);
-    if (allowlist.length > 0) {
-      selectedModels = allowlist;
-    } else if (process.env[allowlistEnvVar]) {
-      console.warn(
-        `⚠️  ${allowlistEnvVar} did not match any supported ${providerKey} models; using all available.`,
-      );
-    }
-  }
-
-  return selectedModels
+export const getProviderAIConfigs = (providerKey: string): AIConfig[] =>
+  getProviderModels(providerKey)
     .filter((modelKey) => isModelEnabled(providerKey, modelKey))
     .filter((modelKey) => {
       const displayKey = `${providerKey}_${modelKey}`;
       return AI_DISPLAY_INFO[displayKey] !== undefined;
     })
     .map((modelKey) => createAIConfig(providerKey, modelKey));
-};

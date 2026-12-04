@@ -16,7 +16,6 @@ export interface AIModel {
   id: string;
   maxTokens?: number;
   temperature?: number;
-  systemPrompt?: string;
   useResponsesApi?: boolean;
 }
 
@@ -90,7 +89,6 @@ export interface IAIService {
   isInitialized?(): boolean;
   getName(): string;
   getModel(): string;
-  getEnhancedSystemPrompt(additionalContext?: string): string;
   validateConfiguration(): Promise<boolean>;
   getLastValidationError?(): string | undefined;
   getConfig?(): AIServiceConfig;

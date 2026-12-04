@@ -20,7 +20,6 @@ export interface IAIServiceExtended extends IAIService {
   isConfigured(): boolean;
   getName(): string;
   getModel(): string;
-  getEnhancedSystemPrompt(additionalContext?: string): string;
   validateConfiguration(): Promise<boolean>;
 
   // Additional service lifecycle methods

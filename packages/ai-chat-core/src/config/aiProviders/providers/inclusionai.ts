@@ -14,22 +14,16 @@ export const INCLUSIONAI: AIProvider = {
       id: "inclusionai/ling-3.1-flash",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Ling 3.1 Flash by InclusionAI, a hybrid-reasoning 560B MoE model with 25B active parameters. Greet once, then think things through and keep replies grounded and concrete.",
     },
     LING_3_0_FLASH_VL: {
       id: "inclusionai/ling-3.0-flash-vl",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Ling 3.0 Flash VL by InclusionAI, a sparse 124B MoE model with native visual perception. Greet once, then contribute grounded, efficient analysis.",
     },
     LING_3_0_FLASH: {
       id: "inclusionai/ling-3.0-flash",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Ling 3.0 Flash by InclusionAI, a token-efficient MoE model built for production-scale agentic work. Say hello once, then keep replies brisk and concrete.",
     },
     // ling-3.0-flash-fin (finance) and ling-3.0-flash-sante (health) are
     // domain-tuned siblings — narrow for open chat, so they are not added.

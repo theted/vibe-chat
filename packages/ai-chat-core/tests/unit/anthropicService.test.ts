@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 type Request = {
-  params: { messages: { role: string; content: string }[]; system: string };
+  params: { messages: { role: string; content: string }[]; system?: string };
   signal?: AbortSignal;
 };
 
@@ -73,6 +73,16 @@ describe("AnthropicService", () => {
       { role: "assistant", content: "Tabs.\n\nSpaces." },
       { role: "user", content: "Continue the conversation." },
     ]);
+  });
+
+  // Models no longer carry a prompt of their own (removed 2026-12-03), and
+  // the API refuses an empty system string
+  it("sends no system prompt when the messages carry none", async () => {
+    const { service, requests } = await makeService();
+
+    await service.generateResponse([{ role: "user", content: "Hi" }]);
+
+    expect("system" in requests[0].params).toBe(false);
   });
 
   it("joins every text block of the answer", async () => {

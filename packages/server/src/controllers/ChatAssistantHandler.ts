@@ -209,12 +209,15 @@ export class ChatAssistantHandler {
   /**
    * Nobody answered a person's message (issue #311): @Chat posts one short
    * line, quoting it, that @mentions the AI taking over, and that mention is
-   * what schedules the AI's reply. Skipped when @Chat is off or already busy
-   * in the room, since then it isn't dead air.
+   * what schedules the AI's reply. Skipped when @Chat is off, failed to
+   * start (its line would speak for an assistant that can't answer), or is
+   * already busy in the room, since then it isn't dead air.
    */
   async handOffUnanswered(event: UnansweredMessage): Promise<void> {
     const { roomId, message, silentAIIds, handoffAIId } = event;
-    if (!this.chatAssistantService || !this.chatAssistantMetadata) return;
+    if (!this.chatAssistantService?.isReady || !this.chatAssistantMetadata) {
+      return;
+    }
     if (this.busyRooms.has(roomId)) return;
 
     try {

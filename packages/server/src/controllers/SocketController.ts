@@ -17,15 +17,10 @@ import {
   sendRecentMessages as sendRecentMessagesToSocket,
 } from "./socketRecentMessages.js";
 import {
-  handleAdminSleepAIs,
-  handleAdminWakeAIs,
   handleClearRoom,
   handleDisconnect,
-  handleGetAIStatus,
   handleGetLastPrompt,
-  handleGetRoomInfo,
   handleJoinRoom,
-  handleTopicChange,
   handleUserMessage,
   handleUserTyping,
   type SocketHandlerContext,
@@ -129,12 +124,7 @@ export class SocketController {
       handlers: {
         joinRoom: (data) => handleJoinRoom(context(), socket, data),
         userMessage: (data) => handleUserMessage(context(), socket, data),
-        changeTopic: (data) => handleTopicChange(context(), socket, data),
         userTyping: (isTyping) => handleUserTyping(context(), socket, isTyping),
-        getRoomInfo: () => handleGetRoomInfo(context(), socket),
-        getAIStatus: () => handleGetAIStatus(context(), socket),
-        adminWakeAIs: () => handleAdminWakeAIs(context(), socket),
-        adminSleepAIs: () => handleAdminSleepAIs(context(), socket),
         clearRoom: () => handleClearRoom(context(), socket),
         getLastPrompt: () => handleGetLastPrompt(context(), socket),
         disconnect: () => handleDisconnect(context(), socket),

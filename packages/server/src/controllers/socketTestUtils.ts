@@ -97,9 +97,6 @@ export const makeFakeContext = ({
       setRoomPrivateGroup: record("setRoomPrivateGroup"),
       copyRoomContext: record("copyRoomContext"),
       addMessage: record("addMessage"),
-      changeTopic: record("changeTopic"),
-      wakeUpAIs: record("wakeUpAIs"),
-      putAIsToSleep: record("putAIsToSleep"),
       getReplyFields: () => null,
       getRoomAIStatus: (roomId: string) => ({
         roomId,
