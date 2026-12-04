@@ -33,9 +33,11 @@ export type ModelHealthCache = {
   entries: Record<string, HealthCacheEntry>;
 };
 
-// Support override via env var so Docker volume mounts can target a known path
+// Support override via env var so Docker volume mounts can target a known path.
+// `||` on purpose: compose passes an unset variable through as "", and an
+// empty path is not a path.
 const getCachePath = (): string =>
-  process.env.MODEL_HEALTH_PATH ?? path.resolve(process.cwd(), CACHE_FILE_NAME);
+  process.env.MODEL_HEALTH_PATH || path.resolve(process.cwd(), CACHE_FILE_NAME);
 
 export const getHealthTtlMs = (): number =>
   Number(process.env.AI_CHAT_HEALTH_TTL_MS) || DEFAULT_HEALTH_TTL_MS;

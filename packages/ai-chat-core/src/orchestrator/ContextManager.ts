@@ -1,5 +1,11 @@
 /**
- * Context Manager - Handles conversation context with sliding window
+ * Context Manager - each room's conversation as the models see it: a
+ * sliding window of recent messages per room, plus a rolling digest of what
+ * scrolled out of it.
+ *
+ * The room is the isolation boundary. Messages are stored per room, so one
+ * room's history never reaches another room's prompts and a busy main room
+ * never evicts a private chat's messages.
  */
 
 import {
@@ -22,36 +28,31 @@ export type DigestSpeaker = MessageSender;
 
 type DigestEntry = { line: string; speaker: DigestSpeaker };
 
+/** Messages a context read returns when the caller names no limit. */
+const DEFAULT_CONTEXT_LIMIT = 50;
+
 export class ContextManager implements IContextManager {
-  private messages: ContextMessage[] = [];
+  /** Each room's window, oldest first, keyed by normalized room id. */
+  private rooms: Map<string, ContextMessage[]> = new Map();
   private config: ContextManagerConfig;
   /**
    * One-liners of messages evicted from the window, per room - see
-   * getConversationDigest. Keyed by room so a private 1-1 chat never folds
-   * the main room's history into its prompts, or vice versa.
+   * getConversationDigest.
    */
   private digestsByRoom: Map<string, DigestEntry[]> = new Map();
   /** When each room was last cleared - see wasClearedSince. */
   private clearedAtByRoom: Map<string, number> = new Map();
 
   constructor(maxMessages = 100) {
-    this.config = {
-      maxMessages,
-      includeMetadata: true,
-      preserveMentions: true,
-    };
+    this.config = { maxMessages };
   }
 
   /**
-   * Add a message to the context. Returns the stored copy (with its room
-   * and parsed @mentions filled in), or undefined for internal messages.
+   * Add a message to its room's window, evicting the room's oldest message
+   * into the digest when the window is full. Returns the stored copy, with
+   * its room, prompt role and parsed @mentions filled in.
    */
-  addMessage(message: ContextMessage): ContextMessage | undefined {
-    // Skip internal system messages - they're only for AI prompting
-    if (message.isInternal) {
-      return undefined;
-    }
-
+  addMessage(message: ContextMessage): ContextMessage {
     const { mentions, normalized } = parseMentions(message.content);
 
     const room = normalizeRoomId(message.roomId);
@@ -61,8 +62,6 @@ export class ContextManager implements IContextManager {
       message.normalizedAlias || normalizeAlias(alias ?? "");
 
     const contextMessage: ContextMessage = {
-      // Room is the isolation boundary: a private chat must not see the main
-      // room's messages, so every stored message carries one (absent = default).
       roomId: room,
       role: message.senderType === "user" ? "user" : "assistant",
       content: message.content,
@@ -83,24 +82,12 @@ export class ContextManager implements IContextManager {
       id: message.id,
     };
 
-    // The sliding window is per room: a busy main room must not evict a
-    // private 1-1 chat's history out from under it.
-    const roomMessageCount = this.messages.reduce(
-      (count, stored) =>
-        count + (normalizeRoomId(stored.roomId) === room ? 1 : 0),
-      0,
-    );
-    if (roomMessageCount >= this.config.maxMessages) {
-      const oldestIndex = this.messages.findIndex(
-        (stored) => normalizeRoomId(stored.roomId) === room,
-      );
-      if (oldestIndex >= 0) {
-        const [evicted] = this.messages.splice(oldestIndex, 1);
-        this.addToDigest(evicted);
-      }
+    const window = this.windowFor(room);
+    if (window.length >= this.config.maxMessages) {
+      const evicted = window.shift();
+      if (evicted) this.addToDigest(evicted);
     }
-
-    this.messages.push(contextMessage);
+    window.push(contextMessage);
     return contextMessage;
   }
 
@@ -129,11 +116,7 @@ export class ContextManager implements IContextManager {
     roomId: string | undefined,
     messageId: string,
   ): ContextMessage | undefined {
-    const room = normalizeRoomId(roomId);
-    return this.messages.find(
-      (message) =>
-        message.id === messageId && normalizeRoomId(message.roomId) === room,
-    );
+    return this.messagesFor(roomId).find(({ id }) => id === messageId);
   }
 
   /** Fold an evicted message into the rolling digest, dropping the oldest
@@ -204,57 +187,47 @@ export class ContextManager implements IContextManager {
   copyRoom(fromRoomId: string, toRoomId: string): number {
     const from = normalizeRoomId(fromRoomId);
     const to = normalizeRoomId(toRoomId);
-    if (from === to || this.messagesForRoom(to).length > 0) return 0;
+    if (from === to || this.messagesFor(to).length > 0) return 0;
 
-    const copies = this.messagesForRoom(from).map((message) => ({
+    const copies = this.messagesFor(from).map((message) => ({
       ...message,
       roomId: to,
     }));
-    this.messages.push(...copies);
+    this.rooms.set(to, copies);
 
     const digest = this.digestsByRoom.get(from);
     if (digest?.length) this.digestsByRoom.set(to, [...digest]);
     return copies.length;
   }
 
-  /** Messages belonging to one room, oldest first. */
-  private messagesForRoom(roomId: string): ContextMessage[] {
-    const room = normalizeRoomId(roomId);
-    return this.messages.filter(
-      (message) => normalizeRoomId(message.roomId) === room,
-    );
-  }
-
   /**
-   * Get context for AI (recent messages). Omitting roomId returns messages
-   * from every room, which is what the single-room CLI wants.
+   * The latest `limit` messages, oldest first. Scoped to a room when one is
+   * given; omitting roomId returns messages from every room, which is what
+   * the single-room CLI wants.
    */
-  getContext(limit?: number, roomId?: string): ContextMessage[] {
-    const actualLimit = limit ?? 50;
+  getContext(limit = DEFAULT_CONTEXT_LIMIT, roomId?: string): ContextMessage[] {
     const pool =
-      roomId === undefined ? this.messages : this.messagesForRoom(roomId);
-    return pool.slice(-actualLimit);
+      roomId === undefined
+        ? [...this.rooms.values()].flat()
+        : this.messagesFor(roomId);
+    return pool.slice(-limit);
   }
 
-  /**
-   * Get context for AI (recent messages) - alias for compatibility
-   */
-  getContextForAI(limit = 50, roomId?: string): ContextMessage[] {
+  /** Same as getContext; the name the server, CLI and tests use. */
+  getContextForAI(
+    limit = DEFAULT_CONTEXT_LIMIT,
+    roomId?: string,
+  ): ContextMessage[] {
     return this.getContext(limit, roomId);
   }
 
-  /**
-   * Get all messages in context
-   */
-  getAllMessages(): ContextMessage[] {
-    return [...this.messages];
+  /** The room's newest message, or null for an empty room. */
+  getLastMessage(roomId?: string): ContextMessage | null {
+    return this.messagesFor(roomId).at(-1) ?? null;
   }
 
-  /**
-   * Clear the context
-   */
   clear(): void {
-    this.messages = [];
+    this.rooms.clear();
     this.digestsByRoom.clear();
     this.clearedAtByRoom.clear();
   }
@@ -262,9 +235,7 @@ export class ContextManager implements IContextManager {
   /** Forget one room's messages and digest; other rooms keep theirs. */
   clearRoom(roomId?: string): void {
     const room = normalizeRoomId(roomId);
-    this.messages = this.messages.filter(
-      (message) => normalizeRoomId(message.roomId) !== room,
-    );
+    this.rooms.delete(room);
     this.digestsByRoom.delete(room);
     this.clearedAtByRoom.set(room, Date.now());
   }
@@ -278,121 +249,28 @@ export class ContextManager implements IContextManager {
     return (this.clearedAtByRoom.get(normalizeRoomId(roomId)) ?? 0) >= since;
   }
 
-  /**
-   * Get the number of messages in context
-   */
+  /** Messages held across every room. */
   size(): number {
-    return this.messages.length;
+    let total = 0;
+    this.rooms.forEach((window) => {
+      total += window.length;
+    });
+    return total;
   }
 
-  /**
-   * Check if context has any messages
-   */
-  hasMessages(): boolean {
-    return this.messages.length > 0;
-  }
-
-  /**
-   * Get the last message
-   */
-  getLastMessage(roomId?: string): ContextMessage | null {
-    const pool =
-      roomId === undefined ? this.messages : this.messagesForRoom(roomId);
-    return pool.length > 0 ? pool[pool.length - 1] : null;
-  }
-
-  /**
-   * Get messages from a specific sender
-   */
-  getMessagesBySender(sender: string): ContextMessage[] {
-    return this.messages.filter((msg) => msg.sender === sender);
-  }
-
-  /**
-   * Get messages by role
-   */
-  getMessagesByRole(role: "user" | "assistant"): ContextMessage[] {
-    return this.messages.filter((msg) => msg.role === role);
-  }
-
-  /**
-   * Get recent context window
-   */
-  getRecentContext(windowSize = 10): ContextMessage[] {
-    return this.messages.slice(-windowSize);
-  }
-
-  /**
-   * Update context configuration
-   */
-  updateConfig(config: Partial<ContextManagerConfig>): void {
-    this.config = { ...this.config, ...config };
-
-    // If max messages was reduced, trim the array
-    if (config.maxMessages && this.messages.length > config.maxMessages) {
-      this.messages = this.messages.slice(-config.maxMessages);
-    }
-  }
-
-  /**
-   * Get current configuration
-   */
   getConfig(): ContextManagerConfig {
     return { ...this.config };
   }
 
-  /**
-   * Get context metrics
-   */
-  getMetrics(): Record<string, unknown> {
-    const userMessages = this.getMessagesByRole("user");
-    const assistantMessages = this.getMessagesByRole("assistant");
-
-    return {
-      totalMessages: this.messages.length,
-      userMessages: userMessages.length,
-      assistantMessages: assistantMessages.length,
-      maxMessages: this.config.maxMessages,
-      utilizationPercent:
-        (this.messages.length / this.config.maxMessages) * 100,
-      oldestMessageAge:
-        this.messages.length > 0
-          ? Date.now() - (this.messages[0].timestamp ?? Date.now())
-          : null,
-      newestMessageAge:
-        this.messages.length > 0
-          ? Date.now() -
-            (this.messages[this.messages.length - 1].timestamp ?? Date.now())
-          : null,
-    };
+  private messagesFor(roomId: string | undefined): ContextMessage[] {
+    return this.rooms.get(normalizeRoomId(roomId)) ?? [];
   }
 
-  /**
-   * Find messages containing mentions
-   */
-  getMessagesWithMentions(): ContextMessage[] {
-    return this.messages.filter(
-      (msg) => msg.mentions && msg.mentions.length > 0,
-    );
-  }
-
-  /**
-   * Get context summary for prompts
-   */
-  getContextSummary(): string {
-    if (this.messages.length === 0) {
-      return "No conversation history.";
-    }
-
-    const recentMessages = this.getRecentContext(5);
-    const summary = recentMessages
-      .map((msg) => {
-        const role =
-          msg.role === "user" ? "User" : msg.displayName || "Assistant";
-        return `${role}: ${msg.content.substring(0, 100)}${msg.content.length > 100 ? "..." : ""}`;
-      })
-      .join("\n");
-
-    return `Recent conversation:\n${summary}`;
+  private windowFor(room: string): ContextMessage[] {
+    const existing = this.rooms.get(room);
+    if (existing) return existing;
+    const window: ContextMessage[] = [];
+    this.rooms.set(room, window);
+    return window;
   }
 }

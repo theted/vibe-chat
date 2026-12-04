@@ -6,13 +6,11 @@
  * shared across multiple providers (OpenAI, Mistral, Deepseek, Grok, etc.).
  */
 
+import OpenAI from "openai";
 import { BaseAIService } from "./BaseAIService.js";
+import { describeAPIError, toServiceAPIError } from "./apiErrors.js";
 import { mapToOpenAIChat } from "@/utils/aiFormatting.js";
-import {
-  DEFAULT_TEMPERATURE,
-  DEFAULT_MAX_TOKENS,
-} from "@/config/aiProviders/constants.js";
-import { resolveServiceTimeout, runWithTimeout } from "@/utils/timeout.js";
+import { DEFAULT_MAX_TOKENS } from "@/config/aiProviders/constants.js";
 import {
   buildResponsesPayload,
   asResponsesClient,
@@ -25,7 +23,6 @@ import {
   OpenAICompletionRequest,
   OpenAICompletionResponse,
   ServiceAPIError,
-  ServiceTimeoutError,
 } from "@/types/services.js";
 import {
   Message,
@@ -35,10 +32,28 @@ import {
   OpenAIMessage,
 } from "@/types/index.js";
 
+/**
+ * The text of a chat-completions message: a string, or the text parts of a
+ * content array (some providers answer in parts). Null when it is neither.
+ */
+const readMessageText = (content: unknown): string | null => {
+  if (typeof content === "string") return content.trim();
+  if (!Array.isArray(content)) return null;
+  return content
+    .map((part) =>
+      typeof part === "string"
+        ? part
+        : typeof part?.text === "string"
+          ? part.text
+          : "",
+    )
+    .join("")
+    .trim();
+};
+
 export abstract class OpenAICompatibleService extends BaseAIService {
   protected client: OpenAIClient | null = null;
   protected baseURL?: string;
-  protected defaultHeaders?: Record<string, string>;
 
   constructor(config: AIServiceConfig, name: string) {
     super(config, name);
@@ -61,13 +76,36 @@ export abstract class OpenAICompatibleService extends BaseAIService {
   }
 
   /**
-   * Create the OpenAI-compatible client
-   * Must be implemented by subclasses with provider-specific client creation
+   * Extra OpenAI SDK options for this provider (OpenAI's organization and
+   * project, for instance). Base URL, headers and timeout are handled by
+   * createClient.
    */
-  protected abstract createClient(
+  protected getClientOptions(): Partial<
+    ConstructorParameters<typeof OpenAI>[0]
+  > {
+    return {};
+  }
+
+  /**
+   * The one place an OpenAI-compatible client is built. Subclasses describe
+   * their provider through getBaseURL, getDefaultHeaders and getClientOptions
+   * rather than building clients of their own, which is how some ended up
+   * ignoring the configured base URL, headers or timeout.
+   */
+  protected createClient(
     apiKey: string,
     options?: ServiceInitOptions,
-  ): OpenAIClient;
+  ): OpenAIClient {
+    const defaultHeaders = this.getDefaultHeaders();
+    const timeout = options?.timeout ?? this.config.timeout;
+    return new OpenAI({
+      apiKey,
+      ...this.getClientOptions(),
+      ...(this.baseURL ? { baseURL: this.baseURL } : {}),
+      ...(Object.keys(defaultHeaders).length > 0 ? { defaultHeaders } : {}),
+      ...(timeout ? { timeout } : {}),
+    }) as OpenAIClient;
+  }
 
   /**
    * Service-specific initialization logic
@@ -82,23 +120,8 @@ export abstract class OpenAICompatibleService extends BaseAIService {
       );
     }
 
-    this.baseURL = this.getBaseURL();
-    this.defaultHeaders = this.getDefaultHeaders();
-    if (this.usesResponsesAPI()) {
-      this.defaultHeaders = {
-        ...this.defaultHeaders,
-        "OpenAI-Beta": this.defaultHeaders?.["OpenAI-Beta"] || "assistants=v2",
-      };
-    }
-
+    this.baseURL = options?.baseURL || this.getBaseURL();
     this.client = this.createClient(apiKey, options);
-
-    // Log successful initialization
-    this.logger?.info("Service initialized", {
-      service: this.name,
-      model: this.getModel(),
-      baseURL: this.baseURL,
-    });
   }
 
   /**
@@ -116,11 +139,15 @@ export abstract class OpenAICompatibleService extends BaseAIService {
     formattedMessages: OpenAIMessage[],
     context?: Record<string, unknown>,
   ): OpenAICompletionRequest {
+    // A model that declares no temperature sends none and gets the
+    // provider's default, as on the Responses path and for Anthropic.
+    // Several models reject the parameter outright.
+    const { temperature } = this.config.model;
     const baseParams: OpenAICompletionRequest = {
       model: this.getModel(),
       messages: formattedMessages,
-      temperature: this.config.model.temperature || DEFAULT_TEMPERATURE,
-      max_tokens: this.config.model.maxTokens || DEFAULT_MAX_TOKENS,
+      ...(temperature === undefined ? {} : { temperature }),
+      max_tokens: this.config.model.maxTokens ?? DEFAULT_MAX_TOKENS,
     };
 
     // Apply any context-specific parameters
@@ -180,11 +207,7 @@ export abstract class OpenAICompatibleService extends BaseAIService {
       reasoningEffort,
     });
 
-    // Same bound as chat completions: without it a hung Responses call never
-    // settles and holds its response-queue slot for good
-    const response = await this.withRequestTimeout((signal) =>
-      asResponsesClient(client).responses.create(payload, { signal }),
-    );
+    const response = await this.requestResponses(client, payload);
     const content = extractTextFromResponses(response, this.name);
 
     return {
@@ -195,16 +218,21 @@ export abstract class OpenAICompatibleService extends BaseAIService {
   }
 
   /**
-   * Bound one API request by the service's timeout. The signal is handed to
-   * the SDK so a timed-out request is aborted, not just abandoned.
+   * One Responses API call, bounded like chat completions (a hung call would
+   * otherwise hold its response-queue slot for good) and failing with the
+   * same error type.
    */
-  protected withRequestTimeout<T>(
-    request: (signal: AbortSignal) => Promise<T>,
-  ): Promise<T> {
-    return runWithTimeout(request, {
-      timeoutMs: resolveServiceTimeout(this.config),
-      serviceName: this.name,
-    });
+  private async requestResponses(
+    client: OpenAIClient,
+    payload: ReturnType<typeof buildResponsesPayload>,
+  ) {
+    try {
+      return await this.withRequestTimeout((signal) =>
+        asResponsesClient(client).responses.create(payload, { signal }),
+      );
+    } catch (error) {
+      throw toServiceAPIError(error, this.name);
+    }
   }
 
   /**
@@ -220,34 +248,13 @@ export abstract class OpenAICompatibleService extends BaseAIService {
       );
     }
 
+    const client = this.client;
     try {
-      const client = this.client;
-      const response = await this.withRequestTimeout((signal) =>
+      return await this.withRequestTimeout((signal) =>
         client.chat.completions.create(params, { signal }),
       );
-      return response as OpenAICompletionResponse;
     } catch (error) {
-      if (error instanceof ServiceTimeoutError) {
-        throw error;
-      }
-
-      // Handle different types of errors
-      if (error && typeof error === "object" && "status" in error) {
-        const statusCode = (error as { status: number }).status;
-        throw new ServiceAPIError(
-          `API request failed with status ${statusCode}`,
-          this.name,
-          statusCode,
-          error,
-        );
-      }
-
-      throw new ServiceAPIError(
-        `API request failed: ${error instanceof Error ? error.message : String(error)}`,
-        this.name,
-        undefined,
-        error,
-      );
+      throw toServiceAPIError(error, this.name);
     }
   }
 
@@ -257,8 +264,27 @@ export abstract class OpenAICompatibleService extends BaseAIService {
   protected parseResponse(
     apiResponse: OpenAICompletionResponse,
   ): ServiceResponse {
-    const choice = apiResponse.choices[0];
-    if (!choice?.message?.content) {
+    // Some gateways (OpenRouter among them) answer 200 with an error body
+    const response = apiResponse as OpenAICompletionResponse & {
+      error?: unknown;
+    };
+    const choice = response?.choices?.[0];
+    if (!choice) {
+      const providerError = response?.error
+        ? describeAPIError({ error: response.error })
+        : null;
+      throw new ServiceAPIError(
+        providerError
+          ? `Provider returned an error: ${providerError}`
+          : "Invalid API response: no choices",
+        this.name,
+        undefined,
+        apiResponse,
+      );
+    }
+
+    const content = readMessageText(choice.message?.content);
+    if (content === null) {
       throw new ServiceAPIError(
         "Invalid API response: missing content",
         this.name,
@@ -266,17 +292,25 @@ export abstract class OpenAICompatibleService extends BaseAIService {
         apiResponse,
       );
     }
+    if (!content) {
+      throw new ServiceAPIError(
+        "Model returned an empty response",
+        this.name,
+        undefined,
+        apiResponse,
+      );
+    }
 
     return {
-      content: choice.message.content.trim(),
-      usage: apiResponse.usage
+      content,
+      usage: response.usage
         ? {
-            promptTokens: apiResponse.usage.prompt_tokens,
-            completionTokens: apiResponse.usage.completion_tokens,
-            totalTokens: apiResponse.usage.total_tokens,
+            promptTokens: response.usage.prompt_tokens,
+            completionTokens: response.usage.completion_tokens,
+            totalTokens: response.usage.total_tokens,
           }
         : undefined,
-      model: apiResponse.model,
+      model: response.model,
       finishReason: choice.finish_reason,
       rawResponse: apiResponse,
     };
@@ -341,9 +375,7 @@ export abstract class OpenAICompatibleService extends BaseAIService {
         const url = this.getHealthCheckURL("/responses");
         this.logHealthCheckDetails("request", { url, payload });
         const client = ensureResponsesClient(this.client, this.name);
-        const response = await this.withRequestTimeout((signal) =>
-          asResponsesClient(client).responses.create(payload, { signal }),
-        );
+        const response = await this.requestResponses(client, payload);
         this.logHealthCheckDetails("response", { url, response });
 
         const content = extractTextFromResponses(response, this.name);
@@ -358,57 +390,9 @@ export abstract class OpenAICompatibleService extends BaseAIService {
       const response = this.parseResponse(apiResponse);
       return response.content.length > 0;
     } catch (error) {
-      const errorMessage = this.extractAPIErrorMessage(error);
-      this.lastValidationError = `Health check failed: ${errorMessage}`;
-      this.logger?.debug("Health check failed", {
-        service: this.name,
-        error: errorMessage,
-      });
+      this.lastValidationError = `Health check failed: ${describeAPIError(error)}`;
       return false;
     }
-  }
-
-  /**
-   * Extract meaningful error message from API errors
-   */
-  protected extractAPIErrorMessage(error: unknown): string {
-    if (!error) return "Unknown error";
-
-    // Handle OpenAI SDK error format
-    if (error && typeof error === "object") {
-      const err = error as Record<string, unknown>;
-
-      // Check for error.error.message (OpenAI format)
-      if (err.error && typeof err.error === "object") {
-        const innerError = err.error as Record<string, unknown>;
-        if (innerError.message) return String(innerError.message);
-      }
-
-      // Check for error.message
-      if (err.message) return String(err.message);
-
-      // Check for status code and body
-      if (err.status && err.body) {
-        const body = err.body as Record<string, unknown>;
-        const bodyMessage = body?.message || body?.error;
-        return bodyMessage
-          ? `HTTP ${err.status}: ${bodyMessage}`
-          : `HTTP ${err.status}`;
-      }
-
-      // Check for response data
-      if (err.response && typeof err.response === "object") {
-        const resp = err.response as Record<string, unknown>;
-        if (resp.data && typeof resp.data === "object") {
-          const data = resp.data as Record<string, unknown>;
-          if (data.message) return String(data.message);
-          if (data.error) return String(data.error);
-        }
-      }
-    }
-
-    if (error instanceof Error) return error.message;
-    return String(error);
   }
 
   /**
@@ -416,7 +400,6 @@ export abstract class OpenAICompatibleService extends BaseAIService {
    */
   protected async performShutdown(): Promise<void> {
     this.client = null;
-    this.logger?.info("Service shut down", { service: this.name });
   }
 
   /**
@@ -425,7 +408,6 @@ export abstract class OpenAICompatibleService extends BaseAIService {
   protected async performConnectionReset(): Promise<void> {
     this.client = null;
     await this.performInitialization();
-    this.logger?.info("Connection reset", { service: this.name });
   }
 
   /**
@@ -436,9 +418,6 @@ export abstract class OpenAICompatibleService extends BaseAIService {
       ...super.getMetadata(),
       baseURL: this.baseURL,
       hasClient: !!this.client,
-      supportsStreaming:
-        (this.config as OpenAICompatibleServiceConfig).supportsStreaming ??
-        true,
     };
   }
 }

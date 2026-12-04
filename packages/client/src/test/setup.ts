@@ -68,6 +68,12 @@ const installMemoryStorage = (name: "localStorage" | "sessionStorage") => {
 installMemoryStorage("localStorage");
 installMemoryStorage("sessionStorage");
 
+// jsdom does no layout, so it has no scrollIntoView; the chat calls it on
+// every new message
+if (typeof Element.prototype.scrollIntoView !== "function") {
+  Element.prototype.scrollIntoView = vi.fn();
+}
+
 // Mock window.matchMedia
 Object.defineProperty(window, "matchMedia", {
   writable: true,

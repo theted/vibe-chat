@@ -103,7 +103,7 @@ export class MetricsStateStore {
     }
   }
 
-  addMessageToHistory(
+  private addMessageToHistory(
     type: MessageHistoryEntry["type"],
     timestamp: number,
   ): void {
@@ -111,7 +111,7 @@ export class MetricsStateStore {
     this.pruneMessageHistory(MESSAGE_HISTORY_WINDOW_MS, timestamp);
   }
 
-  pruneMessageHistory(
+  private pruneMessageHistory(
     windowMs = MESSAGE_HISTORY_WINDOW_MS,
     referenceTimestamp = Date.now(),
   ): void {
@@ -122,7 +122,7 @@ export class MetricsStateStore {
     );
   }
 
-  updateMessagesPerMinute(): void {
+  private updateMessagesPerMinute(): void {
     this.metrics.messagesPerMinute = getMessagesPerMinute(this.messageHistory);
   }
 
@@ -149,34 +149,19 @@ export class MetricsStateStore {
     timestamp: number;
     uptime: number;
     hourly: MetricsBucket;
-    daily: MetricsBucket;
   } {
-    const now = Date.now();
-    const oneHourAgo = now - 60 * 60 * 1000;
-    const oneDayAgo = now - 24 * 60 * 60 * 1000;
-
+    // No `daily` bucket: the history is pruned to MESSAGE_HISTORY_WINDOW_MS
+    // (one hour), so it only ever repeated `hourly` - removed 2026-12-02
     return {
       ...this.getMetrics(),
-      hourly: countMessagesByType(this.messageHistory, oneHourAgo),
-      daily: countMessagesByType(this.messageHistory, oneDayAgo),
-      providerModelStats: getProviderStatsSnapshot(this.providerStats),
-      errorLogs: this.errorLogs,
+      hourly: countMessagesByType(
+        this.messageHistory,
+        Date.now() - MESSAGE_HISTORY_WINDOW_MS,
+      ),
     };
   }
 
-  resetMetrics(): void {
-    this.metrics = createEmptyMetrics(
-      this.metrics.activeUsers,
-      this.metrics.activeRooms,
-    );
-    this.messageHistory = [];
-    this.providerStats = new Map();
-    this.errorLogs = [];
-  }
-
-  getMetricsHistory(
-    duration = MESSAGE_HISTORY_WINDOW_MS,
-  ): MetricsHistoryEntry[] {
+  getMetricsHistory(duration?: number): MetricsHistoryEntry[] {
     return createMetricsHistory(this.messageHistory, duration);
   }
 }

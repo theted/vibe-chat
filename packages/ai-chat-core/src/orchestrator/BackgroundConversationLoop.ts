@@ -30,6 +30,10 @@ export class BackgroundConversationLoop {
   }
 
   start(): void {
+    // A second start would begin a second timer chain that stop() can't
+    // reach, since `timer` only remembers the newest handle
+    if (this.timer) return;
+
     const scheduleNext = () => {
       if (this.deps.isAsleep() || !this.deps.hasActiveAIs()) {
         this.timer = setTimeout(scheduleNext, TIMING.SLEEP_RETRY_INTERVAL);
@@ -37,9 +41,12 @@ export class BackgroundConversationLoop {
       }
 
       const { minBackgroundDelay, maxBackgroundDelay } = this.deps.getDelays();
-      const delay =
+      // Floored so delays configured as 0 can't turn the loop into a spin
+      const delay = Math.max(
+        TIMING.MIN_BACKGROUND_TICK_MS,
         minBackgroundDelay +
-        Math.random() * (maxBackgroundDelay - minBackgroundDelay);
+          Math.random() * (maxBackgroundDelay - minBackgroundDelay),
+      );
 
       this.timer = setTimeout(() => {
         const timeSinceLastMessage =

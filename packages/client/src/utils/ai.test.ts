@@ -94,8 +94,9 @@ describe("resolveEmoji", () => {
   it("should handle special characters in input", () => {
     expect(resolveEmoji("gpt-4")).toBe("🌍");
     expect(resolveEmoji("z.ai")).toBe("🔆");
-    // "command-r" normalizes to "commandr", matches "command" prefix -> ⚓
-    expect(resolveEmoji("command-r")).toBe("⚓");
+    // "command-r" normalizes to "commandr", which is Command R's own key
+    expect(resolveEmoji("command-r")).toBe(resolveEmoji("commandr"));
+    expect(resolveEmoji("command-x")).toBe("⚓");
   });
 
   it("should resolve partial matches", () => {

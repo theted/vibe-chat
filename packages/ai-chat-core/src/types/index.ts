@@ -16,7 +16,6 @@ export interface AIModel {
   id: string;
   maxTokens?: number;
   temperature?: number;
-  maxTokensParam?: string;
   systemPrompt?: string;
   useResponsesApi?: boolean;
 }
@@ -39,7 +38,6 @@ export interface AIServiceConfig<
   };
   model: AIModel & { id: M };
   timeout?: number;
-  retryAttempts?: number;
 }
 
 // Service initialization options
@@ -61,12 +59,6 @@ export interface OpenAIMessage {
   content: string;
 }
 
-// Gemini message format
-export interface GeminiMessage {
-  role: "user" | "model";
-  parts: Array<{ text: string }>;
-}
-
 // Provider-specific response types
 export interface ServiceResponse<T = unknown> {
   content: string;
@@ -80,63 +72,9 @@ export interface ServiceResponse<T = unknown> {
   rawResponse?: T;
 }
 
-// Stream text options
-export interface StreamTextOptions {
-  onChunk?: (chunk: string) => void;
-  onComplete?: (fullText: string) => void;
-  onError?: (error: Error) => void;
-}
-
 // Logger levels
-export type LogLevel = "error" | "warn" | "info" | "debug";
-
-// Logger interface with strict typing
-export interface Logger {
-  error: <T extends Record<string, unknown> = Record<string, unknown>>(
-    message: string,
-    metadata?: T,
-  ) => void;
-  warn: <T extends Record<string, unknown> = Record<string, unknown>>(
-    message: string,
-    metadata?: T,
-  ) => void;
-  info: <T extends Record<string, unknown> = Record<string, unknown>>(
-    message: string,
-    metadata?: T,
-  ) => void;
-  debug: <T extends Record<string, unknown> = Record<string, unknown>>(
-    message: string,
-    metadata?: T,
-  ) => void;
-}
-
-// Context manager types
-export interface ConversationContext {
-  messages: Message[];
-  metadata?: Record<string, unknown>;
-  maxHistory?: number;
-}
 
 // Message broker event types
-export type MessageBrokerEvent =
-  | "message_sent"
-  | "message_received"
-  | "conversation_started"
-  | "conversation_ended"
-  | "error";
-
-export interface MessageBrokerEventData {
-  type: MessageBrokerEvent;
-  payload: unknown;
-  timestamp: number;
-}
-
-// Chat orchestrator configuration
-export interface ChatOrchestratorConfig {
-  maxConcurrentChats?: number;
-  defaultTimeout?: number;
-  retryAttempts?: number;
-}
 
 // Base AI Service interface
 export interface IAIService {
@@ -160,15 +98,7 @@ export interface IAIService {
 }
 
 // Service factory types
-export type ServiceConstructor<T extends IAIService = IAIService> = new (
-  config: AIServiceConfig,
-) => T;
-
-export type ServiceRegistry<
-  T extends Record<string, IAIService> = Record<string, IAIService>,
-> = {
-  [K in keyof T]: ServiceConstructor<T[K]>;
-};
+export type { ServiceConstructor } from "./services.js";
 
 // Service-specific configuration types
 export interface AnthropicServiceConfig extends AIServiceConfig {
@@ -196,44 +126,3 @@ export class ServiceError extends Error {
     this.name = "ServiceError";
   }
 }
-
-export class AIServiceError extends Error {
-  constructor(
-    message: string,
-    public readonly service?: string,
-    public readonly originalError?: Error,
-    public readonly errorCode?: string,
-  ) {
-    super(message);
-    this.name = "AIServiceError";
-  }
-}
-
-export class ConfigurationError extends Error {
-  constructor(
-    message: string,
-    public readonly field?: string,
-    public readonly value?: unknown,
-  ) {
-    super(message);
-    this.name = "ConfigurationError";
-  }
-}
-
-export class NetworkError extends Error {
-  constructor(
-    message: string,
-    public readonly statusCode?: number,
-    public readonly responseData?: unknown,
-  ) {
-    super(message);
-    this.name = "NetworkError";
-  }
-}
-
-// Utility types
-export type DeepPartial<T> = {
-  [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
-};
-
-export type RequiredKeys<T, K extends keyof T> = T & Required<Pick<T, K>>;

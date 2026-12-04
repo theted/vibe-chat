@@ -84,6 +84,7 @@ const MessageInput = ({
       // Mentions are parsed server-side from the message content
       onSendMessage(message.trim());
       setMessage("");
+      closeDialog();
       stopTyping();
       textareaRef.current?.focus();
     }

@@ -14,8 +14,10 @@ import type { DialogPosition } from "@/types";
  * dialog trailing a whole sentence after a completed mention.
  */
 const MAX_MENTION_WORDS = 3;
+// An "@" glued to the text before it is an e-mail address or a URL path
+// ("joe@gmail"), not the start of a mention - same rule as the server's
 const MENTION_AT_CURSOR_REGEX = new RegExp(
-  `@([^\\s@]*(?: [^\\s@]*){0,${MAX_MENTION_WORDS - 1}})$`,
+  `(?<![\\w./%+=-])@([^\\s@]*(?: [^\\s@]*){0,${MAX_MENTION_WORDS - 1}})$`,
 );
 
 const resolveCursorPosition = (

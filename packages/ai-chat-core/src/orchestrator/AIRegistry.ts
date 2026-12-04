@@ -78,11 +78,11 @@ export class AIRegistry {
           normalizedAlias: normalizeAlias(alias),
           emoji,
           isActive: true,
-          lastMessageTime: 0,
           traits: resolveTraits(aiId, config.traits),
         });
 
-        this.activeIds.push(aiId);
+        // A second initialize() for the same model replaces its service
+        if (!this.activeIds.includes(aiId)) this.activeIds.push(aiId);
         results.push({
           providerKey: config.providerKey,
           modelKey: config.modelKey,
@@ -112,7 +112,7 @@ export class AIRegistry {
 
     await runWithConcurrencyLimit(tasks, MAX_PARALLEL_AI_INITIALIZATIONS);
 
-    console.log(`Initialized ${this.services.size} AI services`);
+    console.info(`Initialized ${this.services.size} AI services`);
 
     if (failedConfigs.length > 0) {
       console.warn(

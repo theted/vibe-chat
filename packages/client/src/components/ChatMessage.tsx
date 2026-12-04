@@ -4,7 +4,7 @@
  * (Body markdown and AI metadata are extracted.)
  */
 
-import { useCallback, useMemo } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { formatMessageTime } from "@/utils/formatters";
 import { messageElementId } from "@/utils/messageAnchor";
 import { getMessageVoiceKey } from "@/utils/messageSender";
@@ -139,4 +139,5 @@ const ChatMessage = ({
   );
 };
 
-export default ChatMessage;
+// Rows only re-render when their own props change, not on every new message
+export default memo(ChatMessage);

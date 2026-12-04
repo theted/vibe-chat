@@ -16,6 +16,7 @@ import type {
   MentionTarget,
 } from "@/types/orchestrator.js";
 import type { OrchestratorAIService } from "@/utils/orchestrator/aiLookup.js";
+import { pickWeighted } from "@/utils/orchestrator/random.js";
 import { excerptForQuote } from "@/utils/orchestrator/responseUtils.js";
 import { speakerLabel } from "@/utils/orchestrator/transcript.js";
 import { normalizeAlias } from "@/utils/stringUtils.js";
@@ -41,13 +42,7 @@ const sampleResponseEnergy = (): ResponseEnergy => {
   const entries = Object.entries(RESPONSE_ENERGY_WEIGHTS) as Array<
     [ResponseEnergy, number]
   >;
-  const totalWeight = entries.reduce((sum, [, weight]) => sum + weight, 0);
-  let remaining = Math.random() * totalWeight;
-  for (const [energy, weight] of entries) {
-    remaining -= weight;
-    if (remaining <= 0) return energy;
-  }
-  return "normal";
+  return pickWeighted(entries, ([, weight]) => weight)?.[0] ?? "normal";
 };
 
 /**
@@ -110,20 +105,13 @@ export const determineInteractionStrategy = (
   const mentionTargets = new Set(lastMessage?.mentionsNormalized || []);
   const mentionsCurrentAI = mentionTargets.has(selfNormalized);
 
-  let selectedStrategy: StrategyOption = strategies.DIRECT_RESPONSE;
-  if (mentionsCurrentAI) {
-    selectedStrategy = strategies.DIRECT_RESPONSE;
-  } else {
-    const randomValue = Math.random();
-    let cumulativeWeight = 0;
-    for (const strategy of Object.values(strategies)) {
-      cumulativeWeight += strategy.weight;
-      if (randomValue <= cumulativeWeight) {
-        selectedStrategy = strategy;
-        break;
-      }
-    }
-  }
+  // A direct @mention is answered directly. Otherwise the roll is scaled to
+  // the weights' total: the adjustments above push it well past 1, and a
+  // plain [0, 1) roll never reached "question" or "direct".
+  const selectedStrategy: StrategyOption = mentionsCurrentAI
+    ? strategies.DIRECT_RESPONSE
+    : (pickWeighted(Object.values(strategies), ({ weight }) => weight) ??
+      strategies.DIRECT_RESPONSE);
 
   const energy = sampleResponseEnergy();
   let shouldMention = false;

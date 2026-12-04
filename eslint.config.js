@@ -17,6 +17,8 @@ export default [
       "**/.turbo/**",
       "**/.vite/**",
       "**/node_modules/**",
+      // checkouts of other branches; linting them reports their problems as ours
+      ".claude/**",
     ],
   },
   {

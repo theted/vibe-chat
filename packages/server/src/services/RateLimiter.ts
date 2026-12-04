@@ -3,6 +3,8 @@ import type { RedisClient } from "./RedisClient.js";
 
 const DEFAULT_KEY_PREFIX = "rate-limiter:";
 const DEFAULT_LIMIT: RateLimitWindow = { windowMs: 60 * 1000, maxMessages: 10 };
+// How often the in-memory store is swept for identifiers that never returned
+const MAX_SWEEP_INTERVAL_MS = 10 * 60 * 1000;
 
 type RateLimiterOptions = {
   /** Every window applies at once, e.g. 10 per hour and 50 per day. */
@@ -61,6 +63,8 @@ export class RateLimiter {
   private redisClient: RedisClient | null;
   private keyPrefix: string;
   private memoryStore: Map<string, number[]>;
+  private sweepIntervalMs: number;
+  private lastSweepAt = Date.now();
   /** Per-identifier chain so two sends can't both pass a check-then-add. */
   private pendingChecks = new Map<string, Promise<unknown>>();
 
@@ -90,6 +94,10 @@ export class RateLimiter {
     this.redisClient = redisClient;
     this.keyPrefix = keyPrefix;
     this.memoryStore = new Map();
+    this.sweepIntervalMs = Math.min(
+      this.longestWindowMs,
+      MAX_SWEEP_INTERVAL_MS,
+    );
   }
 
   /**
@@ -167,13 +175,41 @@ export class RateLimiter {
 
   #checkInMemory(identifier: string): RateLimitResult {
     const now = Date.now();
+    this.#sweepMemoryStore(now);
     const timestamps = (this.memoryStore.get(identifier) ?? []).filter(
       (timestamp) => timestamp > now - this.longestWindowMs,
     );
 
     const result = evaluateRateLimits(timestamps, now, this.limits);
     if (result.allowed) timestamps.push(now);
-    this.memoryStore.set(identifier, timestamps);
+    if (timestamps.length > 0) {
+      this.memoryStore.set(identifier, timestamps);
+    } else {
+      this.memoryStore.delete(identifier);
+    }
     return result;
+  }
+
+  /**
+   * Drop identifiers whose newest entry has aged out of every window. An
+   * identifier is otherwise only pruned when it checks in again, so one that
+   * never returns (most IPs, every abandoned private room) stayed for ever.
+   */
+  #sweepMemoryStore(now: number): void {
+    if (now - this.lastSweepAt < this.sweepIntervalMs) return;
+    this.lastSweepAt = now;
+
+    const cutoff = now - this.longestWindowMs;
+    for (const [identifier, timestamps] of this.memoryStore) {
+      const newest = timestamps[timestamps.length - 1];
+      if (newest === undefined || newest <= cutoff) {
+        this.memoryStore.delete(identifier);
+      }
+    }
+  }
+
+  /** Identifiers currently held in memory (for tests and diagnostics). */
+  get trackedIdentifierCount(): number {
+    return this.memoryStore.size;
   }
 }

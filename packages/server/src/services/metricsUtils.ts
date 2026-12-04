@@ -212,11 +212,24 @@ export const countMessagesByType = (
   return bucket;
 };
 
+/**
+ * The span a history request may cover. `duration` arrives straight from a
+ * socket payload or a query string: anything that is not a positive number
+ * gets the full window, and nothing exceeds it - the store keeps no more,
+ * and an unbounded value used to allocate one bucket per 5 minutes of it
+ * (a RangeError that took the process down, or a frozen event loop).
+ */
+export const clampHistoryDuration = (duration: unknown): number =>
+  typeof duration === "number" && Number.isFinite(duration) && duration > 0
+    ? Math.min(duration, MESSAGE_HISTORY_WINDOW_MS)
+    : MESSAGE_HISTORY_WINDOW_MS;
+
 export const createMetricsHistory = (
   messageHistory: MessageHistoryEntry[],
-  duration = MESSAGE_HISTORY_WINDOW_MS,
+  requestedDuration: unknown = MESSAGE_HISTORY_WINDOW_MS,
   now = Date.now(),
 ): MetricsHistoryEntry[] => {
+  const duration = clampHistoryDuration(requestedDuration);
   const startTime = now - duration;
   const intervals = Math.ceil(duration / METRICS_HISTORY_INTERVAL_MS);
 

@@ -6,41 +6,9 @@ import {
   TYPING_SIMULATION,
 } from "@/orchestrator/constants.js";
 import type { OrchestratorAIService } from "@/utils/orchestrator/aiLookup.js";
+import { sampleWeighted } from "@/utils/orchestrator/random.js";
 
 type AIServiceMap = Map<string, OrchestratorAIService>;
-
-/**
- * Weighted sample without replacement - chattier AIs speak up more often but
- * everyone still gets a turn eventually.
- */
-const sampleByChattiness = (
-  aiServices: AIServiceMap,
-  candidates: string[],
-  count: number,
-) => {
-  const remaining = [...candidates];
-  const selected: string[] = [];
-
-  while (selected.length < count && remaining.length > 0) {
-    const weights = remaining.map(
-      (aiId) => aiServices.get(aiId)?.traits?.chattiness ?? 1,
-    );
-    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
-    let roll = Math.random() * totalWeight;
-    let pickedIndex = remaining.length - 1;
-    for (let i = 0; i < remaining.length; i++) {
-      roll -= weights[i];
-      if (roll <= 0) {
-        pickedIndex = i;
-        break;
-      }
-    }
-    selected.push(remaining[pickedIndex]);
-    remaining.splice(pickedIndex, 1);
-  }
-
-  return selected;
-};
 
 export const selectRespondingAIs = (
   aiServices: AIServiceMap,
@@ -60,7 +28,13 @@ export const selectRespondingAIs = (
       minResponders,
     availableAIs.length,
   );
-  return sampleByChattiness(aiServices, availableAIs, numResponders);
+  // Weighted sample without replacement: chattier AIs speak up more often
+  // but everyone still gets a turn eventually
+  return sampleWeighted(
+    availableAIs,
+    numResponders,
+    (aiId) => aiServices.get(aiId)?.traits?.chattiness ?? 1,
+  );
 };
 
 /**
@@ -157,11 +131,12 @@ export const calculateResponseDelay = ({
     typingAwarenessDelay =
       typingAICount *
       TIMING.TYPING_AWARENESS_DELAY *
-      (0.8 + Math.random() * 0.4);
+      (TIMING.TYPING_AWARENESS_JITTER_MIN +
+        Math.random() * TIMING.TYPING_AWARENESS_JITTER_SPREAD);
 
     if (!isMentioned) {
       const multiplier = Math.min(
-        1 + typingAICount * 0.5,
+        1 + typingAICount * TIMING.TYPING_AWARENESS_STEP,
         TIMING.TYPING_AWARENESS_MAX_MULTIPLIER,
       );
       baseDelay *= multiplier;

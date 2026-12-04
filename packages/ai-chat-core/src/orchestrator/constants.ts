@@ -21,10 +21,17 @@ export const DEFAULTS = {
   MAX_FIRST_RESPONDER_DELAY: 4500, // 4.5 seconds
 } as const;
 
+// Broker delivery order: higher goes first. A person's message is never
+// queued behind AI replies, and replies to people go before background chatter.
+export const MESSAGE_PRIORITY = {
+  USER: 1000,
+  AI_USER_RESPONSE: 500,
+  AI_BACKGROUND: 0,
+} as const;
+
 // Context and message limits
 export const CONTEXT_LIMITS = {
   AI_CONTEXT_SIZE: 50, // Messages to include in AI context
-  RECENT_MESSAGES_FOR_PROMPT: 5, // Messages to analyze for system prompt
   RECENT_MESSAGES_FOR_STRATEGY: 8, // Messages to analyze for interaction strategy
   MAX_SENTENCES: 15, // Max sentences in AI response
   QUOTE_EXCERPT_LENGTH: 140, // Max chars when quoting a message back in instructions
@@ -52,11 +59,14 @@ export const CONVERSATION_DIGEST = {
 export const TIMING = {
   SILENCE_TIMEOUT: 120000, // 2 minutes - stop background messages after this
   SLEEP_RETRY_INTERVAL: 30000, // 30 seconds - retry interval when AIs are asleep
-  QUEUE_RETRY_INTERVAL: 1000, // 1 second - retry interval when queue is at capacity
   MENTIONED_DELAY_MULTIPLIER: 0.35, // Respond faster when mentioned
   MIN_MENTIONED_DELAY: 400, // Minimum delay for mentioned AIs
+  MIN_BACKGROUND_TICK_MS: 10, // Shortest gap between two background ticks
   TYPING_AWARENESS_DELAY: 2500, // Additional delay per typing AI (ms)
   TYPING_AWARENESS_MAX_MULTIPLIER: 3.0, // Max multiplier when AIs are typing
+  TYPING_AWARENESS_STEP: 0.5, // Base-delay multiplier added per typing AI
+  TYPING_AWARENESS_JITTER_MIN: 0.8, // Typing-awareness delay varies from 80%...
+  TYPING_AWARENESS_JITTER_SPREAD: 0.4, // ...to 120%
 } as const;
 
 // Interaction strategy weights

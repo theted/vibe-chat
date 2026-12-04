@@ -67,7 +67,7 @@ const describeQuoted = (
     // Its own turns carry no number, so point at it by what it said
     return `${REPLYING_TO} ${OWN_MESSAGE}: "${excerptForQuote(quoted.content ?? "")}"`;
   }
-  if (quoted && !quoted.isInternal) {
+  if (quoted) {
     return `${REPLYING_TO} #${transcriptRef(quotedIndex)} ${speakerLabel(quoted)}`;
   }
   const sender = message.replyToSender || "an earlier message";
@@ -99,7 +99,7 @@ export const buildTranscript = (
 
   context.forEach((message, index) => {
     const content = message.content?.trim();
-    if (message.isInternal || !content) return;
+    if (!content) return;
     if (isOwnMessage(message, self)) {
       // Unlabelled, or the model starts writing times into its own replies
       append("assistant", content);

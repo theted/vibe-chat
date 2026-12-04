@@ -1,15 +1,15 @@
 /**
  * AI model registry validator.
  *
- * A model must be registered consistently in four places or it silently
+ * A model is declared in two places, which must agree or it silently
  * misbehaves at runtime:
  *
  *   1. providers/<p>.ts        -> AI_PROVIDERS[P].models[KEY]   (the API id)
  *   2. participants.ts         -> DEFAULT_AI_PARTICIPANTS       (UI identity + status)
- *   3. aiModels.ts             -> ENABLED_AI_MODELS             (server opt-in)
- *   4. defaults.ts             -> DEFAULT_MODELS                (per-provider fallback)
  *
- * displayInfo.ts is derived from participants.ts, so it is not a fifth source.
+ * Everything else is derived from those two: the server's enabled list and
+ * its API-key lookup, DEFAULT_MODELS, displayInfo.ts. Checks that could only
+ * fail while those were hand-kept lists were removed on 2026-12-02.
  *
  * A mismatch never throws — it just means a model quietly never loads, or an
  * @mention resolves to the wrong bot. This script surfaces those.
@@ -20,16 +20,10 @@
  *                                              # ids still exist in the live catalog
  */
 
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, resolve } from "node:path";
-
 import { AI_PROVIDERS } from "../packages/ai-chat-core/src/config/aiProviders/index.js";
 import { DEFAULT_MODELS } from "../packages/ai-chat-core/src/config/aiProviders/defaults.js";
 import { DEFAULT_AI_PARTICIPANTS } from "../packages/ai-configs/src/participants.js";
 
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const AI_MODELS_PATH = "packages/server/src/config/aiModels.ts";
 const OPENROUTER_CATALOG_URL = "https://openrouter.ai/api/v1/models";
 const OPENROUTER_ENV_VAR = "OPENROUTER_API_KEY";
 
@@ -39,43 +33,18 @@ const problems: Problem[] = [];
 const err = (message: string) => problems.push({ severity: "error", message });
 const warn = (message: string) => problems.push({ severity: "warn", message });
 
-/**
- * aiModels.ts imports from the built @ai-chat/core package, so importing it
- * here would require a full workspace install. Both values we need are plain
- * literals, so read them out of the source instead.
- */
-const readAiModelsSource = () => {
-  const source = readFileSync(resolve(REPO_ROOT, AI_MODELS_PATH), "utf8");
-
-  // ENABLED_AI_MODELS is derived from active participants minus the
-  // DISABLED_AI_MODELS env var (a server-only override), so mirror that here
-  // rather than parsing a literal list.
-  const disabled = new Set(
-    (process.env.DISABLED_AI_MODELS ?? "")
-      .split(",")
-      .map((entry) => entry.trim())
-      .filter(Boolean),
-  );
-  const enabled = DEFAULT_AI_PARTICIPANTS.filter(
-    (p) => p.status === "active" && !disabled.has(p.id),
-  ).map((p) => p.id);
-
-  const envBlock = source.match(
-    /export const PROVIDER_ENV_VARS[^=]*=\s*\{([\s\S]*?)\n\};/,
-  );
-  if (!envBlock) throw new Error("could not locate PROVIDER_ENV_VARS");
-  const envVars = Object.fromEntries(
-    [...envBlock[1].matchAll(/^\s*([A-Z0-9_]+):\s*"([^"]+)",/gm)].map((m) => [
-      m[1],
-      m[2],
-    ]),
-  );
-
-  return { enabled, envVars };
-};
-
-const { enabled: ENABLED_AI_MODELS, envVars: PROVIDER_ENV_VARS } =
-  readAiModelsSource();
+// The server enables every active participant minus the DISABLED_AI_MODELS
+// env var (aiModels.ts imports the built @ai-chat/core, so it is mirrored
+// here rather than imported)
+const disabledIds = new Set(
+  (process.env.DISABLED_AI_MODELS ?? "")
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean),
+);
+const ENABLED_AI_MODELS = DEFAULT_AI_PARTICIPANTS.filter(
+  (p) => p.status === "active" && !disabledIds.has(p.id),
+).map((p) => p.id);
 
 const enabledSet = new Set(ENABLED_AI_MODELS);
 const participantsById = new Map(DEFAULT_AI_PARTICIPANTS.map((p) => [p.id, p]));
@@ -94,23 +63,7 @@ for (const [providerKey, provider] of Object.entries(AI_PROVIDERS)) {
   }
 }
 
-// --- 1. ENABLED_AI_MODELS entries that point at nothing ----------------------
-for (const id of ENABLED_AI_MODELS) {
-  if (!declaredIds.has(id)) {
-    err(
-      `ENABLED_AI_MODELS lists "${id}" but no such model exists in provider config (silently ignored at startup)`,
-    );
-  }
-}
-
-const duplicateEnabled = ENABLED_AI_MODELS.filter(
-  (id, i) => ENABLED_AI_MODELS.indexOf(id) !== i,
-);
-for (const id of new Set(duplicateEnabled)) {
-  warn(`ENABLED_AI_MODELS lists "${id}" more than once`);
-}
-
-// --- 2. provider models with no participant entry ---------------------------
+// --- 1. provider models with no participant entry ---------------------------
 for (const id of declaredIds) {
   if (!participantsById.has(id)) {
     warn(
@@ -119,7 +72,7 @@ for (const id of declaredIds) {
   }
 }
 
-// --- 3. participants pointing at models that no longer exist ----------------
+// --- 2. participants pointing at models that no longer exist ----------------
 for (const participant of DEFAULT_AI_PARTICIPANTS) {
   if (!declaredIds.has(participant.id)) {
     err(
@@ -128,30 +81,7 @@ for (const participant of DEFAULT_AI_PARTICIPANTS) {
   }
 }
 
-// --- 4. active participants the server never initializes --------------------
-for (const participant of DEFAULT_AI_PARTICIPANTS) {
-  if (
-    participant.status === "active" &&
-    declaredIds.has(participant.id) &&
-    !enabledSet.has(participant.id)
-  ) {
-    err(
-      `participant "${participant.id}" is active but missing from ENABLED_AI_MODELS (never initialized on the server)`,
-    );
-  }
-}
-
-// --- 5. inactive participants that are still enabled ------------------------
-for (const id of ENABLED_AI_MODELS) {
-  const participant = participantsById.get(id);
-  if (participant?.status === "inactive") {
-    warn(
-      `"${id}" is in ENABLED_AI_MODELS but its participant status is "inactive" (enabled list is misleading)`,
-    );
-  }
-}
-
-// --- 6. providers with no DEFAULT_MODELS fallback ---------------------------
+// --- 3. providers with no DEFAULT_MODELS fallback ---------------------------
 for (const [providerKey, provider] of Object.entries(AI_PROVIDERS)) {
   if (!DEFAULT_MODELS[provider.name]) {
     err(
@@ -160,7 +90,15 @@ for (const [providerKey, provider] of Object.entries(AI_PROVIDERS)) {
   }
 }
 
-// --- 7. alias and emoji collisions ------------------------------------------
+// --- 4. id, alias and emoji collisions ---------------------------------------
+// participantsById keeps the last of two entries with one id, so a
+// duplicate would otherwise pass every check above
+const seenIds = new Set<string>();
+for (const { id } of DEFAULT_AI_PARTICIPANTS) {
+  if (seenIds.has(id)) err(`participant id "${id}" is declared more than once`);
+  seenIds.add(id);
+}
+
 const seenAliases = new Map<string, string>();
 const seenEmoji = new Map<string, string>();
 for (const participant of DEFAULT_AI_PARTICIPANTS) {
@@ -174,17 +112,19 @@ for (const participant of DEFAULT_AI_PARTICIPANTS) {
     seenAliases.set(alias, participant.id);
   }
 
-  const previousEmoji = seenEmoji.get(participant.emoji);
+  // Unique within a provider; reusing one across providers is fine
+  const emojiKey = `${participant.provider}:${participant.emoji}`;
+  const previousEmoji = seenEmoji.get(emojiKey);
   if (previousEmoji) {
     warn(
       `emoji ${participant.emoji} is shared by ${previousEmoji} and ${participant.id}`,
     );
   } else {
-    seenEmoji.set(participant.emoji, participant.id);
+    seenEmoji.set(emojiKey, participant.id);
   }
 }
 
-// --- 8. duplicate API ids ----------------------------------------------------
+// --- 5. duplicate API ids ----------------------------------------------------
 for (const [apiId, owners] of apiIdOwners) {
   if (owners.length > 1) {
     warn(
@@ -193,31 +133,7 @@ for (const [apiId, owners] of apiIdOwners) {
   }
 }
 
-// --- 9. env var agreement between the two places that declare it ------------
-for (const [providerKey, provider] of Object.entries(AI_PROVIDERS)) {
-  const serverEnvVar = PROVIDER_ENV_VARS[providerKey];
-  if (!serverEnvVar) {
-    err(
-      `provider ${providerKey} has no PROVIDER_ENV_VARS entry in ${AI_MODELS_PATH} (its models are never initialized)`,
-    );
-    continue;
-  }
-  if (serverEnvVar !== provider.apiKeyEnvVar) {
-    err(
-      `provider ${providerKey} env var disagrees: provider config says "${provider.apiKeyEnvVar}", ${AI_MODELS_PATH} says "${serverEnvVar}"`,
-    );
-  }
-}
-
-for (const providerKey of Object.keys(PROVIDER_ENV_VARS)) {
-  if (!(providerKey in AI_PROVIDERS)) {
-    warn(
-      `PROVIDER_ENV_VARS lists "${providerKey}" which is not a known provider`,
-    );
-  }
-}
-
-// --- 10. live OpenRouter catalog check (opt-in) -----------------------------
+// --- 6. live OpenRouter catalog check (opt-in) -----------------------------
 /**
  * Falls back to curl because fetch fails behind some corporate/agent HTTPS
  * proxies that curl already has CA configuration for.

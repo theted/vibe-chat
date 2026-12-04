@@ -1,3 +1,4 @@
+import { parseBooleanFlag } from "@ai-chat/ai-configs";
 import {
   createLocalCodeMcpServer,
   DEFAULT_CHROMA_URL,
@@ -45,7 +46,6 @@ export class ChatAssistantService {
   server: LocalCodeMcpServer | null;
   indexPromise: Promise<void> | null;
   indexCheckPromise: Promise<void> | null;
-  vectorStoreReachable: boolean | null;
   collectionReady: boolean | null;
 
   constructor(options: ChatAssistantOptions = {}) {
@@ -62,12 +62,10 @@ export class ChatAssistantService {
     this.normalizedAlias = normalizeAlias(this.alias);
     this.projectRoot = resolved.projectRoot;
     this.timeoutMs = timeoutMs;
-    this.mentionRegex = new RegExp(`@${mentionName}\\b`, "i");
+    // Not inside another token: "bob@chat.io" is an address, not a question
+    this.mentionRegex = new RegExp(`(?<![\\w@.])@${mentionName}\\b`, "i");
     this.configUnresolved = resolved.unresolved;
-    this.autoIndex =
-      String(process.env.CHAT_ASSISTANT_AUTO_INDEX || "")
-        .toLowerCase()
-        .trim() === "true";
+    this.autoIndex = parseBooleanFlag(process.env.CHAT_ASSISTANT_AUTO_INDEX);
     this.chromaUrl = process.env.CHROMA_URL || DEFAULT_CHROMA_URL;
     this.collectionName =
       process.env.CHAT_ASSISTANT_COLLECTION || DEFAULT_COLLECTION_NAME;
@@ -75,7 +73,6 @@ export class ChatAssistantService {
     this.server = null;
     this.indexPromise = null;
     this.indexCheckPromise = null;
-    this.vectorStoreReachable = null;
     this.collectionReady = null;
   }
 

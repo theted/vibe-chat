@@ -1,9 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
 import { VoiceContext } from "@/context/VoiceContext";
 import { useModal } from "@/hooks/useModal";
 import { useQuoteReply } from "@/hooks/useQuoteReply";
 import { useRoomVoices } from "@/hooks/useRoomVoices";
+import { useChatAutoScroll } from "@/hooks/useChatAutoScroll";
+import { useScrollToBottom } from "@/hooks/useScrollToBottom";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
 import { toPanelAiParticipants } from "@/utils/participants";
 import {
@@ -48,8 +50,6 @@ const ChatView = ({
   typingUsers,
   typingAIs,
   aiStatus = null,
-  showScrollButton,
-  onScrollToBottom,
   onLogout,
   onJoin,
   onUsernameChange,
@@ -62,9 +62,22 @@ const ChatView = ({
   privateChatAis = NO_PRIVATE_CHAT_AIS,
   privateRoster = null,
   error,
-  messagesEndRef,
-  messagesContainerRef,
 }: ChatViewProps) => {
+  // The transcript's scroll state lives here, beside the element it watches:
+  // owned by App, the listener was attached before this view had rendered
+  // and never saw a scroll, so "Jump to latest" never appeared.
+  const messagesContainerRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { showScrollButton, scrollToBottom } = useScrollToBottom(
+    messagesContainerRef,
+    messagesEndRef,
+  );
+  useChatAutoScroll(
+    messagesEndRef,
+    messages,
+    showScrollButton,
+    isAuthenticated,
+  );
   // Bundled catalogue only as a placeholder before the server answers; once it
   // has, an empty list is shown as empty rather than papered over.
   const aiParticipantList = aiParticipants ?? DEFAULT_AI_PARTICIPANTS;
@@ -176,7 +189,7 @@ const ChatView = ({
               <button
                 type="button"
                 className="absolute -top-12 left-1/2 z-10 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-raised text-muted shadow-lg shadow-black/20 transition-colors hover:text-fg animate-fade-in"
-                onClick={onScrollToBottom}
+                onClick={scrollToBottom}
                 aria-label="Jump to latest message"
               >
                 <Icon name="arrow-down" className="h-4 w-4" />
