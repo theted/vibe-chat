@@ -17,7 +17,6 @@ import { useSocketEvents } from "./hooks/useSocketEvents";
 import type { AIStatusByRoom } from "./hooks/socketEventHandlers";
 import { useTheme } from "./hooks/useTheme";
 import { useToasts } from "./hooks/useToasts";
-import { useMessagePersistence } from "./hooks/useMessagePersistence";
 import { usePreviewState } from "./hooks/usePreviewState";
 import ToastContainer from "./components/ToastContainer";
 import ChatView from "./components/ChatView";
@@ -29,7 +28,7 @@ import {
   removeStorageItem,
   setStorageItem,
 } from "./utils/storage";
-import { STORAGE_KEYS } from "./constants/storage";
+import { LEGACY_TRANSCRIPT_KEY, STORAGE_KEYS } from "./constants/storage";
 import type {
   Message,
   ConnectionStatus,
@@ -92,35 +91,34 @@ const App = () => {
     isJoinedRef.current = isJoined;
   }, [isJoined]);
 
-  useMessagePersistence(messages, setMessages, isJoined);
-
   // Socket events - consume returned helpers to avoid duplicate implementations
-  const { sendMessage, joinRoom, startTyping, stopTyping } = useSocketEvents({
-    on,
-    off,
-    emit,
-    setConnectionStatus,
-    setIsJoined,
-    setRoomInfo,
-    setParticipants,
-    setAiParticipants,
-    setMessages,
-    setTypingUsers,
-    setTypingAIs,
-    setAiStatusByRoom,
-    setError,
-    setIsAuthLoading,
-    setHasSavedUsername,
-    setPreviewMessages,
-    setPreviewParticipants,
-    setPreviewAiParticipants,
-    isJoinedRef,
-    previewMessagesRef,
-    previewParticipantsRef,
-    previewAiParticipantsRef,
-    usernameRef,
-    showToast,
-  });
+  const { sendMessage, joinRoom, startTyping, stopTyping, rejectedDraft } =
+    useSocketEvents({
+      on,
+      off,
+      emit,
+      setConnectionStatus,
+      setIsJoined,
+      setRoomInfo,
+      setParticipants,
+      setAiParticipants,
+      setMessages,
+      setTypingUsers,
+      setTypingAIs,
+      setAiStatusByRoom,
+      setError,
+      setIsAuthLoading,
+      setHasSavedUsername,
+      setPreviewMessages,
+      setPreviewParticipants,
+      setPreviewAiParticipants,
+      isJoinedRef,
+      previewMessagesRef,
+      previewParticipantsRef,
+      previewAiParticipantsRef,
+      usernameRef,
+      showToast,
+    });
 
   const { runCommand, lastPrompt, promptViewer } = useSlashCommands({
     on,
@@ -134,6 +132,7 @@ const App = () => {
 
   // Load saved username on mount
   useEffect(() => {
+    removeStorageItem(LEGACY_TRANSCRIPT_KEY);
     const saved = getStorageItem(STORAGE_KEYS.USERNAME);
     if (saved) {
       setUsername(saved);
@@ -230,9 +229,14 @@ const App = () => {
     restart();
   };
 
-  const handleSendMessage = (content: string, replyToMessageId?: string) => {
-    if (runCommand(content)) return;
-    sendMessage(content, replyToMessageId);
+  /** False when the composer should keep the draft (a refused command). */
+  const handleSendMessage = (
+    content: string,
+    replyToMessageId?: string,
+  ): boolean => {
+    const outcome = runCommand(content);
+    if (outcome === "none") sendMessage(content, replyToMessageId);
+    return outcome !== "rejected";
   };
 
   return (
@@ -257,6 +261,7 @@ const App = () => {
           onJoin={handleJoinRoom}
           onUsernameChange={setUsername}
           onSendMessage={handleSendMessage}
+          rejectedDraft={rejectedDraft}
           onTypingStart={startTyping}
           onTypingStop={stopTyping}
           onModelSelect={selectModel}

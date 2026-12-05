@@ -21,7 +21,6 @@ import { ResponseScheduler, type ResponseDelays } from "./ResponseScheduler.js";
 import { ResponseGenerator } from "./ResponseGenerator.js";
 import { BackgroundConversationLoop } from "./BackgroundConversationLoop.js";
 import { UnansweredWatch } from "./UnansweredWatch.js";
-import { MESSAGE_PRIORITY } from "./constants.js";
 import {
   resolveOrchestratorOptions,
   type ChatOrchestratorOptions,
@@ -433,25 +432,6 @@ export class ChatOrchestrator extends EventEmitter {
     return this.streak.getStatus(normalizeRoomId(roomId));
   }
 
-  /** Reset and wake one room, or every room the orchestrator has seen. */
-  wakeUpAIs(roomId?: string) {
-    for (const room of this.targetRooms(roomId)) {
-      this.streak.wake(room);
-    }
-  }
-
-  /** Silence one room, or every room the orchestrator has seen. */
-  putAIsToSleep(roomId?: string, reason = "manual") {
-    for (const room of this.targetRooms(roomId)) {
-      this.streak.sleep(room, reason);
-    }
-  }
-
-  private targetRooms(roomId?: string): string[] {
-    if (roomId !== undefined) return [normalizeRoomId(roomId)];
-    return Array.from(new Set([DEFAULT_ROOM_ID, ...this.streak.knownRoomIds]));
-  }
-
   // --- Room reset and debugging ---
 
   /**
@@ -514,18 +494,6 @@ export class ChatOrchestrator extends EventEmitter {
     return quoted && quoted.senderType !== "system"
       ? toReplyFields(quoted)
       : null;
-  }
-
-  changeTopic(newTopic: string, changedBy: string, roomId?: string) {
-    const topicMessage: ContextMessage = {
-      sender: "System",
-      content: `Topic changed to: "${newTopic}" by ${changedBy}`,
-      senderType: "system",
-      roomId,
-      priority: MESSAGE_PRIORITY.USER,
-    };
-    this.addMessage(topicMessage);
-    this.emit("topic-changed", { newTopic, changedBy, roomId });
   }
 
   getStatus() {

@@ -13,8 +13,6 @@ export const BAIDU: AIProvider = {
       id: "baidu/ernie-4.5-vl-424b-a47b",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are ERNIE 4.5 VL by Baidu, a large multimodal model with strong reasoning across languages. Greet once, then contribute considered, well-supported points.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

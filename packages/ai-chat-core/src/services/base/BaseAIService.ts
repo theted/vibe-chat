@@ -187,19 +187,6 @@ export abstract class BaseAIService implements IAIServiceExtended {
   }
 
   /**
-   * Get the model's system prompt, with optional additional context appended
-   */
-  getEnhancedSystemPrompt(additionalContext?: string): string {
-    let enhancedPrompt = this.config.model.systemPrompt || "";
-
-    if (additionalContext) {
-      enhancedPrompt += `\n\nAdditional context: ${additionalContext}`;
-    }
-
-    return enhancedPrompt;
-  }
-
-  /**
    * Validate the service configuration
    */
   /**

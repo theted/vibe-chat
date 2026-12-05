@@ -67,9 +67,8 @@ export class AnthropicService extends BaseAIService {
     _context?: Record<string, unknown>,
   ): Promise<ServiceResponse> {
     const client = this.requireClient();
-    const systemMessage = messages.find((msg) => msg.role === "system");
-    const systemPrompt =
-      systemMessage?.content || this.getEnhancedSystemPrompt();
+    // The orchestrator always sends one; the API rejects an empty system
+    const systemPrompt = messages.find((msg) => msg.role === "system")?.content;
 
     const response = await this.withRequestTimeout((signal) =>
       client.messages.create(
@@ -78,7 +77,7 @@ export class AnthropicService extends BaseAIService {
           messages: toAlternatingTurns(messages),
           max_tokens: this.config.model.maxTokens ?? DEFAULT_MAX_TOKENS,
           ...this.samplingParams(),
-          system: systemPrompt,
+          ...(systemPrompt ? { system: systemPrompt } : {}),
         },
         { signal },
       ),
@@ -146,7 +145,6 @@ export class AnthropicService extends BaseAIService {
       messages: [{ role: "user" as const, content: "Hi" }],
       max_tokens: this.config.model.maxTokens ?? DEFAULT_MAX_TOKENS,
       ...this.samplingParams(),
-      system: this.getEnhancedSystemPrompt(),
     };
     const url = "https://api.anthropic.com/v1/messages";
     this.logHealthCheckDetails("request", { url, payload });

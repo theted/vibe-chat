@@ -25,6 +25,21 @@ describe("lookups", () => {
   });
 });
 
+describe("resolveEmoji follows routing", () => {
+  // Bare aliases (kimi, qwen, perplexity) used to show one model's emoji and
+  // route to another (fixed 2026-12-03)
+  it("shows the emoji of the model a mention alias routes to", () => {
+    const mismatches = Object.keys(AI_MENTION_MAPPINGS).flatMap((alias) => {
+      const target = getParticipantByAlias(resolveMentionTarget(alias));
+      return target && resolveEmoji(alias) !== target.emoji
+        ? [`${alias}: ${resolveEmoji(alias)} but routes to ${target.emoji}`]
+        : [];
+    });
+
+    expect(mismatches).toEqual([]);
+  });
+});
+
 describe("resolveMentionTarget", () => {
   it("resolves generic aliases to canonical participant aliases", () => {
     // derive from the mapping so the test survives flagship model updates

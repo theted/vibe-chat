@@ -6,7 +6,7 @@
  */
 
 import { DEFAULT_ROOM_ID, isPrivateRoomId } from "@ai-chat/ai-configs";
-import { LOCAL_STORAGE_MESSAGES_LIMIT } from "@/constants/storage";
+import { MAX_LOADED_MESSAGES } from "@/constants/chat";
 import { normalizeAliasKey, resolveEmoji } from "@/utils/ai";
 import type {
   AIStatus,
@@ -160,7 +160,7 @@ export const createPreviewMessageHandler =
 
     state.setPreviewMessages((prev) => {
       const next = [...prev, message];
-      return next.slice(-LOCAL_STORAGE_MESSAGES_LIMIT);
+      return next.slice(-MAX_LOADED_MESSAGES);
     });
 
     if (Array.isArray(typedPayload.participants)) {
@@ -175,7 +175,7 @@ export const createPreviewMessageHandler =
 
     if (!state.isJoinedRef.current) {
       state.setMessages((prev) =>
-        [...prev, message].slice(-LOCAL_STORAGE_MESSAGES_LIMIT),
+        [...prev, message].slice(-MAX_LOADED_MESSAGES),
       );
     }
   };

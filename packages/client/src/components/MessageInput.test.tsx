@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { MESSAGE_MAX_LENGTH } from "@ai-chat/ai-configs";
 import MessageInput from "./MessageInput";
 
 vi.mock("./AISelectionDialog", () => ({
@@ -24,6 +25,58 @@ describe("MessageInput", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe("drafts", () => {
+    const typeAndSend = (text: string) => {
+      const input = screen.getByPlaceholderText(/@ to mention/i);
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.submit(input.closest("form") as HTMLFormElement);
+      return input as HTMLTextAreaElement;
+    };
+
+    it("caps the composer at the length the server accepts", () => {
+      render(<MessageInput {...defaultProps} />);
+
+      expect(screen.getByPlaceholderText(/@ to mention/i)).toHaveAttribute(
+        "maxLength",
+        String(MESSAGE_MAX_LENGTH),
+      );
+    });
+
+    it("clears after a send, but keeps a draft the app refused", () => {
+      const onSendMessage = vi.fn().mockReturnValueOnce(true);
+      render(<MessageInput {...defaultProps} onSendMessage={onSendMessage} />);
+
+      expect(typeAndSend("hello").value).toBe("");
+
+      onSendMessage.mockReturnValueOnce(false);
+      expect(typeAndSend("/shrug").value).toBe("/shrug");
+    });
+
+    it("puts a refused message back, unless something new was typed", () => {
+      const { rerender } = render(<MessageInput {...defaultProps} />);
+      const input = screen.getByPlaceholderText(
+        /@ to mention/i,
+      ) as HTMLTextAreaElement;
+
+      rerender(
+        <MessageInput
+          {...defaultProps}
+          restoredDraft={{ content: "too fast", rejectedAt: 1 }}
+        />,
+      );
+      expect(input.value).toBe("too fast");
+
+      fireEvent.change(input, { target: { value: "newer" } });
+      rerender(
+        <MessageInput
+          {...defaultProps}
+          restoredDraft={{ content: "too fast", rejectedAt: 2 }}
+        />,
+      );
+      expect(input.value).toBe("newer");
+    });
   });
 
   describe("quote-replies", () => {

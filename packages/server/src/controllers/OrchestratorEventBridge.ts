@@ -90,21 +90,6 @@ export const setupOrchestratorEventBridge = (options: {
     },
   );
 
-  chatOrchestrator.on(
-    "topic-changed",
-    ({
-      newTopic,
-      changedBy,
-      roomId,
-    }: {
-      newTopic: string;
-      changedBy: string;
-      roomId: string;
-    }) => {
-      io.to(roomId).emit(SOCKET_EVENTS.TOPIC_CHANGED, { newTopic, changedBy });
-    },
-  );
-
   chatOrchestrator.on("error", ({ error }: { error: Error }) => {
     console.error("Chat orchestrator error:", error);
   });

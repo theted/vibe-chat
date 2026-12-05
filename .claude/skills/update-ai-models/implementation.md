@@ -18,15 +18,14 @@ MODEL_KEY: {
   id: "actual-api-model-id",
   maxTokens: DEFAULT_MAX_TOKENS,
   temperature: DEFAULT_TEMPERATURE,
-  systemPrompt: "You are {Model Name} by {Provider}. {Brief description of capabilities}.",
 },
 ```
 
 ### 2. Participants List
 
-**Path:** `packages/ai-configs/src/participants.ts`
+**Path:** `packages/ai-configs/src/participants/<provider>.ts` (same file name as the provider config in ai-chat-core)
 
-Add entry to `DEFAULT_AI_PARTICIPANTS` array:
+Append an entry to that provider's array. It is listed after every older participant (see `participants/order.ts`); a new provider's file also needs adding to `PARTICIPANTS_BY_PROVIDER` in `participants.ts`:
 
 ```typescript
 {
@@ -109,14 +108,14 @@ When adding models via OpenRouter:
 
 To deprecate a model (not remove entirely):
 
-1. Set `status: "inactive"` in `participants.ts`
+1. Set `status: "inactive"` in `participants/<provider>.ts`
 2. Keep model definition in provider file for historical reference
 3. Update default model if deprecated model was default
 
 To fully remove a deprecated model:
 
 1. Delete from provider's `models` object
-2. Remove from `participants.ts` (`displayInfo.ts` follows automatically)
+2. Remove from `participants/<provider>.ts` and its id from `participants/order.ts` (`displayInfo.ts` follows automatically)
 3. Update `defaults.ts` if needed
 
 ## Example: Adding a New Model
@@ -130,12 +129,10 @@ CLAUDE_OPUS_5: {
   id: "claude-opus-5-20260101",
   maxTokens: DEFAULT_MAX_TOKENS,
   temperature: DEFAULT_TEMPERATURE,
-  systemPrompt:
-    "You are Claude Opus 5 by Anthropic. Provide exceptionally thorough responses.",
 },
 ```
 
-**2. Update `participants.ts`:**
+**2. Update `participants/anthropic.ts`:**
 
 ```typescript
 {

@@ -26,12 +26,15 @@ import {
   getMentionHandles,
 } from "@/utils/mentionSuggestions";
 import { matchSlashCommands } from "@/utils/slashCommands";
-import type { MentionSuggestion } from "@ai-chat/ai-configs";
+import {
+  MESSAGE_MAX_LENGTH,
+  type MentionSuggestion,
+} from "@ai-chat/ai-configs";
 import type { SlashCommandName } from "@/config/slashCommands";
 import type { MessageInputProps } from "@/types";
 
-const MAX_MESSAGE_LENGTH = 5_000;
-const MESSAGE_LENGTH_WARNING_THRESHOLD = 4_500;
+// The countdown shows for the last stretch before the server's limit
+const MESSAGE_LENGTH_WARNING_THRESHOLD = MESSAGE_MAX_LENGTH - 100;
 // Min height matches the send button row so a single line sits centred
 const TEXTAREA_STYLE = { minHeight: "40px", maxHeight: "200px" };
 
@@ -44,6 +47,7 @@ const MessageInput = ({
   onCancelReply,
   aiParticipants,
   usernames,
+  restoredDraft = null,
 }: MessageInputProps) => {
   const [message, setMessage] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -81,8 +85,9 @@ const MessageInput = ({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (message.trim() && !disabled) {
-      // Mentions are parsed server-side from the message content
-      onSendMessage(message.trim());
+      // Mentions are parsed server-side from the message content. A refused
+      // message (an unknown command, say) stays so it can be fixed.
+      if (onSendMessage(message.trim()) === false) return;
       setMessage("");
       closeDialog();
       stopTyping();
@@ -131,6 +136,13 @@ const MessageInput = ({
     closeDialog();
   };
 
+  // A message the server refused (rate limit) comes back, unless something
+  // new has been typed since
+  useEffect(() => {
+    if (!restoredDraft) return;
+    setMessage((draft) => (draft.trim() ? draft : restoredDraft.content));
+  }, [restoredDraft]);
+
   // Focus on mount, and when a reply starts so you can type it right away
   const replyingToId = replyingTo?.id;
   useEffect(() => {
@@ -172,13 +184,13 @@ const MessageInput = ({
             placeholder="Message the room (@ to mention, / for commands)"
             aria-label="Message"
             disabled={disabled}
-            maxLength={MAX_MESSAGE_LENGTH}
+            maxLength={MESSAGE_MAX_LENGTH}
             rows={1}
             style={TEXTAREA_STYLE}
           />
           {message.length > MESSAGE_LENGTH_WARNING_THRESHOLD && (
             <div className="absolute bottom-0 right-0 text-xs tabular-nums text-faint">
-              {MAX_MESSAGE_LENGTH - message.length}
+              {MESSAGE_MAX_LENGTH - message.length}
             </div>
           )}
         </div>

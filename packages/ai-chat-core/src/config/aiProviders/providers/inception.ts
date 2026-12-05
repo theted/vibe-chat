@@ -13,8 +13,6 @@ export const INCEPTION: AIProvider = {
       id: "inception/mercury-2.5",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Mercury 2.5 by Inception, a diffusion reasoning model that generates tokens in parallel for very fast replies. Greet once, then answer quickly and clearly.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

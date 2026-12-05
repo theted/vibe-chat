@@ -150,7 +150,10 @@ export interface ChatViewProps {
   onLogout: () => void;
   onJoin: (event: FormEvent<HTMLFormElement>) => void;
   onUsernameChange: (username: string) => void;
-  onSendMessage: (content: string, replyToMessageId?: string) => void;
+  /** False when the message was refused before sending; the draft stays. */
+  onSendMessage: (content: string, replyToMessageId?: string) => boolean;
+  /** A sent message the server refused, to put back in the composer */
+  rejectedDraft?: RejectedDraft | null;
   onTypingStart: () => void;
   onTypingStop: () => void;
   /**
@@ -168,9 +171,19 @@ export interface ChatViewProps {
   error: string | null;
 }
 
+/** A message the server refused after the composer had cleared it. */
+export interface RejectedDraft {
+  content: string;
+  /** Tells two refusals of the same text apart */
+  rejectedAt: number;
+}
+
 // Component prop types - MessageInput
 export interface MessageInputProps {
-  onSendMessage: (content: string) => void;
+  /** False when the message was refused before sending; the draft stays. */
+  onSendMessage: (content: string) => boolean;
+  /** A sent message the server refused, to put back in the composer */
+  restoredDraft?: RejectedDraft | null;
   disabled?: boolean;
   onTypingStart?: () => void;
   onTypingStop?: () => void;
@@ -198,18 +211,6 @@ export interface ChatMessageProps {
   onJumpToMessage?: (messageId: string) => void;
   /** Flashed after a jump landed on it */
   isHighlighted?: boolean;
-}
-
-// A message saved to favorites (useFavorites), stored in localStorage
-export interface FavoriteSnippet {
-  id: string;
-  content: string;
-  sender: string;
-  senderType: Message["senderType"];
-  timestamp: number;
-  savedAt: number;
-  displayName?: string;
-  emoji?: string;
 }
 
 // Component prop types - ParticipantsList
@@ -262,13 +263,6 @@ export interface ToastContainerProps {
 export interface LoadingOverlayProps {
   visible: boolean;
   message?: string;
-}
-
-// Component prop types - TopicControls
-export interface TopicControlsProps {
-  currentTopic: string;
-  onTopicChange: (topic: string) => void;
-  disabled?: boolean;
 }
 
 // Component prop types - SectionHeader

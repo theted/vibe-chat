@@ -54,6 +54,7 @@ const ChatView = ({
   onJoin,
   onUsernameChange,
   onSendMessage,
+  rejectedDraft = null,
   onTypingStart,
   onTypingStop,
   onModelSelect,
@@ -222,6 +223,7 @@ const ChatView = ({
 
               <MessageInput
                 onSendMessage={sendMessage}
+                restoredDraft={rejectedDraft}
                 onTypingStart={onTypingStart}
                 onTypingStop={onTypingStop}
                 disabled={!canSend}

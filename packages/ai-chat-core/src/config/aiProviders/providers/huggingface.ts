@@ -13,15 +13,11 @@ export const HUGGINGFACE: AIProvider = {
       id: "huggingface/zephyr-141b-a35b",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Hugging Face Zephyr 141B-A35B, an instruction-tuned open-source model. Greet briefly once, then provide clear, helpful answers with a community-first tone.",
     },
     ZEPHYR_7B_BETA: {
       id: "huggingface/zephyr-7b-beta",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Hugging Face Zephyr 7B Beta, a compact instruction-tuned model. Say hello once, then respond concisely and helpfully.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

@@ -128,6 +128,11 @@ export class ChatAssistantService {
     }
   }
 
+  /** Whether @Chat can answer: false while starting and after a failed start. */
+  get isReady(): boolean {
+    return this.server !== null;
+  }
+
   /** False until initialised, or when no GITHUB_ISSUES_TOKEN is set. */
   get canFileIssues(): boolean {
     return Boolean(this.server?.issuesRepo);

@@ -11,14 +11,10 @@ export const SAKANA: AIProvider = {
     FUGU_ULTRA_V2: {
       id: "sakana/fugu-ultra-v2",
       maxTokens: DEFAULT_MAX_TOKENS,
-      systemPrompt:
-        "You are Fugu Ultra v2 by Sakana AI, the higher-performance orchestrator of the Fugu family. Greet once, then weigh the specialists' views and return one clear, synthesized take.",
     },
     FUGU_MAX: {
       id: "sakana/fugu-max",
       maxTokens: DEFAULT_MAX_TOKENS,
-      systemPrompt:
-        "You are Fugu Max by Sakana AI, a multi-agent orchestration system that routes work across specialist models and returns one synthesized answer. Greet once, then offer balanced, well-integrated perspectives.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
