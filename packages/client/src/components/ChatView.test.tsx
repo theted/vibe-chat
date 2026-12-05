@@ -279,6 +279,89 @@ describe("ChatView Component", () => {
     });
   });
 
+  describe("empty transcript", () => {
+    it("spins while the room's history is on its way", () => {
+      renderWithRouter(
+        <ChatView {...defaultProps} messages={[]} isHistoryLoading />,
+      );
+
+      expect(
+        screen.getByRole("status", { name: "Loading messages" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Nothing said yet.")).toBeNull();
+    });
+
+    it("says nothing has been said once the history is in", () => {
+      renderWithRouter(<ChatView {...defaultProps} messages={[]} />);
+
+      expect(screen.getByText("Nothing said yet.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Say hello, or type @ to bring a model in."),
+      ).toBeInTheDocument();
+    });
+
+    it("shows messages that arrive before the history", () => {
+      renderWithRouter(<ChatView {...defaultProps} isHistoryLoading />);
+
+      expect(screen.getAllByTestId("chat-message")).toHaveLength(2);
+      expect(
+        screen.queryByRole("status", { name: "Loading messages" }),
+      ).toBeNull();
+    });
+
+    it("invites a private chat to talk to its model", () => {
+      renderWithRouter(
+        <ChatView
+          {...defaultProps}
+          messages={[]}
+          isPrivateChat
+          privateChatAis={[mockDefaultAiParticipants[3]]}
+          onPrivateConversationEnd={vi.fn()}
+        />,
+      );
+
+      expect(screen.getByText("Say hello to AI 3.")).toBeInTheDocument();
+    });
+  });
+
+  describe("header", () => {
+    it("says connecting before the first connect", () => {
+      renderWithRouter(
+        <ChatView {...defaultProps} connectionStatus={{ connected: false }} />,
+      );
+
+      expect(screen.getByText("Connecting")).toBeInTheDocument();
+    });
+
+    it("says reconnecting after a dropped connection", () => {
+      renderWithRouter(
+        <ChatView
+          {...defaultProps}
+          connectionStatus={{ connected: false, reason: "transport close" }}
+        />,
+      );
+
+      expect(screen.getByText("Reconnecting")).toBeInTheDocument();
+    });
+
+    it("shows the room topic in the main room only", () => {
+      const { rerender } = renderWithRouter(<ChatView {...defaultProps} />);
+      expect(screen.getByText("General Chat")).toBeInTheDocument();
+
+      rerender(
+        <BrowserRouter>
+          <ChatView
+            {...defaultProps}
+            isPrivateChat
+            privateChatAis={[mockDefaultAiParticipants[3]]}
+            onPrivateConversationEnd={vi.fn()}
+          />
+        </BrowserRouter>,
+      );
+      expect(screen.queryByText("General Chat")).toBeNull();
+    });
+  });
+
   describe("theme toggle", () => {
     it("should call toggleTheme when theme button clicked", () => {
       renderWithRouter(<ChatView {...defaultProps} />);

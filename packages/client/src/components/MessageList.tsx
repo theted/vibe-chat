@@ -1,6 +1,7 @@
 /**
  * MessageList - the transcript rows. Resolves each reply's quote against the
- * loaded history and lets a quote jump to the message it answers.
+ * loaded history and lets a quote jump to the message it answers. An empty
+ * transcript is TranscriptPlaceholder's.
  */
 
 import { useMemo } from "react";
@@ -38,17 +39,6 @@ const MessageList = ({
       [participants, messages],
     ),
   );
-
-  if (messages.length === 0) {
-    return (
-      <div className="px-6 pt-[18vh] text-center">
-        <p className="wordmark text-3xl sm:text-4xl">Nothing said yet.</p>
-        <p className="mt-2 text-[15px] text-muted">
-          Say hello, or type @ to bring a model in.
-        </p>
-      </div>
-    );
-  }
 
   return messages.map((message, index) => (
     <ChatMessage

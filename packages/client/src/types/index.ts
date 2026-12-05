@@ -60,8 +60,12 @@ export type TypingParticipant = TypingUser | TypingAI;
 export interface ConnectionStatus {
   connected: boolean;
   socketId?: string;
+  /** Why the socket dropped; absent until it has been connected once */
   reason?: string;
 }
+
+/** "connecting" until the first connect, "reconnecting" after a drop */
+export type ConnectionPhase = "connected" | "connecting" | "reconnecting";
 
 // Room types
 export interface RoomInfo {
@@ -143,6 +147,8 @@ export interface ChatViewProps {
   /** null while the server has not reported its roster yet. */
   aiParticipants?: AiParticipant[] | null;
   messages: Message[];
+  /** The room's history is still on its way: an empty transcript spins */
+  isHistoryLoading?: boolean;
   typingUsers: TypingUser[];
   typingAIs: TypingAI[];
   /** The current room's AI reply budget, once the server has reported it */
@@ -231,6 +237,8 @@ export interface ParticipantsListProps {
   onAISelect?: (ai: AiParticipant) => void;
   /** The private chat's cast, highlighted in the list; null in the main room. */
   privateRoster?: PrivateRoster | null;
+  /** The server hasn't sent its roster yet: the models list spins */
+  isRosterLoading?: boolean;
   /** "drawer" fills its container instead of hiding below lg */
   variant?: "sidebar" | "drawer";
   /** Shows a close button in the header when given */

@@ -14,6 +14,7 @@ import {
 import { getModelVoiceKey } from "@/utils/voice";
 import Icon from "./Icon";
 import ModelRow from "./ModelRow";
+import Spinner from "./Spinner";
 import type { AiParticipant } from "@/config/aiParticipants";
 import type { PrivateRoster } from "@/types";
 
@@ -23,6 +24,8 @@ interface AIParticipantsSectionProps {
   onAISelect?: (ai: AiParticipant) => void;
   /** The private chat's cast; null in the main room */
   privateRoster?: PrivateRoster | null;
+  /** The server hasn't said which models are loaded yet */
+  isLoading?: boolean;
 }
 
 const getModelName = (ai: NormalizedAiParticipant): string =>
@@ -39,6 +42,7 @@ const AIParticipantsSection = ({
   isAITyping,
   onAISelect,
   privateRoster = null,
+  isLoading = false,
 }: AIParticipantsSectionProps) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const [query, setQuery] = useState("");
@@ -69,13 +73,23 @@ const AIParticipantsSection = ({
             }`}
           />
           All models
-          <span className="ml-auto font-sans text-xs font-normal tabular-nums text-faint">
-            {aiList.length}
-          </span>
+          {!isLoading && (
+            <span className="ml-auto font-sans text-xs font-normal tabular-nums text-faint">
+              {aiList.length}
+            </span>
+          )}
         </button>
       </h3>
 
-      {isExpanded && (
+      {isExpanded && isLoading && (
+        // Not the bundled catalogue: it lists every model ever configured,
+        // most of which this server never loaded
+        <div id={listId} className="px-5 py-6 text-center animate-fade-in-late">
+          <Spinner label="Loading models" />
+        </div>
+      )}
+
+      {isExpanded && !isLoading && (
         <div id={listId}>
           <div className="px-5 pb-1 pt-2">
             <input

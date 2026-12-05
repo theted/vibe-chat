@@ -26,6 +26,7 @@ const ParticipantsList = ({
   isVisible = true,
   onAISelect,
   privateRoster = null,
+  isRosterLoading = false,
   variant = "sidebar",
   onClose,
 }: ParticipantsListProps) => {
@@ -67,6 +68,7 @@ const ParticipantsList = ({
           isAITyping={isAITyping}
           onAISelect={onAISelect}
           privateRoster={privateRoster}
+          isLoading={isRosterLoading}
         />
       </div>
     </aside>

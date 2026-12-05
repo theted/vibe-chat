@@ -4,7 +4,10 @@ import { act } from "react-dom/test-utils";
 import { getParticipantById } from "./config/aiParticipants";
 import type { AiParticipant } from "./config/aiParticipants";
 import type { Message } from "./types";
-import { AUTH_LOADING_TIMEOUT_MS } from "./constants/chat";
+import {
+  AUTH_LOADING_TIMEOUT_MS,
+  HISTORY_LOADING_TIMEOUT_MS,
+} from "./constants/chat";
 
 const listeners: Record<string, (data: unknown) => void> = {};
 const emitMock = vi.fn();
@@ -34,6 +37,7 @@ vi.mock("./components/LoadingOverlay", () => ({
 vi.mock("./components/ChatView", () => ({
   default: ({
     messages,
+    isHistoryLoading,
     onSendMessage,
     aiParticipants,
     onJoin,
@@ -44,6 +48,7 @@ vi.mock("./components/ChatView", () => ({
     rejectedDraft,
   }: {
     messages: Message[];
+    isHistoryLoading?: boolean;
     onSendMessage: (msg: string) => boolean;
     rejectedDraft?: { content: string } | null;
     onJoin: (event: React.FormEvent<HTMLFormElement>) => void;
@@ -57,6 +62,7 @@ vi.mock("./components/ChatView", () => ({
   }) => (
     <div data-testid="chat-view">
       <span data-testid="message-count">{messages.length}</span>
+      <span data-testid="history-loading">{String(isHistoryLoading)}</span>
       <span data-testid="last-message">
         {messages[messages.length - 1]?.content}
       </span>
@@ -487,6 +493,36 @@ describe("App command handling", () => {
       expect(localStorage.getItem("ai-chat-username")).toBeNull();
     });
 
+    it("shows the main room after logging out of a private chat", async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await connect();
+      await triggerEvent("room-joined", {
+        roomId: PRIVATE_ROOM,
+        privateAiIds: [AI.id],
+        aiParticipants: [AI],
+      });
+      await triggerEvent("recent-messages", {
+        roomId: PRIVATE_ROOM,
+        messages: [message("ours", PRIVATE_ROOM)],
+      });
+
+      fireEvent.click(screen.getByTestId("logout"));
+      expect(screen.getByTestId("history-loading")).toHaveTextContent("true");
+      await triggerEvent("recent-messages", {
+        roomId: "default",
+        messages: [message("main")],
+      });
+      await triggerEvent("preview-message", {
+        roomId: "default",
+        message: message("public"),
+      });
+
+      expect(screen.getByTestId("message-count")).toHaveTextContent("2");
+      expect(screen.getByTestId("last-message")).toHaveTextContent("public");
+      expect(screen.getByTestId("history-loading")).toHaveTextContent("false");
+    });
+
     it("never shows a guest another room's messages", async () => {
       render(<App />);
       await connect();
@@ -530,6 +566,123 @@ describe("App command handling", () => {
 
       expect(screen.getByTestId("message-count")).toHaveTextContent("1");
       expect(screen.getByTestId("last-message")).toHaveTextContent("ours");
+    });
+
+    describe("history loading", () => {
+      const isLoading = () =>
+        screen.getByTestId("history-loading").textContent === "true";
+
+      it("waits for history before a guest's room counts as empty", async () => {
+        render(<App />);
+        await connect();
+        expect(isLoading()).toBe(true);
+
+        await triggerEvent("recent-messages", {
+          roomId: "default",
+          messages: [],
+        });
+
+        expect(isLoading()).toBe(false);
+      });
+
+      it("waits after a join answered before the history", async () => {
+        localStorage.setItem("ai-chat-username", "ada");
+        render(<App />);
+        await connect();
+        await triggerEvent("room-joined", { roomId: "default" });
+
+        expect(screen.getByTestId("message-count")).toHaveTextContent("0");
+        expect(isLoading()).toBe(true);
+
+        await triggerEvent("recent-messages", {
+          roomId: "default",
+          messages: [message("earlier")],
+        });
+
+        expect(isLoading()).toBe(false);
+        expect(screen.getByTestId("message-count")).toHaveTextContent("1");
+      });
+
+      it("shows the main room's history at once when it came first", async () => {
+        localStorage.setItem("ai-chat-username", "ada");
+        render(<App />);
+        await connect();
+        await triggerEvent("recent-messages", {
+          roomId: "default",
+          messages: [message("earlier")],
+        });
+        await triggerEvent("room-joined", { roomId: "default" });
+
+        expect(isLoading()).toBe(false);
+        expect(screen.getByTestId("message-count")).toHaveTextContent("1");
+      });
+
+      it("waits for a private room's own history after switching", async () => {
+        localStorage.setItem("ai-chat-username", "ada");
+        render(<App />);
+        await connect();
+        await triggerEvent("room-joined", {
+          roomId: "default",
+          aiParticipants: [AI],
+        });
+        await triggerEvent("recent-messages", {
+          roomId: "default",
+          messages: [message("main")],
+          aiParticipants: [AI],
+        });
+
+        fireEvent.click(screen.getByTestId("pick-model"));
+        expect(isLoading()).toBe(true);
+        await triggerEvent("room-joined", {
+          roomId: PRIVATE_ROOM,
+          privateAiIds: [AI.id],
+          aiParticipants: [AI],
+        });
+        // The main room's history, late, is not this room's
+        await triggerEvent("recent-messages", {
+          roomId: "default",
+          messages: [message("main")],
+        });
+        expect(isLoading()).toBe(true);
+
+        await triggerEvent("recent-messages", {
+          roomId: PRIVATE_ROOM,
+          messages: [],
+        });
+        expect(isLoading()).toBe(false);
+      });
+
+      it("stops waiting for history that never comes while connected", async () => {
+        vi.useFakeTimers();
+        try {
+          render(<App />);
+          // waitFor (in connect) polls on timers, so the event goes direct
+          await act(async () => {
+            listeners["connection-status"]({ connected: true });
+          });
+          await act(async () => {
+            vi.advanceTimersByTime(HISTORY_LOADING_TIMEOUT_MS);
+          });
+
+          expect(isLoading()).toBe(false);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("keeps waiting while there is no connection", async () => {
+        vi.useFakeTimers();
+        try {
+          render(<App />);
+          await act(async () => {
+            vi.advanceTimersByTime(HISTORY_LOADING_TIMEOUT_MS * 2);
+          });
+
+          expect(isLoading()).toBe(true);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
     });
 
     it("drops a model from the roster when the server does", async () => {

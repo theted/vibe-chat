@@ -31,6 +31,12 @@ export const SERVER_URL = resolveServerUrl();
  * unreachable server degrades to a usable page instead of a blank one.
  */
 export const AUTH_LOADING_TIMEOUT_MS = 5_000;
+/**
+ * How long, once connected, an empty transcript may wait for its room's
+ * history before saying "Nothing said yet." The server sends nothing when it
+ * fails to read history, so without this the spinner would turn forever.
+ */
+export const HISTORY_LOADING_TIMEOUT_MS = 8_000;
 // How long a server error stays above the composer (its toast goes sooner)
 export const ERROR_BANNER_DURATION_MS = 8_000;
 

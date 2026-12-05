@@ -93,6 +93,8 @@ interface PreviewState {
   setAiParticipants: StateSetter<AiParticipant[] | null>;
   setMessages: StateSetter<Message[]>;
   setAiStatusByRoom: StateSetter<AIStatusByRoom>;
+  /** Cleared once the transcript on screen has its room's history */
+  setIsHistoryLoading: StateSetter<boolean>;
   isJoinedRef: React.MutableRefObject<boolean>;
   /** The room this client is in, or is on its way into. */
   currentRoomIdRef: React.MutableRefObject<string>;
@@ -141,6 +143,7 @@ export const createRecentMessagesHandler =
       : isMainRoom(typedPayload.roomId);
     if (isForCurrentView) {
       state.setMessages(incomingMessages);
+      state.setIsHistoryLoading(false);
     }
   };
 
@@ -197,6 +200,7 @@ interface RoomJoinState {
   setHasSavedUsername: StateSetter<boolean>;
   setMessages: StateSetter<Message[]>;
   setAiStatusByRoom: StateSetter<AIStatusByRoom>;
+  setIsHistoryLoading: StateSetter<boolean>;
   previewMessagesRef: React.MutableRefObject<Message[]>;
   previewParticipantsRef: React.MutableRefObject<Participant[]>;
   previewAiParticipantsRef: React.MutableRefObject<AiParticipant[] | null>;
@@ -232,6 +236,9 @@ export const createRoomJoinedHandler =
     state.setMessages(() =>
       inheritsPreview ? [...state.previewMessagesRef.current] : [],
     );
+    // An empty start is a wait for RECENT_MESSAGES, not an empty room: the
+    // join is answered at once, the history after a read from storage
+    state.setIsHistoryLoading(!inheritsPreview);
     if (
       (typedData.participants || []).length === 0 &&
       state.previewParticipantsRef.current.length > 0

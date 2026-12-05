@@ -238,4 +238,20 @@ describe("ParticipantsList", () => {
       screen.queryByRole("status", { name: "Claude Test is typing" }),
     ).toBeNull();
   });
+
+  it("spins instead of listing models until the server reports them", () => {
+    render(
+      <ParticipantsList
+        participants={[]}
+        aiParticipants={[OPENAI_TEST, ANTHROPIC_TEST]}
+        isRosterLoading
+      />,
+    );
+
+    expect(
+      screen.getByRole("status", { name: "Loading models" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Test AI")).toBeNull();
+    expect(screen.queryByLabelText("Find a model or lab")).toBeNull();
+  });
 });

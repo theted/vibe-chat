@@ -485,9 +485,14 @@
   .animate-rise-in {
     animation: riseIn 0.22s ease-out;
   }
+  /* For loading states: a wait shorter than the delay shows nothing at all */
+  .animate-fade-in-late {
+    animation: fadeIn 0.3s ease-out 0.3s both;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .animate-fade-in,
+    .animate-fade-in-late,
     .animate-rise-in,
     .animate-slide-in-right {
       animation: none;

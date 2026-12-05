@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { MAX_PRIVATE_ROOM_AIS } from "@ai-chat/ai-configs";
-import { getModelPickHint, getModelSelection } from "./privateChat";
+import {
+  getEmptyTranscriptHint,
+  getModelPickHint,
+  getModelSelection,
+} from "./privateChat";
+import type { AiParticipant } from "@/config/aiParticipants";
 
 describe("getModelSelection", () => {
   it("starts a 1-1 chat from the main room", () => {
@@ -47,5 +52,32 @@ describe("getModelPickHint", () => {
       `up to ${MAX_PRIVATE_ROOM_AIS}`,
     );
     expect(getModelPickHint({ memberIds: [], isFull: true })).toContain("full");
+  });
+});
+
+describe("getEmptyTranscriptHint", () => {
+  const ai = (name: string): AiParticipant => ({
+    id: name.toUpperCase(),
+    name,
+    alias: name.toLowerCase(),
+    provider: "Test",
+    status: "active",
+    emoji: "🤖",
+  });
+
+  it("points the main room at @mentions", () => {
+    expect(getEmptyTranscriptHint([])).toBe(
+      "Say hello, or type @ to bring a model in.",
+    );
+  });
+
+  it("names the model of a 1-1 chat", () => {
+    expect(getEmptyTranscriptHint([ai("Opus")])).toBe("Say hello to Opus.");
+  });
+
+  it("says a private group answers once per message", () => {
+    expect(getEmptyTranscriptHint([ai("Opus"), ai("GPT")])).toBe(
+      "Say hello. One of the models here will answer.",
+    );
   });
 });

@@ -10,6 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import { DEFAULT_ROOM_ID } from "@ai-chat/ai-configs";
+import { useHistoryLoading } from "./hooks/useHistoryLoading";
 import { isSocketConnected, useSocket } from "./hooks/useSocket";
 import { usePrivateConversation } from "./hooks/usePrivateConversation";
 import { useSlashCommands } from "./hooks/useSlashCommands";
@@ -67,6 +68,9 @@ const App = () => {
   // Hooks
   const { theme, toggleTheme } = useTheme();
   const { toasts, showToast } = useToasts();
+  const { isHistoryLoading, setIsHistoryLoading } = useHistoryLoading(
+    connectionStatus.connected,
+  );
   const { on, off, emit, restart } = useSocket(SERVER_URL);
   const {
     setPreviewMessages,
@@ -106,6 +110,7 @@ const App = () => {
       setTypingUsers,
       setTypingAIs,
       setAiStatusByRoom,
+      setIsHistoryLoading,
       setError,
       setIsAuthLoading,
       setHasSavedUsername,
@@ -184,9 +189,10 @@ const App = () => {
   const resetConversationView = useCallback(() => {
     setPreviewMessages([]);
     setMessages([]);
+    setIsHistoryLoading(true);
     setTypingUsers([]);
     setTypingAIs([]);
-  }, [setPreviewMessages]);
+  }, [setIsHistoryLoading, setPreviewMessages]);
 
   const {
     privateChatAis,
@@ -220,7 +226,10 @@ const App = () => {
     setUsername("");
     setIsJoined(false);
     setRoomInfo(INITIAL_ROOM_INFO);
+    // From a private chat there is no preview to show (switching rooms
+    // dropped it); the reconnect sends the main room's history
     setMessages([...previewMessagesRef.current]);
+    setIsHistoryLoading(true);
     setTypingUsers([]);
     setTypingAIs([]);
     setError(null);
@@ -252,6 +261,7 @@ const App = () => {
           isAuthenticated={isJoined}
           participants={isJoined ? participants : previewParticipants}
           messages={messages}
+          isHistoryLoading={isHistoryLoading}
           typingUsers={typingUsers}
           typingAIs={typingAIs}
           aiStatus={

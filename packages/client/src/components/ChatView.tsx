@@ -7,6 +7,7 @@ import { useRoomVoices } from "@/hooks/useRoomVoices";
 import { useChatAutoScroll } from "@/hooks/useChatAutoScroll";
 import { useScrollToBottom } from "@/hooks/useScrollToBottom";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
+import { getConnectionPhase } from "@/utils/connection";
 import { toPanelAiParticipants } from "@/utils/participants";
 import {
   getPrivateRoomHues,
@@ -26,6 +27,7 @@ import ParticipantsList from "./ParticipantsList";
 import PrivateChatBanner from "./PrivateChatBanner";
 import RoomAura from "./RoomAura";
 import SettingsModal from "./SettingsModal";
+import TranscriptPlaceholder from "./TranscriptPlaceholder";
 import TypingIndicator from "./TypingIndicator";
 import type { AiParticipant } from "@/config/aiParticipants";
 import type { ChatViewProps } from "@/types";
@@ -47,6 +49,7 @@ const ChatView = ({
   participants,
   aiParticipants = null,
   messages,
+  isHistoryLoading = false,
   typingUsers,
   typingAIs,
   aiStatus = null,
@@ -79,9 +82,11 @@ const ChatView = ({
     showScrollButton,
     isAuthenticated,
   );
-  // Bundled catalogue only as a placeholder before the server answers; once it
-  // has, an empty list is shown as empty rather than papered over.
+  // Bundled catalogue only as a placeholder before the server answers, to
+  // resolve names and voices; the models list spins instead of showing it.
+  // Once the server has answered, an empty list is shown as empty.
   const aiParticipantList = aiParticipants ?? DEFAULT_AI_PARTICIPANTS;
+  const isRosterLoading = aiParticipants === null;
   const usernames = useMemo(
     () => participants.map((participant) => participant.username),
     [participants],
@@ -91,8 +96,9 @@ const ChatView = ({
   const participantsDrawer = useModal();
 
   const activeAiCount = useMemo(
-    () => toPanelAiParticipants(aiParticipantList).length,
-    [aiParticipantList],
+    () =>
+      isRosterLoading ? 0 : toPanelAiParticipants(aiParticipantList).length,
+    [aiParticipantList, isRosterLoading],
   );
 
   // Lookup for reply quotes - resolves a reply's quoted id to the message
@@ -131,8 +137,8 @@ const ChatView = ({
           <RoomAura />
           <CircuitBackdrop />
           <ChatHeader
-            topic={roomInfo?.topic}
-            isConnected={connectionStatus.connected}
+            topic={isPrivateChat ? undefined : roomInfo?.topic}
+            connectionPhase={getConnectionPhase(connectionStatus)}
             isAuthenticated={isAuthenticated}
             onLoginOpen={login.open}
             onSettingsOpen={menu.open}
@@ -174,13 +180,20 @@ const ChatView = ({
             ref={messagesContainerRef}
           >
             <div className={`${COLUMN_CLASSES} pb-6 pt-4`}>
-              <MessageList
-                messages={messages}
-                messagesById={messagesById}
-                aiParticipants={aiParticipantList}
-                participants={participants}
-                onReply={canSend ? startReply : undefined}
-              />
+              {messages.length === 0 ? (
+                <TranscriptPlaceholder
+                  isLoading={isHistoryLoading}
+                  privateChatAis={privateChatAis}
+                />
+              ) : (
+                <MessageList
+                  messages={messages}
+                  messagesById={messagesById}
+                  aiParticipants={aiParticipantList}
+                  participants={participants}
+                  onReply={canSend ? startReply : undefined}
+                />
+              )}
               <div ref={messagesEndRef} />
             </div>
           </div>
@@ -246,6 +259,7 @@ const ChatView = ({
           typingAIs={typingAIs}
           onAISelect={onModelSelect}
           privateRoster={privateRoster}
+          isRosterLoading={isRosterLoading}
         />
 
         <ParticipantsList
@@ -256,6 +270,7 @@ const ChatView = ({
           isVisible={true}
           onAISelect={onModelSelect}
           privateRoster={privateRoster}
+          isRosterLoading={isRosterLoading}
         />
       </div>
     </VoiceContext.Provider>

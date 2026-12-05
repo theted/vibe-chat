@@ -62,6 +62,7 @@ interface UseSocketEventsOptions {
   setTypingUsers: StateSetter<TypingUser[]>;
   setTypingAIs: StateSetter<TypingAI[]>;
   setAiStatusByRoom: StateSetter<AIStatusByRoom>;
+  setIsHistoryLoading: StateSetter<boolean>;
   setError: StateSetter<string | null>;
   setIsAuthLoading: StateSetter<boolean>;
   setHasSavedUsername: StateSetter<boolean>;
@@ -98,6 +99,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     setTypingUsers,
     setTypingAIs,
     setAiStatusByRoom,
+    setIsHistoryLoading,
     setError,
     setIsAuthLoading,
     setHasSavedUsername,
@@ -138,6 +140,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       setAiParticipants,
       setMessages,
       setAiStatusByRoom,
+      setIsHistoryLoading,
       isJoinedRef,
       currentRoomIdRef,
     };
@@ -156,6 +159,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       setHasSavedUsername,
       setMessages,
       setAiStatusByRoom,
+      setIsHistoryLoading,
       previewMessagesRef,
       previewParticipantsRef,
       previewAiParticipantsRef,

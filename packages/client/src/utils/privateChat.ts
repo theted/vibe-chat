@@ -1,9 +1,11 @@
 /**
  * What picking a model in the sidebar does: from the main room it opens a
  * 1-1 chat, inside a private chat it adds the model or takes it out again.
+ * Also the room-dependent copy around it (pick hints, empty-chat invite).
  */
 
 import { MAX_PRIVATE_ROOM_AIS } from "@ai-chat/ai-configs";
+import type { AiParticipant } from "@/config/aiParticipants";
 import type { PrivateRoster } from "@/types";
 
 export interface ModelSelection {
@@ -55,4 +57,17 @@ export const getModelPickHint = (roster: PrivateRoster | null): string => {
   return roster.isFull
     ? `This chat is full (${MAX_PRIVATE_ROOM_AIS} models). Pick a member to remove it.`
     : `Pick models to add to this chat, up to ${MAX_PRIVATE_ROOM_AIS}.`;
+};
+
+/**
+ * The line under "Nothing said yet.". Only the main room takes @mentions to
+ * bring a model in; a private chat already has its models.
+ */
+export const getEmptyTranscriptHint = (privateChatAis: AiParticipant[]) => {
+  if (privateChatAis.length === 0) {
+    return "Say hello, or type @ to bring a model in.";
+  }
+  return privateChatAis.length === 1
+    ? `Say hello to ${privateChatAis[0].name}.`
+    : "Say hello. One of the models here will answer.";
 };
