@@ -21,7 +21,7 @@
     "prepublishOnly": "bun run clean && bun run build",
     "test": "bun test tests/unit/ tests/integration/",
     "test:live": "bun run build && bun tests/integration-ok.ts",
-    "test:orchestrator-timing": "bun run build && bun test tests/integration-orchestrator-timing.test.ts",
+    "test:orchestrator-timing": "bun run build && bun test tests/integration/orchestratorTiming.test.ts",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "type-check": "tsc --noEmit"

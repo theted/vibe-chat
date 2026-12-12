@@ -12,10 +12,8 @@ import {
   type RoomClearedPayload,
   type WirePromptRecord,
 } from "@ai-chat/ai-configs";
-import { STORAGE_KEYS } from "@/constants/storage";
 import { useModal } from "@/hooks/useModal";
 import { formatCommandList, parseSlashCommand } from "@/utils/slashCommands";
-import { removeStorageItem } from "@/utils/storage";
 import type { Message } from "@/types";
 
 type StateSetter<T> = React.Dispatch<React.SetStateAction<T>>;
@@ -30,6 +28,9 @@ interface UseSlashCommandsOptions {
   isJoinedRef: React.MutableRefObject<boolean>;
   showToast: ShowToast;
 }
+
+/** What runCommand did with a draft. */
+export type CommandOutcome = "none" | "ran" | "rejected";
 
 const NO_PROMPT_NOTICE =
   "No AI reply here has a prompt on record yet. Prompts live in server memory, so a restart forgets them.";
@@ -62,7 +63,6 @@ export const useSlashCommands = ({
     const handleRoomCleared = (data: unknown) => {
       const payload = data as RoomClearedPayload;
       if (payload.roomId === DEFAULT_ROOM_ID) setPreviewMessages([]);
-      removeStorageItem(STORAGE_KEYS.MESSAGES);
       setMessages(isJoinedRef.current ? [clearedNotice(payload)] : []);
     };
 
@@ -93,25 +93,35 @@ export const useSlashCommands = ({
   ]);
 
   /**
-   * Run `content` if it's a slash command. True means it was one (known or
-   * not) and must not be posted as a message.
+   * Run `content` if it's a slash command. Anything but "none" means it was
+   * one and must not be posted as a message; "rejected" also means the
+   * composer keeps it, so a typo can be fixed instead of retyped.
    */
   const runCommand = useCallback(
-    (content: string): boolean => {
+    (content: string): CommandOutcome => {
       const command = parseSlashCommand(content);
-      if (!command) return false;
+      if (!command) return "none";
 
       if (command.kind === "unknown") {
         showToast(
           `Unknown command /${command.name}. Try ${formatCommandList()}.`,
           "error",
         );
-      } else if (command.name === "clear") {
-        emit(SOCKET_EVENTS.CLEAR_ROOM);
-      } else {
-        emit(SOCKET_EVENTS.GET_LAST_PROMPT);
+        return "rejected";
       }
-      return true;
+      if (command.kind === "with-text") {
+        showToast(
+          `/${command.name} takes no text. Send it on its own.`,
+          "error",
+        );
+        return "rejected";
+      }
+      emit(
+        command.name === "clear"
+          ? SOCKET_EVENTS.CLEAR_ROOM
+          : SOCKET_EVENTS.GET_LAST_PROMPT,
+      );
+      return "ran";
     },
     [emit, showToast],
   );

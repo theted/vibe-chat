@@ -15,7 +15,7 @@ const ROOM_ID = "room-1";
  */
 const makeHandler = (
   answer = "It works like this.",
-  { isChatEnabled = true } = {},
+  { isChatEnabled = true, isReady = true } = {},
 ) => {
   let release: () => void = () => undefined;
   const answerPending = new Promise<void>((resolve) => {
@@ -23,6 +23,7 @@ const makeHandler = (
   });
   const service = {
     chatHistoryLimit: 5,
+    isReady,
     getMetadata: () => ({ aiId: "chat-assistant", displayName: "Chat" }),
     shouldHandle: () => true,
     createResponseFromContent: async () => {
@@ -292,6 +293,17 @@ describe("ChatAssistantHandler unanswered hand-off", () => {
       content:
         "Nobody has picked up Ada's message yet. @gemini, could you take it?",
     });
+  });
+
+  // Its line would promise a hand-off from an assistant that can't answer
+  it("stays quiet when @Chat failed to start", async () => {
+    const { handler, posted } = withGemini(
+      makeHandler(undefined, { isReady: false }),
+    );
+
+    await handler.handOffUnanswered(unanswered);
+
+    expect(posted).toHaveLength(0);
   });
 
   it("stays quiet when @Chat is off on this server", async () => {

@@ -98,6 +98,25 @@ describe("handleClearRoom", () => {
     expect(broadcasts[0].rooms).toEqual([PRIVATE_ROOM]);
   });
 
+  it("clears nothing and says so when the stored history can't be deleted", async () => {
+    const { context, clearedRooms, broadcasts } = makeContext();
+    context.messageHistory.clearRoom = async () => {
+      throw new Error("Redis is down");
+    };
+    const { socket, sent } = makeSocket();
+
+    await handleClearRoom(context, socket);
+
+    expect(clearedRooms).toEqual([]);
+    expect(broadcasts).toEqual([]);
+    expect(sent).toEqual([
+      {
+        event: SOCKET_EVENTS.ERROR,
+        payload: { message: "Failed to clear the chat" },
+      },
+    ]);
+  });
+
   it("refuses a second clear in the same room during the cooldown", async () => {
     const { context, clearedRooms } = makeContext();
     const { socket, sent } = makeSocket();

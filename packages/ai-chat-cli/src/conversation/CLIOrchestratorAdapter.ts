@@ -107,7 +107,9 @@ export class CLIOrchestratorAdapter {
     // Create orchestrator with minimal delays for CLI (synchronous usage)
     this.orchestrator = new ChatOrchestrator({
       maxMessages: 100,
-      maxAIMessages: this.config.maxTurns,
+      // The orchestrator rejects a budget below 1; the turn loop here is
+      // what actually enforces maxTurns
+      maxAIMessages: Math.max(1, Math.floor(this.config.maxTurns)),
       // Set delays to 0 for synchronous CLI operation
       minUserResponseDelay: 0,
       maxUserResponseDelay: 0,
@@ -197,7 +199,6 @@ export class CLIOrchestratorAdapter {
       normalizedAlias: alias,
       emoji,
       isActive: true,
-      lastMessageTime: 0,
     } as unknown as ReturnType<typeof this.orchestrator.aiServices.get>);
 
     return participantId;

@@ -5,3 +5,6 @@ build
 coverage
 .turbo
 .vite
+# Local, per-machine files and checkouts of other branches
+.claude/settings.local.json
+.claude/worktrees

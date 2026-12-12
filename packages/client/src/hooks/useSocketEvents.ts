@@ -5,8 +5,13 @@
  * wires them to the component state and socket lifecycle.
  */
 
-import { useCallback, useEffect, useRef } from "react";
-import { LOCAL_STORAGE_MESSAGES_LIMIT } from "@/constants/storage";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { DEFAULT_ROOM_ID, SOCKET_EVENTS } from "@ai-chat/ai-configs";
+import {
+  ERROR_BANNER_DURATION_MS,
+  MAX_LOADED_MESSAGES,
+} from "@/constants/chat";
+import { CONNECTION_STATUS_EVENT } from "@/services/SocketService";
 import {
   createConnectionStatusHandler,
   createRecentMessagesHandler,
@@ -16,6 +21,7 @@ import {
   createUserTypingStopHandler,
   createAIGeneratingStartHandler,
   createAIGeneratingStopHandler,
+  forCurrentRoom,
   storeAIStatus,
   type AIStatusByRoom,
 } from "./socketEventHandlers";
@@ -24,14 +30,17 @@ import type {
   ConnectionStatus,
   RoomInfo,
   Participant,
+  RejectedDraft,
   TypingUser,
   TypingAI,
 } from "@/types";
 import type { AiParticipant } from "@/config/aiParticipants";
-import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 
 type StateSetter<T> = React.Dispatch<React.SetStateAction<T>>;
 type ShowToast = (message: string, type?: string) => void;
+
+// The server's error code for a message refused by the rate limit
+const RATE_LIMITED_CODE = "RATE_LIMITED";
 
 export interface JoinRoomOptions {
   /** Private room being left for this one; its transcript seeds an empty room */
@@ -103,13 +112,24 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     showToast,
   } = opts;
 
-  const handlersRef = useRef<Record<string, (...args: unknown[]) => void>>({});
+  /** The room this client is in, or is on its way into. */
+  const currentRoomIdRef = useRef<string>(DEFAULT_ROOM_ID);
+  const isJoinPendingRef = useRef(false);
+  // The composer clears on send, so a message the server refuses for the
+  // rate limit is handed back from here
+  const lastSentRef = useRef<string | null>(null);
+  const [rejectedDraft, setRejectedDraft] = useState<RejectedDraft | null>(
+    null,
+  );
+  const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const connectionHandler = createConnectionStatusHandler(
+    const connectionHandler = createConnectionStatusHandler({
       setConnectionStatus,
       setIsJoined,
-    );
+      setTypingUsers,
+      setTypingAIs,
+    });
 
     const previewState = {
       setPreviewMessages,
@@ -119,10 +139,15 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       setMessages,
       setAiStatusByRoom,
       isJoinedRef,
+      currentRoomIdRef,
     };
 
     const roomJoinState = {
       setIsJoined,
+      setTypingUsers,
+      setTypingAIs,
+      currentRoomIdRef,
+      isJoinPendingRef,
       setRoomInfo,
       setParticipants,
       setAiParticipants,
@@ -138,18 +163,36 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
 
     const typingState = { setTypingUsers, setTypingAIs, usernameRef };
 
+    const inRoom = (handler: (data: unknown) => void) =>
+      forCurrentRoom(currentRoomIdRef, handler);
+
+    /** Shown above the composer until it times out or the next join. */
+    const showError = (message: string) => {
+      setError(message);
+      if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
+      errorTimerRef.current = setTimeout(() => {
+        setError(null);
+        errorTimerRef.current = null;
+      }, ERROR_BANNER_DURATION_MS);
+    };
+
     const handlers: Record<string, (...args: unknown[]) => void> = {
-      "connection-status": connectionHandler,
+      [CONNECTION_STATUS_EVENT]: connectionHandler,
       [SOCKET_EVENTS.RECENT_MESSAGES]:
         createRecentMessagesHandler(previewState),
       [SOCKET_EVENTS.PREVIEW_MESSAGE]:
         createPreviewMessageHandler(previewState),
       [SOCKET_EVENTS.ROOM_JOINED]: createRoomJoinedHandler(roomJoinState),
-      [SOCKET_EVENTS.NEW_MESSAGE]: (data: unknown) => {
+      [SOCKET_EVENTS.NEW_MESSAGE]: inRoom((data: unknown) => {
         const message = data as Message;
-        setMessages((prev) =>
-          [...prev, message].slice(-LOCAL_STORAGE_MESSAGES_LIMIT),
-        );
+        setMessages((prev) => [...prev, message].slice(-MAX_LOADED_MESSAGES));
+      }),
+      // The server pushes the roster when a model drops out (failed health
+      // check), so the sidebar stops offering it
+      [SOCKET_EVENTS.AI_PARTICIPANTS]: (data: unknown) => {
+        if (!Array.isArray(data)) return;
+        setAiParticipants(data as AiParticipant[]);
+        setPreviewAiParticipants(data as AiParticipant[]);
       },
       [SOCKET_EVENTS.USER_JOINED]: (data: unknown) => {
         const typedData = data as { username?: string };
@@ -175,40 +218,41 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
           );
         }
       },
-      [SOCKET_EVENTS.USER_TYPING_START]:
+      [SOCKET_EVENTS.USER_TYPING_START]: inRoom(
         createUserTypingStartHandler(typingState),
+      ),
+      // Stops are never filtered: a stale indicator is worse than a no-op
       [SOCKET_EVENTS.USER_TYPING_STOP]:
         createUserTypingStopHandler(typingState),
-      [SOCKET_EVENTS.AI_GENERATING_START]:
+      [SOCKET_EVENTS.AI_GENERATING_START]: inRoom(
         createAIGeneratingStartHandler(setTypingAIs),
+      ),
       [SOCKET_EVENTS.AI_GENERATING_STOP]:
         createAIGeneratingStopHandler(setTypingAIs),
       // Shown by AIStatusNotice above the composer, for as long as it holds
       [SOCKET_EVENTS.AI_STATUS_CHANGED]: (data: unknown) =>
         storeAIStatus(setAiStatusByRoom, data),
-      [SOCKET_EVENTS.TOPIC_CHANGED]: (data: unknown) => {
-        const typedData = data as { newTopic?: string; changedBy?: string };
-        if (typedData?.newTopic) {
-          setRoomInfo((prev) => ({
-            ...prev,
-            topic: typedData.newTopic || prev.topic,
-          }));
-          showToast(
-            `Topic changed to "${typedData.newTopic}" by ${typedData.changedBy || "someone"}`,
-            "info",
-          );
-        }
-      },
       [SOCKET_EVENTS.ERROR]: (data: unknown) => {
-        const typedData = data as { message?: string };
+        // A refused join ends the wait for it. Without a room to show, the
+        // saved name stops auto-joining: otherwise every change to the name
+        // field re-sent the join that had just failed.
+        if (isJoinPendingRef.current) {
+          isJoinPendingRef.current = false;
+          setIsAuthLoading(false);
+          if (!isJoinedRef.current) setHasSavedUsername(false);
+        }
+        const typedData = data as { message?: string; code?: string };
+        if (typedData?.code === RATE_LIMITED_CODE && lastSentRef.current) {
+          const content = lastSentRef.current;
+          lastSentRef.current = null;
+          setRejectedDraft({ content, rejectedAt: Date.now() });
+        }
         if (typedData?.message) {
-          setError(typedData.message);
+          showError(typedData.message);
           showToast(typedData.message, "error");
         }
       },
     };
-
-    handlersRef.current = handlers;
 
     Object.entries(handlers).forEach(([event, handler]) => {
       on(event, handler);
@@ -218,6 +262,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       Object.entries(handlers).forEach(([event, handler]) => {
         off(event, handler);
       });
+      if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
     };
   }, [on, off]);
 
@@ -225,32 +270,33 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
 
   const sendMessage = useCallback(
     (content: string, replyToMessageId?: string) => {
+      lastSentRef.current = content;
       emit(SOCKET_EVENTS.USER_MESSAGE, { content, replyToMessageId });
     },
     [emit],
   );
 
+  /**
+   * Ask to join a room. Only a first join (or a rejoin after a dropped
+   * connection) covers the app with the loading overlay: switching rooms
+   * while joined keeps the chat on screen, with its draft and scroll.
+   */
   const joinRoom = useCallback(
     (
       username: string,
-      roomId = "default",
+      roomId = DEFAULT_ROOM_ID,
       { carryHistoryFrom }: JoinRoomOptions = {},
     ) => {
-      setIsAuthLoading(true);
+      isJoinPendingRef.current = true;
+      currentRoomIdRef.current = roomId;
+      if (!isJoinedRef.current) setIsAuthLoading(true);
       emit(SOCKET_EVENTS.JOIN_ROOM, {
         username,
         roomId,
         ...(carryHistoryFrom ? { carryHistoryFrom } : {}),
       });
     },
-    [emit, setIsAuthLoading],
-  );
-
-  const changeTopic = useCallback(
-    (topic: string) => {
-      emit(SOCKET_EVENTS.CHANGE_TOPIC, { topic });
-    },
-    [emit],
+    [emit, isJoinedRef, setIsAuthLoading],
   );
 
   const startTyping = useCallback(
@@ -265,8 +311,8 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   return {
     sendMessage,
     joinRoom,
-    changeTopic,
     startTyping,
     stopTyping,
+    rejectedDraft,
   };
 };

@@ -62,7 +62,8 @@ describe("resolveEmoji", () => {
   });
 
   it("should resolve direct matches for AI providers", () => {
-    const kimiEmoji = resolveParticipantEmoji("kimi-k2.5");
+    // Bare aliases show the emoji of the model they route to
+    const kimiEmoji = resolveParticipantEmoji(AI_MENTION_MAPPINGS.kimi);
     const claudeEmoji = resolveParticipantEmoji(CLAUDE_FLAGSHIP);
     const gptEmoji = resolveParticipantEmoji(GPT_FLAGSHIP);
     expect(resolveEmoji("claude")).toBe(claudeEmoji);
@@ -77,8 +78,12 @@ describe("resolveEmoji", () => {
     expect(resolveEmoji("mistral")).toBe("🌪️");
     expect(resolveEmoji("cohere")).toBe("⚓");
     expect(resolveEmoji("kimi")).toBe(kimiEmoji);
-    expect(resolveEmoji("perplexity")).toBe("🔊");
-    expect(resolveEmoji("qwen")).toBe("🐲");
+    expect(resolveEmoji("perplexity")).toBe(
+      resolveParticipantEmoji(AI_MENTION_MAPPINGS.perplexity),
+    );
+    expect(resolveEmoji("qwen")).toBe(
+      resolveParticipantEmoji(AI_MENTION_MAPPINGS.qwen),
+    );
   });
 
   it("should handle case insensitivity", () => {
@@ -94,8 +99,9 @@ describe("resolveEmoji", () => {
   it("should handle special characters in input", () => {
     expect(resolveEmoji("gpt-4")).toBe("🌍");
     expect(resolveEmoji("z.ai")).toBe("🔆");
-    // "command-r" normalizes to "commandr", matches "command" prefix -> ⚓
-    expect(resolveEmoji("command-r")).toBe("⚓");
+    // "command-r" normalizes to "commandr", which is Command R's own key
+    expect(resolveEmoji("command-r")).toBe(resolveEmoji("commandr"));
+    expect(resolveEmoji("command-x")).toBe("⚓");
   });
 
   it("should resolve partial matches", () => {
@@ -121,7 +127,7 @@ describe("resolveEmoji", () => {
   });
 
   it("should handle aliases correctly", () => {
-    const kimiEmoji = resolveParticipantEmoji("kimi-k2.5");
+    const kimiEmoji = resolveParticipantEmoji(AI_MENTION_MAPPINGS.moonshot);
     expect(resolveEmoji("xai")).toBe(resolveParticipantEmoji(GROK_FLAGSHIP));
     expect(resolveEmoji("google")).toBe(
       resolveParticipantEmoji(GEMINI_FLAGSHIP),

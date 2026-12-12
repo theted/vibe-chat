@@ -13,6 +13,12 @@ export const SHORT_RESPONSE_MAX_TOKENS = 3500; // Allow Gemini-style providers t
 export const GEMINI_3_TEMPERATURE = 1.0;
 
 /**
+ * The key every OpenRouter-served provider declares as its apiKeyEnvVar.
+ * It is also how the service factory tells those providers apart.
+ */
+export const OPENROUTER_API_KEY_ENV_VAR = "OPENROUTER_API_KEY";
+
+/**
  * Base URLs for OpenAI-compatible API providers
  */
 export const PROVIDER_BASE_URLS = {

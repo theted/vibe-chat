@@ -1,23 +1,16 @@
-import { afterEach, describe, it, expect } from "bun:test";
-import { ChatOrchestrator } from "@ai-chat/core";
-import { buildTurnInstruction } from "@/utils/orchestrator/strategyUtils.js";
+import { describe, it, expect } from "bun:test";
+import {
+  findAIFromContextMessage,
+  getMentionTokenForAI,
+} from "@/utils/orchestrator/aiLookup.js";
+import { limitMentionsInResponse } from "@/utils/orchestrator/mentionUtils.js";
+import {
+  buildTurnInstruction,
+  determineInteractionStrategy,
+} from "@/utils/orchestrator/strategyUtils.js";
 
-describe("ChatOrchestrator user mention behavior", () => {
-  let orchestrator: ChatOrchestrator | null = null;
-
-  afterEach(() => {
-    if (orchestrator) {
-      orchestrator.cleanup();
-      orchestrator = null;
-    }
-  });
-
+describe("user mention behavior", () => {
   it("marks the active user as the mention target when responding", () => {
-    orchestrator = new ChatOrchestrator({
-      minBackgroundDelay: 1_000_000,
-      maxBackgroundDelay: 1_000_000,
-    });
-
     const aiService = {
       id: "anthropic_claude",
       name: "Claude",
@@ -38,10 +31,12 @@ describe("ChatOrchestrator user mention behavior", () => {
       },
     ];
 
-    const strategy = orchestrator.determineInteractionStrategy(
+    const strategy = determineInteractionStrategy(
       aiService,
       context,
       true,
+      (message) => findAIFromContextMessage(new Map(), message),
+      getMentionTokenForAI,
     );
 
     expect(strategy.shouldMention).toBe(true);
@@ -76,13 +71,8 @@ describe("ChatOrchestrator user mention behavior", () => {
   });
 
   it("limits unique @mentions to two per response", () => {
-    orchestrator = new ChatOrchestrator({
-      minBackgroundDelay: 1_000_000,
-      maxBackgroundDelay: 1_000_000,
-    });
-
     const message = "@Claude and @GPT should weigh in, plus @Gemini too.";
-    const updated = orchestrator.limitMentionsInResponse(message);
+    const updated = limitMentionsInResponse(message);
 
     expect(updated).toBe("@Claude and @GPT should weigh in, plus Gemini too.");
   });

@@ -18,9 +18,10 @@ export const CHAT_TIP_DISMISS_LABEL = `Dismiss ${CHAT_TIP_HANDLE} tip`;
 
 /**
  * Same test the server's ChatAssistantService uses to decide @Chat is being
- * addressed. Someone who already writes @Chat doesn't need the tip.
+ * addressed, whole tokens only ("bob@chat.io" is an address). Someone who
+ * already writes @Chat doesn't need the tip.
  */
 export const CHAT_TIP_MENTION_PATTERN = new RegExp(
-  `@${CHAT_ASSISTANT_MENTION.alias}\\b`,
+  `(?<![\\w@.])@${CHAT_ASSISTANT_MENTION.alias}\\b`,
   "i",
 );

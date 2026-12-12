@@ -10,7 +10,6 @@ const addStubAI = (orchestrator: ChatOrchestrator, aiId: string): void => {
     normalizedAlias: aiId.toLowerCase(),
     emoji: "🤖",
     isActive: true,
-    lastMessageTime: 0,
   } as never);
   orchestrator.activeAIs.push(aiId);
 };

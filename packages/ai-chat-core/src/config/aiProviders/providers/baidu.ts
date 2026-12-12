@@ -9,12 +9,15 @@ import type { AIProvider } from "@/types/index.js";
 export const BAIDU: AIProvider = {
   name: "Baidu",
   models: {
+    ERNIE_5_5_FLASH_PREVIEW: {
+      id: "baidu/ernie-5.5-flash-preview",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     ERNIE_4_5_VL_424B_A47B: {
       id: "baidu/ernie-4.5-vl-424b-a47b",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are ERNIE 4.5 VL by Baidu, a large multimodal model with strong reasoning across languages. Greet once, then contribute considered, well-supported points.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

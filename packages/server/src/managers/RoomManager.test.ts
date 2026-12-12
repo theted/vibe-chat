@@ -123,7 +123,8 @@ describe("RoomManager", () => {
       const result = roomManager.leaveCurrentRoom("socket-1");
 
       expect(result).toBe("test-room");
-      expect(roomManager.isUserInRoom("socket-1")).toBe(false);
+      // Nothing left to leave
+      expect(roomManager.leaveCurrentRoom("socket-1")).toBe(null);
     });
 
     it("deletes empty non-default rooms", () => {
@@ -133,23 +134,6 @@ describe("RoomManager", () => {
       roomManager.leaveCurrentRoom("socket-1");
 
       expect(roomManager.getRoom("temp-room")).toBe(null);
-    });
-  });
-
-  describe("getUserRoom", () => {
-    it("returns null if user not in room", () => {
-      const room = roomManager.getUserRoom("unknown-socket");
-      expect(room).toBe(null);
-    });
-
-    it("returns room data for user in room", () => {
-      const userData = { username: "testuser", joinedAt: Date.now() };
-      roomManager.joinRoom("socket-1", "test-room", userData);
-
-      const room = roomManager.getUserRoom("socket-1");
-
-      expect(room).toBeTruthy();
-      expect(room!.id).toBe("test-room");
     });
   });
 
@@ -172,36 +156,6 @@ describe("RoomManager", () => {
       const usernames = participants.map((p) => p.username);
       expect(usernames).toContain("user1");
       expect(usernames).toContain("user2");
-    });
-  });
-
-  describe("updateRoomTopic", () => {
-    it("returns false for non-existent room", () => {
-      const result = roomManager.updateRoomTopic(
-        "unknown",
-        "New topic",
-        "admin",
-      );
-      expect(result).toBe(false);
-    });
-
-    it("updates topic and records change metadata", () => {
-      roomManager.createRoom("test-room");
-
-      const result = roomManager.updateRoomTopic(
-        "test-room",
-        "New topic",
-        "admin",
-      );
-
-      expect(result).toBe(true);
-      const room = roomManager.getRoom("test-room");
-      expect(room).toBeTruthy();
-      expect(room!.topic).toBe("New topic");
-      expect(room!.lastTopicChange).toBeTruthy();
-      expect(room!.lastTopicChange!.topic).toBe("New topic");
-      expect(room!.lastTopicChange!.changedBy).toBe("admin");
-      expect(room!.lastTopicChange!.timestamp).toBeGreaterThan(0);
     });
   });
 
@@ -263,33 +217,44 @@ describe("RoomManager", () => {
 
       roomManager.cleanup("socket-1");
 
-      expect(roomManager.isUserInRoom("socket-1")).toBe(false);
+      expect(roomManager.getRoomParticipants("test-room")).toEqual([]);
+      expect(roomManager.leaveCurrentRoom("socket-1")).toBe(null);
     });
   });
 
-  describe("isUserInRoom", () => {
-    it("returns false for unknown socket", () => {
-      expect(roomManager.isUserInRoom("unknown")).toBe(false);
+  describe("joining the room you are already in", () => {
+    const user = { username: "Ada", joinedAt: 0 };
+
+    it("keeps a room alive when its only participant joins again", () => {
+      roomManager.joinRoom("socket-1", "private:Ada:AI", user);
+      const room = roomManager.joinRoom("socket-1", "private:Ada:AI", user);
+
+      expect(room).toBe(roomManager.getRoom("private:Ada:AI"));
+      expect(roomManager.getRoomParticipants("private:Ada:AI")).toHaveLength(1);
     });
 
-    it("returns true for user in room", () => {
-      const userData = { username: "testuser", joinedAt: Date.now() };
-      roomManager.joinRoom("socket-1", "test-room", userData);
+    it("is not refused by a room that is full of its own members", () => {
+      roomManager.createRoom("tiny", { maxParticipants: 1 });
+      roomManager.joinRoom("socket-1", "tiny", user);
 
-      expect(roomManager.isUserInRoom("socket-1")).toBe(true);
+      expect(roomManager.joinRoom("socket-1", "tiny", user)).not.toBeNull();
     });
   });
 
-  describe("getUserRoomId", () => {
-    it("returns null for unknown socket", () => {
-      expect(roomManager.getUserRoomId("unknown")).toBe(null);
-    });
+  describe("getRoomList", () => {
+    it("leaves private rooms out", () => {
+      roomManager.joinRoom("socket-1", "default", {
+        username: "Ada",
+        joinedAt: 0,
+      });
+      roomManager.joinRoom("socket-2", "private:Bo:AI", {
+        username: "Bo",
+        joinedAt: 0,
+      });
 
-    it("returns room id for user in room", () => {
-      const userData = { username: "testuser", joinedAt: Date.now() };
-      roomManager.joinRoom("socket-1", "test-room", userData);
-
-      expect(roomManager.getUserRoomId("socket-1")).toBe("test-room");
+      expect(roomManager.getRoomList().map((room) => room.id)).toEqual([
+        "default",
+      ]);
     });
   });
 });

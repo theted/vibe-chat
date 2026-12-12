@@ -49,7 +49,9 @@ export const runWithTimeout = async <T>(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      controller.abort();
+      // Reject first: an SDK that rejects as soon as it sees the abort would
+      // otherwise win the race, and the caller would get "aborted" instead
+      // of a ServiceTimeoutError
       reject(
         new ServiceTimeoutError(
           `${serviceName} request timed out after ${timeoutMs}ms`,
@@ -57,6 +59,7 @@ export const runWithTimeout = async <T>(
           timeoutMs,
         ),
       );
+      controller.abort();
     }, timeoutMs);
   });
 

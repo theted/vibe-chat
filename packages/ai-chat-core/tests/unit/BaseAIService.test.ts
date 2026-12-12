@@ -57,7 +57,6 @@ const createValidConfig = (): AIServiceConfig => ({
   },
   model: {
     id: "test-model-v1",
-    systemPrompt: "You are a test assistant",
   },
 });
 
@@ -291,39 +290,6 @@ describe("BaseAIService", () => {
     });
   });
 
-  describe("getEnhancedSystemPrompt", () => {
-    it("returns the model's system prompt", () => {
-      const config = createValidConfig();
-      config.model.systemPrompt = "Original prompt";
-      const service = new TestAIService(config);
-
-      const prompt = service.getEnhancedSystemPrompt();
-
-      expect(prompt.includes("Original prompt")).toBeTruthy();
-    });
-
-    it("appends additional context when provided", () => {
-      const config = createValidConfig();
-      config.model.systemPrompt = "Base prompt";
-      const service = new TestAIService(config);
-
-      const prompt = service.getEnhancedSystemPrompt("Extra context");
-
-      expect(prompt.includes("Base prompt")).toBeTruthy();
-      expect(prompt.includes("Extra context")).toBeTruthy();
-    });
-
-    it("returns empty string when no system prompt", () => {
-      const config = createValidConfig();
-      delete config.model.systemPrompt;
-      const service = new TestAIService(config);
-
-      const prompt = service.getEnhancedSystemPrompt();
-
-      expect(typeof prompt).toBe("string");
-    });
-  });
-
   describe("healthCheck", () => {
     it("returns result from performHealthCheck", async () => {
       const service = new TestAIService(createValidConfig());
@@ -426,21 +392,6 @@ describe("BaseAIService", () => {
       expect(metadata.model).toBe("test-model-v1");
       expect(metadata.initialized).toBe(true);
       expect(metadata.configured).toBe(true);
-    });
-  });
-
-  describe("setLogger", () => {
-    it("accepts logger without error", () => {
-      const service = new TestAIService(createValidConfig());
-      const mockLogger = {
-        info: () => {},
-        warn: () => {},
-        error: () => {},
-        debug: () => {},
-      };
-
-      service.setLogger(mockLogger);
-      // Should not throw
     });
   });
 });

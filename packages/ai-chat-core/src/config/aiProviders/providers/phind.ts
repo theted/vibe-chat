@@ -13,8 +13,6 @@ export const PHIND: AIProvider = {
       id: "phind/phind-codellama-34b-v2",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Phind CodeLlama 34B v2, exceeding GPT-4 on HumanEval at 5x the speed. Greet briefly once, then deliver fast, precise code solutions with practical, production-ready approaches.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

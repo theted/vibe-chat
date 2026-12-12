@@ -28,6 +28,10 @@ export const USAGE_LINES: readonly string[] = [
 export const DEFAULT_MAX_TURNS = 10;
 
 export const DEFAULT_ADDITIONAL_TURNS = DEFAULT_MAX_TURNS;
+// Every turn is a paid model call, so a turn count is capped. A larger
+// trailing number in positional form ("... history of 1984") is read as
+// part of the topic instead.
+export const MAX_TURNS_LIMIT = 100;
 
 export const STREAM_WORD_DELAY_MS = 30;
 

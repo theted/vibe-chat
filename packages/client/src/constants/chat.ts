@@ -31,6 +31,8 @@ export const SERVER_URL = resolveServerUrl();
  * unreachable server degrades to a usable page instead of a blank one.
  */
 export const AUTH_LOADING_TIMEOUT_MS = 5_000;
+// How long a server error stays above the composer (its toast goes sooner)
+export const ERROR_BANNER_DURATION_MS = 8_000;
 
 export const PRIVATE_CONVERSATIONS_ENABLED = parseBooleanFlag(
   import.meta.env.VITE_PRIVATE_CONVERSATIONS_ENABLED,
@@ -39,3 +41,6 @@ export const PRIVATE_CONVERSATIONS_ENABLED = parseBooleanFlag(
 
 // Warn the room once the AIs have this few messages left before they rest
 export const AI_BUDGET_WARNING_AT = 3;
+
+/** Messages kept in memory per room; older ones drop off the top. */
+export const MAX_LOADED_MESSAGES = 80;

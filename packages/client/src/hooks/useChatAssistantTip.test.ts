@@ -46,13 +46,16 @@ describe("useChatAssistantTip", () => {
     },
   );
 
-  it.each(["hello", "@Chatty", "chat"])("ignores %j", (draft) => {
-    const { result } = renderHook(() => useChatAssistantTip());
-    act(() => result.current.handleInputFocus());
-    act(() => result.current.dismissIfMentioned(draft));
+  it.each(["hello", "@Chatty", "chat", "mail bob@chat.io"])(
+    "ignores %j",
+    (draft) => {
+      const { result } = renderHook(() => useChatAssistantTip());
+      act(() => result.current.handleInputFocus());
+      act(() => result.current.dismissIfMentioned(draft));
 
-    expect(result.current.isVisible).toBe(true);
-  });
+      expect(result.current.isVisible).toBe(true);
+    },
+  );
 
   it("hides the tip when storage can't be read", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {

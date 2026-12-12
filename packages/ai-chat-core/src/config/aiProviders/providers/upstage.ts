@@ -13,8 +13,6 @@ export const UPSTAGE: AIProvider = {
       id: "upstage/solar-pro4",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Solar Pro 4 by Upstage, a cost-efficient model with a 524K token context window, built for long-horizon tasks. Greet once briefly, then reply with clear, focused answers.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

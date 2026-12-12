@@ -119,6 +119,31 @@ describe("private room conversations", () => {
     ).toBe(false);
   });
 
+  // With nobody else in the room, quoting the user's message on every reply
+  // was noise (decided 2026-12-03). An @mention answer in the main room
+  // still quotes, which also shows the check below can see a quote.
+  it("does not quote the user's message, even when it @mentions the model", async () => {
+    const aiMessagesIn = (roomId: string) =>
+      orchestrator.contextManager
+        .getContext(50, roomId)
+        .filter((message) => message.senderType === "ai");
+    const alias = orchestrator.aiServices.get(privateAiId)?.alias;
+
+    simulateUserMessage(orchestrator, PRIVATE_ROOM, "just between us");
+    await tickUntil(clock, () => aiMessagesIn(PRIVATE_ROOM).length > 0);
+    simulateUserMessage(orchestrator, PRIVATE_ROOM, `@${alias} and you?`);
+    await tickUntil(clock, () => aiMessagesIn(PRIVATE_ROOM).length > 1);
+
+    for (const reply of aiMessagesIn(PRIVATE_ROOM)) {
+      expect(reply.replyToSender).toBeUndefined();
+    }
+
+    simulateUserMessage(orchestrator, "default", `@${alias} in public?`);
+    await tickUntil(clock, () => aiMessagesIn("default").length > 0);
+
+    expect(aiMessagesIn("default")[0].replyToSender).toBe("TestUser");
+  });
+
   it("keeps private messages out of the main room's context", async () => {
     simulateUserMessage(orchestrator, PRIVATE_ROOM, PRIVATE_SECRET);
     await tickUntil(clock, () => privateReplies().length > 0);

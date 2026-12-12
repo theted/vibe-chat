@@ -1,3 +1,4 @@
+import { parseBooleanFlag } from "@ai-chat/ai-configs";
 /**
  * AI System Startup (stale-while-revalidate)
  *
@@ -32,9 +33,6 @@ import {
 
 const MAX_PARALLEL_HEALTH_CHECKS = 8;
 
-const parseBoolFlag = (value?: string): boolean =>
-  value?.toLowerCase() === "true";
-
 type HealthCheckCandidate = {
   /** Participant ID, identical to the orchestrator's aiId. */
   id: string;
@@ -61,16 +59,16 @@ const getModelId = (config: AIConfig): string => {
   return provider?.models[config.modelKey]?.id ?? config.modelKey;
 };
 
-const collectConfiguredAIs = (): AIConfig[] => {
+/** Configs for every enabled model whose provider has an API key set. */
+export const collectConfiguredAIs = (): AIConfig[] => {
   const aiConfigs: AIConfig[] = [];
 
-  if (process.env.OPENAI_API_KEY) {
-    aiConfigs.push(...getProviderAIConfigs("OPENAI", "OPENAI_MODEL_ALLOWLIST"));
-  }
-  const otherProviders = Object.keys(PROVIDER_ENV_VARS).filter(
-    (p) => p !== "OPENAI",
-  );
-  for (const providerKey of otherProviders) {
+  // OpenAI first, as it always loaded: the init order is the roster's order
+  const providerKeys = [
+    "OPENAI",
+    ...Object.keys(PROVIDER_ENV_VARS).filter((key) => key !== "OPENAI"),
+  ];
+  for (const providerKey of providerKeys) {
     if (process.env[PROVIDER_ENV_VARS[providerKey]]) {
       aiConfigs.push(...getProviderAIConfigs(providerKey));
     }
@@ -92,8 +90,10 @@ export const initializeAISystem = async (): Promise<AISystem> => {
     );
   }
 
-  const skipHealthCheck = parseBoolFlag(process.env.AI_CHAT_SKIP_HEALTHCHECK);
-  const recheckAll = parseBoolFlag(process.env.AI_CHAT_RECHECK_AVAILABILITY);
+  const skipHealthCheck = parseBooleanFlag(
+    process.env.AI_CHAT_SKIP_HEALTHCHECK,
+  );
+  const recheckAll = parseBooleanFlag(process.env.AI_CHAT_RECHECK_AVAILABILITY);
 
   const orchestrator = new ChatOrchestrator();
 

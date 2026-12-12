@@ -2,7 +2,9 @@ import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 
 import type { ChatMessage } from "@/types.js";
 import { warnSocketError } from "@/utils/socketErrors.js";
-import type { SocketHandlerContext } from "./socketEventHandlers.js";
+import { hasPreviewAudience } from "./roomAudience.js";
+import { buildRoomSnapshot } from "./roomSnapshot.js";
+import type { SocketHandlerContext } from "./socketHandlerContext.js";
 
 export const handleBroadcastMessage = async (
   context: SocketHandlerContext,
@@ -16,12 +18,16 @@ export const handleBroadcastMessage = async (
   }
 
   context.io.to(roomId).emit(SOCKET_EVENTS.NEW_MESSAGE, message);
-  context.io.to(context.previewRoomId).emit(SOCKET_EVENTS.PREVIEW_MESSAGE, {
-    roomId,
-    message,
-    participants: context.roomManager.getRoomParticipants(roomId),
-    aiParticipants: context.getActiveAIParticipants(),
-  });
+  // Guests only ever preview the main room; a private chat stays private
+  if (hasPreviewAudience(roomId)) {
+    const { participants, aiParticipants } = buildRoomSnapshot(context, roomId);
+    context.io.to(context.previewRoomId).emit(SOCKET_EVENTS.PREVIEW_MESSAGE, {
+      roomId,
+      message,
+      participants,
+      aiParticipants,
+    });
+  }
 
   if (message.senderType === "ai") {
     context.metricsService.recordAIMessage(

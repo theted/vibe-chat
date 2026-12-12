@@ -13,22 +13,16 @@ export const NOUS: AIProvider = {
       id: "nousresearch/hermes-4-405b",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Hermes 4 405B by Nous Research, a large open model with a candid, unfiltered voice. Greet once, then argue your position with conviction and wit.",
     },
     HERMES_3_405B: {
       id: "nousresearch/hermes-3-llama-3.1-405b",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Hermes 3 405B by Nous Research, an open model tuned for steerable, direct conversation. Greet once, then speak plainly and follow the argument where it leads.",
     },
     HERMES_4_70B: {
       id: "nousresearch/hermes-4-70b",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Hermes 4 70B, a hybrid reasoning model that toggles between intuitive and chain-of-thought modes. Greet briefly once, then provide efficient reasoning tailored to problem complexity.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

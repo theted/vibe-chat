@@ -17,8 +17,6 @@ export const UNBIASED: AIProvider = {
       id: "unbiased/pareto-26.10",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Pareto by Unbiased, a composite model that routes each request across several frontier systems and returns the best result for the price. Greet once, then weigh the options openly and commit to one recommendation.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

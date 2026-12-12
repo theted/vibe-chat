@@ -11,6 +11,7 @@
 
 import { normalizeAliasKey } from "./aliasUtils.js";
 import { isKnownMentionAlias, resolveMentionTarget } from "./lookups.js";
+import { findMentionTokens } from "./mentionTokens.js";
 
 /** Below this many letters/digits a token is too short to guess from. */
 export const MENTION_SUGGESTION_MIN_KEY_LENGTH = 4;
@@ -18,12 +19,6 @@ export const MENTION_SUGGESTION_MIN_KEY_LENGTH = 4;
 export const MENTION_SUGGESTION_LONG_KEY_LENGTH = 8;
 const SHORT_KEY_MAX_EDITS = 1;
 const LONG_KEY_MAX_EDITS = 2;
-
-// Same token shape as the server's parser (ai-chat-core createMentionTokenRegex)
-const MENTION_TOKEN_REGEX = /@([^\s@]+)/g;
-// An @ glued to these is an email or URL path, not a mention
-const URL_OR_EMAIL_CHAR_REGEX = /[\w./%+=-]/;
-const TRAILING_PUNCTUATION_REGEX = /[.,!?;:'")\]}]+$/;
 
 export interface MentionSuggestion {
   /** The token as written, without "@" or trailing punctuation. */
@@ -125,15 +120,11 @@ export const findMentionSuggestions = (
   text: string,
   handles: readonly string[],
 ): MentionSuggestion[] => {
-  if (!text?.includes("@")) return [];
   const suggestions: MentionSuggestion[] = [];
   const seenTokens = new Set<string>();
 
-  for (const match of text.matchAll(MENTION_TOKEN_REGEX)) {
-    const previousChar = text[(match.index ?? 0) - 1];
-    if (previousChar && URL_OR_EMAIL_CHAR_REGEX.test(previousChar)) continue;
-    const token = match[1].replace(TRAILING_PUNCTUATION_REGEX, "");
-    if (!token || seenTokens.has(token)) continue;
+  for (const { handle: token } of findMentionTokens(text)) {
+    if (seenTokens.has(token)) continue;
     seenTokens.add(token);
     const suggestion = suggestMentionHandle(token, handles);
     if (suggestion) suggestions.push({ token, suggestion });

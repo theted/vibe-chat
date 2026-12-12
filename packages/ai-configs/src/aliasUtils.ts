@@ -2,8 +2,8 @@
  * Shared alias normalization utilities.
  *
  * Two normalization flavors exist in the app:
- *  - `normalizeAlias` (lookups.ts): lowercase + trim + spaces→hyphens,
- *    used for mention-mapping keys where hyphens are significant.
+ *  - `normalizeMappingKey` (lookups.ts, not exported): lowercase + trim +
+ *    spaces→hyphens, for mention-mapping keys where hyphens are significant.
  *  - `normalizeAliasKey` (here): strict lowercase alphanumeric only,
  *    used for fuzzy comparison of participant names/aliases/mentions.
  *

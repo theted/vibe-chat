@@ -11,6 +11,8 @@
 export type WireSenderType = "user" | "ai" | "system" | "assistant";
 
 export interface ChatMessageBase {
+  /** The room it was posted in; the server sets it on every message. */
+  roomId?: string;
   id?: string;
   sender: string;
   content: string;

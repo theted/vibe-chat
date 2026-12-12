@@ -18,14 +18,3 @@ export const AI_DISPLAY_INFO: AiDisplayInfoMap = DEFAULT_AI_PARTICIPANTS.reduce(
   },
   {} as AiDisplayInfoMap,
 );
-
-/**
- * Get display info by model ID
- */
-export const getDisplayInfo = (modelId: string) => AI_DISPLAY_INFO[modelId];
-
-/**
- * Get emoji by model ID
- */
-export const getEmojiByModelId = (modelId: string): string =>
-  AI_DISPLAY_INFO[modelId]?.emoji ?? "🤖";

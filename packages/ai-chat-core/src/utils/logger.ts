@@ -15,15 +15,6 @@ interface ConversationData {
   metadata: Record<string, unknown>;
 }
 
-interface ConversationFileInfo {
-  filename: string;
-  path: string;
-  topic?: string;
-  timestamp?: string;
-  messageCount?: number;
-  error?: string;
-}
-
 /**
  * Ensure the conversations directory exists
  * @param dirPath - The directory path
@@ -95,42 +86,4 @@ export const loadConversationFromFile = (
 
   const fileContent = fs.readFileSync(filePath, "utf-8");
   return JSON.parse(fileContent) as ConversationData;
-};
-
-/**
- * List all saved conversations
- * @returns An array of conversation file information
- */
-export const listConversations = (): ConversationFileInfo[] => {
-  const conversationsDir = path.join(process.cwd(), "conversations");
-
-  if (!fs.existsSync(conversationsDir)) {
-    return [];
-  }
-
-  const files = fs
-    .readdirSync(conversationsDir)
-    .filter((file) => file.endsWith(".json"));
-
-  return files.map((file): ConversationFileInfo => {
-    const filePath = path.join(conversationsDir, file);
-    try {
-      const data = loadConversationFromFile(filePath);
-      return {
-        filename: file,
-        path: filePath,
-        topic: data.topic,
-        timestamp: data.timestamp,
-        messageCount: data.messages.length,
-      };
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : "Unknown error";
-      return {
-        filename: file,
-        path: filePath,
-        error: errorMessage,
-      };
-    }
-  });
 };

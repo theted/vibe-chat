@@ -296,6 +296,13 @@ export const createEventCollector = (
   return events;
 };
 
+/** Empty a collector in place, to assert on what happens after a point. */
+export const resetEventCollector = (events: CollectedEvents): void => {
+  Object.values(events).forEach((list) => {
+    list.length = 0;
+  });
+};
+
 // ---------------------------------------------------------------------------
 // Message Simulation
 // ---------------------------------------------------------------------------

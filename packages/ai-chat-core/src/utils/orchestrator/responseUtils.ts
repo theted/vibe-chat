@@ -25,22 +25,14 @@ export const truncateResponse = (
     return "";
   }
 
-  const sentences = content
-    .split(/(?<=[.!?])\s+/)
-    .filter((s) => s.trim().length > 0);
-
-  if (sentences.length <= CONTEXT_LIMITS.MAX_SENTENCES) {
+  // Sentence ends: punctuation followed by whitespace. The reply is cut at
+  // the end of the last sentence kept and sliced from the original string,
+  // so the newlines, lists and code fences before the cut survive intact.
+  const sentenceEnds = [...content.matchAll(/[.!?](?=\s+\S)/g)];
+  if (sentenceEnds.length < CONTEXT_LIMITS.MAX_SENTENCES) {
     return content.trim();
   }
 
-  let truncated = sentences
-    .slice(0, CONTEXT_LIMITS.MAX_SENTENCES)
-    .join(" ")
-    .trim();
-
-  if (!truncated.match(/[.!?]$/)) {
-    truncated += ".";
-  }
-
-  return truncated;
+  const lastKept = sentenceEnds[CONTEXT_LIMITS.MAX_SENTENCES - 1];
+  return content.slice(0, (lastKept.index ?? 0) + 1).trim();
 };

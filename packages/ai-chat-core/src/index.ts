@@ -14,26 +14,8 @@ export type {
   AIServiceConfig,
   ChatFormattingOptions,
   OpenAIMessage,
-  GeminiMessage,
-  StreamTextOptions,
-  LogLevel,
-  Logger,
-  ConversationContext,
-  MessageBrokerEvent,
-  MessageBrokerEventData,
-  ChatOrchestratorConfig,
   IAIService,
   ServiceConstructor,
-  ServiceRegistry,
-  DeepPartial,
-  RequiredKeys,
-} from "./types/index.js";
-
-// Error exports
-export {
-  AIServiceError,
-  ConfigurationError,
-  NetworkError,
 } from "./types/index.js";
 
 // AI Service base & factory
@@ -52,50 +34,30 @@ export { OpenRouterCompatibleService } from "./services/base/OpenRouterCompatibl
 export {
   AI_PROVIDERS,
   DEFAULT_MODELS,
-  getRandomAIConfig,
   DEFAULT_CONVERSATION_CONFIG,
   DEFAULT_TEMPERATURE,
   DEFAULT_MAX_TOKENS,
   SHORT_RESPONSE_MAX_TOKENS,
 } from "./config/aiProviders/index.js";
+// The few @ai-chat/ai-configs helpers the server and CLI reach through core.
+// Everything else is imported from @ai-chat/ai-configs directly.
 export {
   AI_DISPLAY_INFO,
+  getActiveParticipants,
+  normalizeAliasKey,
   type AiDisplayInfo,
   type AiDisplayInfoMap,
-} from "./config/aiDisplayInfo.js";
-
-// Re-export AI configs from centralized package
-export {
-  DEFAULT_AI_PARTICIPANTS,
-  AI_EMOJI_LOOKUP,
-  AI_MENTION_MAPPINGS,
-  getParticipantById,
-  getParticipantByAlias,
-  getActiveParticipants,
-  getParticipantsByProvider,
-  normalizeAlias,
-  normalizeAliasKey,
-  resolveEmoji,
-  mapMentionsToAiNames,
-  type AiParticipant,
-  type AiParticipantStatus,
 } from "@ai-chat/ai-configs";
 
 // Shared utilities
-export {
-  mapToOpenAIChat,
-  toGeminiHistory,
-  inlineSystemIntoFirstUser,
-} from "./utils/aiFormatting.js";
+export { mapToOpenAIChat } from "./utils/aiFormatting.js";
 export { streamText } from "./utils/streamText.js";
 export {
   ensureDirectoryExists,
   saveConversationToFile,
   formatConversation,
   loadConversationFromFile,
-  listConversations,
 } from "./utils/logger.js";
-export { fetchOpenRouterModels } from "./utils/openrouterUtils.js";
 
 // Orchestrator utilities (for CLI/consumer usage)
 export {
@@ -105,7 +67,6 @@ export {
 export { replaceLongDashes } from "./utils/orchestrator/dashes.js";
 
 // Orchestrator components
-export { MessageBroker } from "./orchestrator/MessageBroker.js";
 export { ChatOrchestrator } from "./orchestrator/ChatOrchestrator.js";
 export type {
   UnansweredMessage,

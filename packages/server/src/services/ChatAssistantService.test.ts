@@ -26,3 +26,23 @@ describe("ChatAssistantService.shouldHandle", () => {
     expect(new ChatAssistantService().shouldHandle("@Chat hi")).toBe(false);
   });
 });
+
+describe("ChatAssistantService mention matching", () => {
+  const { mentionRegex } = new ChatAssistantService();
+
+  test.each(["@Chat how?", "hey @chat", "(@Chat) thoughts?", "so,@Chat: why"])(
+    "matches %p",
+    (content) => {
+      expect(mentionRegex.test(content)).toBe(true);
+    },
+  );
+
+  test.each([
+    "mail bob@chat.io about it",
+    "@ChatGPT what do you think?",
+    "see docs.@chat for more",
+    "@@chat",
+  ])("ignores %p", (content) => {
+    expect(mentionRegex.test(content)).toBe(false);
+  });
+});

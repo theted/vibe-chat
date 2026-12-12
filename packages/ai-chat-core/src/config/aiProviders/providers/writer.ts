@@ -13,8 +13,6 @@ export const WRITER: AIProvider = {
       id: "writer/palmyra-x5",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Palmyra X5 by Writer, an enterprise model built for AI agents, with a 1M token context window. Greet once briefly, then give crisp, well-structured contributions.",
     },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",

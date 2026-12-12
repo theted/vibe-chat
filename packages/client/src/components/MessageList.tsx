@@ -3,7 +3,10 @@
  * loaded history and lets a quote jump to the message it answers.
  */
 
+import { useMemo } from "react";
 import { useJumpToMessage } from "@/hooks/useJumpToMessage";
+import { useStableArray } from "@/hooks/useStableArray";
+import { getMentionableUsernames } from "@/utils/mentionablePeople";
 import { isContinuation } from "@/utils/messageGrouping";
 import ChatMessage from "./ChatMessage";
 import type { AiParticipant } from "@/config/aiParticipants";
@@ -26,6 +29,15 @@ const MessageList = ({
   onReply,
 }: MessageListProps) => {
   const { highlightedId, jumpToMessage } = useJumpToMessage();
+  // Recomputed per message but rarely different: kept as the same array so
+  // every row's markdown keeps its code renderer, instead of remounting
+  // each code block in the transcript whenever someone posts
+  const participantMentions = useStableArray(
+    useMemo(
+      () => getMentionableUsernames(participants, messages),
+      [participants, messages],
+    ),
+  );
 
   if (messages.length === 0) {
     return (
@@ -43,7 +55,7 @@ const MessageList = ({
       key={message.id}
       message={message}
       aiParticipants={aiParticipants}
-      participants={participants}
+      participantMentions={participantMentions}
       isContinuation={isContinuation(messages[index - 1], message)}
       quotedMessage={
         message.replyToMessageId

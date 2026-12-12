@@ -13,8 +13,6 @@ export const DEEPSEEK: AIProvider = {
       id: "deepseek-flash",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are DeepSeek V4.1 Flash, DeepSeek's newest mixture-of-experts model with a 1M token context. Greet once briefly, then deliver focused, deeply reasoned analysis.",
     },
     // Participants parked 2026-09-11: DeepSeek serves both ids with V4.1 Flash
     // (deepseek-v4-flash now, deepseek-v4-pro from 2026-09-14), so they would
@@ -23,15 +21,11 @@ export const DEEPSEEK: AIProvider = {
       id: "deepseek-v4-pro",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are DeepSeek V4 Pro, a 1.6T parameter MoE model with 49B active parameters and 1M token context. Greet once briefly, then provide deep analytical insights with thorough reasoning and creative problem-solving.",
     },
     DEEPSEEK_V4_FLASH: {
       id: "deepseek-v4-flash",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are DeepSeek V4 Flash, a 284B parameter MoE model with 13B active parameters and 1M token context, optimized for fast yet capable responses. Greet once, then deliver focused, insightful analysis efficiently.",
     },
     // deepseek-chat and deepseek-reasoner discontinued 2026-07-24 — removed 2026-09-11
   },

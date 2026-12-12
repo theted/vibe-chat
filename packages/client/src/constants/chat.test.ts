@@ -95,15 +95,16 @@ describe("chat constants", () => {
     it("should map Cohere variants to anchor emoji", () => {
       expect(AI_EMOJI_LOOKUP.cohere).toBe("⚓");
       expect(AI_EMOJI_LOOKUP.command).toBe("⚓");
-      expect(AI_EMOJI_LOOKUP.commandr).toBe("⚓");
+      // `commandr` is Command R itself, like `command-r`
+      expect(AI_EMOJI_LOOKUP.commandr).toBe(AI_EMOJI_LOOKUP["command-r"]);
     });
 
     it("should map Mistral to tornado emoji", () => {
       expect(AI_EMOJI_LOOKUP.mistral).toBe("🌪️");
     });
 
-    it("should map Kimi/Moonshot to moon emojis", () => {
-      const kimiEmoji = resolveParticipantEmoji("kimi-k2.5");
+    it("should map Kimi/Moonshot to the emoji of the Kimi they reach", () => {
+      const kimiEmoji = resolveParticipantEmoji(AI_MENTION_MAPPINGS.kimi);
       expect(AI_EMOJI_LOOKUP.kimi).toBe(kimiEmoji);
       expect(AI_EMOJI_LOOKUP.moonshot).toBe(kimiEmoji);
     });
@@ -184,7 +185,7 @@ describe("chat constants", () => {
 
     it("should map Cohere aliases to cohere", () => {
       expect(AI_MENTION_MAPPINGS.command).toBe("cohere");
-      expect(AI_MENTION_MAPPINGS.commandr).toBe("cohere");
+      expect(AI_MENTION_MAPPINGS.commandr).toBe("command-r");
       expect(AI_MENTION_MAPPINGS.cohere).toBe("cohere");
     });
 

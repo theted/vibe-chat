@@ -14,12 +14,6 @@ import { MetricsService } from "./services/MetricsService.js";
 import { createRedisClient, type RedisClient } from "./services/RedisClient.js";
 import { ChatAssistantService } from "./services/ChatAssistantService.js";
 import {
-  getMetricsService,
-  getSocketController,
-  setMetricsService,
-  setSocketController,
-} from "./utils/globalState.js";
-import {
   createHealthRouter,
   createMetricsRouter,
   createRoomsRouter,
@@ -38,7 +32,6 @@ dotenv.config();
 const app = express();
 const server = createServer(app);
 
-app.set("trust proxy", true);
 const io = new Server(server, {
   cors: {
     origin: allowedOrigins,
@@ -47,9 +40,16 @@ const io = new Server(server, {
   },
 });
 
-// Middleware
+// Filled in by startServer; the routes answer 503 until then
+const routeState: {
+  socketController?: SocketController;
+  metricsService?: MetricsService;
+} = {};
+const getSocketController = () => routeState.socketController;
+const getMetricsService = () => routeState.metricsService;
+
+// No route reads a request body, so there is no body parser
 app.use(cors());
-app.use(express.json());
 
 registerStaticAssets(app);
 
@@ -57,6 +57,53 @@ app.use(createHealthRouter());
 app.use(createStatsRouter({ getSocketController }));
 app.use(createMetricsRouter({ getMetricsService }));
 app.use(createRoomsRouter({ getSocketController }));
+
+/**
+ * Start @Chat without holding up the server: it answers once its agent and
+ * code index are ready, and until then (or if that fails) mentions of it are
+ * left to the room's AIs - `shouldHandle` is false while it has no agent.
+ * Returns null when it cannot even be constructed.
+ */
+const startChatAssistant = (
+  orchestrator: ChatOrchestrator,
+): ChatAssistantService | null => {
+  const describe = (error: unknown) =>
+    (error instanceof Error && error.message) || "initialisation failed";
+  try {
+    const assistant = new ChatAssistantService();
+    assistant
+      .initialise()
+      .then(() => {
+        console.info("💬 Chat assistant enabled for @Chat mentions.");
+        // Room AIs' prompts mention @Chat only once it can answer
+        orchestrator.setChatAssistant({
+          canFileIssues: assistant.canFileIssues,
+        });
+      })
+      .catch((error) => {
+        orchestrator.setChatAssistant(null);
+        console.warn(`⚠️  Chat assistant disabled: ${describe(error)}`);
+      });
+    return assistant;
+  } catch (error) {
+    console.warn(`⚠️  Chat assistant disabled: ${describe(error)}`);
+    return null;
+  }
+};
+
+const registerShutdown = (dependencies: {
+  chatOrchestrator: ChatOrchestrator;
+  metricsService: MetricsService;
+  redisClient: RedisClient | null;
+}): void => {
+  const handleShutdown = createGracefulShutdownHandler({
+    server,
+    io,
+    cleanup: createServerCleanup(dependencies),
+  });
+  process.on("SIGTERM", () => handleShutdown("SIGTERM"));
+  process.on("SIGINT", () => handleShutdown("SIGINT"));
+};
 
 // Initialize and start server
 const startServer = async (): Promise<void> => {
@@ -73,40 +120,9 @@ const startServer = async (): Promise<void> => {
     // Create metrics service
     metricsService = new MetricsService(io, { redisClient });
     await metricsService.initialize();
-    setMetricsService(metricsService);
+    routeState.metricsService = metricsService;
 
-    let chatAssistantService: ChatAssistantService | null = null;
-    try {
-      const assistant = new ChatAssistantService();
-      chatAssistantService = assistant;
-      assistant
-        .initialise()
-        .then(() => {
-          console.log("💬 Chat assistant enabled for @Chat mentions.");
-          // Room AIs' prompts mention @Chat only once it can answer
-          orchestrator.setChatAssistant({
-            canFileIssues: assistant.canFileIssues,
-          });
-          return true;
-        })
-        .catch((error) => {
-          orchestrator.setChatAssistant(null);
-          console.warn(
-            `⚠️  Chat assistant disabled: ${
-              error.message || "initialisation failed"
-            }`,
-          );
-          chatAssistantService = null;
-          return false;
-        });
-    } catch (error) {
-      chatAssistantService = null;
-      console.warn(
-        `⚠️  Chat assistant disabled: ${
-          error.message || "initialisation failed"
-        }`,
-      );
-    }
+    const chatAssistantService = startChatAssistant(orchestrator);
 
     if (!chatOrchestrator || !metricsService) {
       throw new Error("Failed to initialize server dependencies.");
@@ -120,7 +136,7 @@ const startServer = async (): Promise<void> => {
       redisClient,
       { chatAssistantService },
     );
-    setSocketController(socketController);
+    routeState.socketController = socketController;
 
     // Revalidate untrusted models in the background; failed models are
     // removed live and pushed to connected clients
@@ -135,8 +151,8 @@ const startServer = async (): Promise<void> => {
 
     // Handle Socket.IO connections
     io.on("connection", (socket) => {
-      console.log(`📱 New WebSocket connection: ${socket.id}`);
-      getSocketController()?.handleConnection(socket);
+      console.info(`📱 New WebSocket connection: ${socket.id}`);
+      socketController.handleConnection(socket);
     });
 
     // Debug Socket.IO events
@@ -146,27 +162,14 @@ const startServer = async (): Promise<void> => {
 
     // Start server
     server.listen(port, () => {
-      console.log(`🚀 AI Chat Server running on port ${port}`);
-      console.log(`📱 Client URL: ${clientUrl}`);
-      console.log(`🔗 Socket.IO endpoint: http://localhost:${port}`);
-      console.log(`📊 Health check: http://localhost:${port}/health`);
-      console.log(`📈 Stats API: http://localhost:${port}/api/stats`);
+      console.info(`🚀 AI Chat Server running on port ${port}`);
+      console.info(`📱 Client URL: ${clientUrl}`);
+      console.info(`🔗 Socket.IO endpoint: http://localhost:${port}`);
+      console.info(`📊 Health check: http://localhost:${port}/health`);
+      console.info(`📈 Stats API: http://localhost:${port}/api/stats`);
     });
 
-    // Graceful shutdown
-    const cleanup = createServerCleanup({
-      chatOrchestrator,
-      metricsService,
-      redisClient,
-    });
-
-    const handleShutdown = createGracefulShutdownHandler({
-      server,
-      cleanup,
-    });
-
-    process.on("SIGTERM", () => handleShutdown("SIGTERM"));
-    process.on("SIGINT", () => handleShutdown("SIGINT"));
+    registerShutdown({ chatOrchestrator, metricsService, redisClient });
   } catch (error) {
     console.error("❌ Failed to start server:", error);
     if (metricsService) {

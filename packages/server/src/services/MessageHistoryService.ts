@@ -2,6 +2,7 @@
  * Handles message persistence and retrieval from Redis
  */
 
+import { DEFAULT_ROOM_ID } from "@ai-chat/ai-configs";
 import type { ChatOrchestrator } from "@ai-chat/core";
 import type { ChatMessage } from "@/types.js";
 import type { RedisClient } from "./RedisClient.js";
@@ -34,14 +35,17 @@ export class MessageHistoryService {
   /**
    * Generate Redis key for room messages
    */
-  getRoomMessageKey(roomId = "default"): string {
+  getRoomMessageKey(roomId = DEFAULT_ROOM_ID): string {
     return `ai-chat:rooms:${roomId}:messages`;
   }
 
   /**
    * Store a message in Redis history
    */
-  async storeMessage(roomId = "default", message: ChatMessage): Promise<void> {
+  async storeMessage(
+    roomId = DEFAULT_ROOM_ID,
+    message: ChatMessage,
+  ): Promise<void> {
     if (!this.redisClient) return;
 
     const key = this.getRoomMessageKey(roomId);
@@ -70,7 +74,7 @@ export class MessageHistoryService {
    * Get recent messages from Redis or fallback to orchestrator context
    */
   async getRecentMessages(
-    roomId = "default",
+    roomId = DEFAULT_ROOM_ID,
     contextManager?: ChatOrchestrator["contextManager"],
   ): Promise<ChatMessage[]> {
     if (!this.redisClient) {
@@ -177,20 +181,13 @@ export class MessageHistoryService {
     }
   }
 
-  /** Delete a room's stored history (/clear). */
-  async clearRoom(roomId = "default"): Promise<void> {
+  /**
+   * Delete a room's stored history (/clear). Throws when Redis refuses, so
+   * the caller never announces a clear that the next page load would undo.
+   */
+  async clearRoom(roomId = DEFAULT_ROOM_ID): Promise<void> {
     if (!this.redisClient) return;
-
-    try {
-      await this.redisClient.del(this.getRoomMessageKey(roomId));
-    } catch (error) {
-      const messageText =
-        error instanceof Error ? error.message : String(error);
-      console.warn(
-        `Failed to clear message history for ${roomId}:`,
-        messageText,
-      );
-    }
+    await this.redisClient.del(this.getRoomMessageKey(roomId));
   }
 
   /**

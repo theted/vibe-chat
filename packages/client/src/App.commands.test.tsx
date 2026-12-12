@@ -8,23 +8,22 @@ import { AUTH_LOADING_TIMEOUT_MS } from "./constants/chat";
 
 const listeners: Record<string, (data: unknown) => void> = {};
 const emitMock = vi.fn();
+const restartMock = vi.fn();
 
 vi.mock("./hooks/useSocket", () => ({
+  isSocketConnected: () => false,
   useSocket: () => ({
     on: (event: string, callback: (data: unknown) => void) => {
       listeners[event] = callback;
     },
     off: vi.fn(),
     emit: emitMock,
+    restart: restartMock,
   }),
 }));
 
 vi.mock("./components/ToastContainer", () => ({
   default: () => <div data-testid="toast-container" />,
-}));
-
-vi.mock("./components/LoginView", () => ({
-  default: () => <div data-testid="login-view" />,
 }));
 
 vi.mock("./components/LoadingOverlay", () => ({
@@ -37,9 +36,21 @@ vi.mock("./components/ChatView", () => ({
     messages,
     onSendMessage,
     aiParticipants,
+    onJoin,
+    onUsernameChange,
+    onLogout,
+    onModelSelect,
+    isPrivateChat,
+    rejectedDraft,
   }: {
     messages: Message[];
-    onSendMessage: (msg: string) => void;
+    onSendMessage: (msg: string) => boolean;
+    rejectedDraft?: { content: string } | null;
+    onJoin: (event: React.FormEvent<HTMLFormElement>) => void;
+    onUsernameChange: (name: string) => void;
+    onLogout: () => void;
+    onModelSelect?: (ai: AiParticipant) => void;
+    isPrivateChat?: boolean;
     // null until the server reports its roster; the real ChatView substitutes
     // the bundled catalogue as a placeholder in that window
     aiParticipants: AiParticipant[] | null;
@@ -50,31 +61,68 @@ vi.mock("./components/ChatView", () => ({
         {messages[messages.length - 1]?.content}
       </span>
       <span data-testid="ai-count">{aiParticipants?.length ?? "pending"}</span>
+      <span data-testid="is-private">{String(Boolean(isPrivateChat))}</span>
+      <span data-testid="rejected-draft">{rejectedDraft?.content}</span>
+      <form data-testid="login-form" onSubmit={onJoin}>
+        <input
+          data-testid="username"
+          onChange={(event) => onUsernameChange(event.target.value)}
+        />
+      </form>
+      <button type="button" data-testid="logout" onClick={onLogout}>
+        Log out
+      </button>
+      <button
+        type="button"
+        data-testid="pick-model"
+        onClick={() => aiParticipants && onModelSelect?.(aiParticipants[0])}
+      >
+        Pick model
+      </button>
       <button
         type="button"
         data-testid="command-clear"
-        onClick={() => onSendMessage("/clear")}
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(onSendMessage("/clear"));
+        }}
       >
         Clear
       </button>
       <button
         type="button"
         data-testid="command-debug"
-        onClick={() => onSendMessage("/debug")}
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(onSendMessage("/debug"));
+        }}
       >
         Debug
       </button>
       <button
         type="button"
         data-testid="command-unknown"
-        onClick={() => onSendMessage("/shrug")}
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(onSendMessage("/shrug"));
+        }}
       >
         Shrug
       </button>
       <button
         type="button"
+        data-testid="command-clear-text"
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(
+            onSendMessage("/clear the typo"),
+          );
+        }}
+      >
+        Clear with text
+      </button>
+      <button
+        type="button"
         data-testid="send-message"
-        onClick={() => onSendMessage("hello")}
+        onClick={(event) => {
+          event.currentTarget.dataset.sent = String(onSendMessage("hello"));
+        }}
       >
         Send
       </button>
@@ -105,6 +153,7 @@ describe("App command handling", () => {
 
   beforeEach(() => {
     emitMock.mockReset();
+    restartMock.mockReset();
     for (const key of Object.keys(listeners)) {
       delete listeners[key];
     }
@@ -136,20 +185,19 @@ describe("App command handling", () => {
   };
 
   it("has the server clear the room, and empties it when told", async () => {
-    const storedMessages: Message[] = [
+    const serverMessages: Message[] = [
       {
         id: "1",
-        content: "Stored message",
+        content: "Earlier message",
         sender: "test",
         senderType: "user",
         timestamp: Date.now(),
       },
     ];
-    localStorage.setItem("ai-chat-messages", JSON.stringify(storedMessages));
 
     render(<App />);
 
-    await joinRoomWithMessages(storedMessages);
+    await joinRoomWithMessages(serverMessages);
 
     await waitFor(() => {
       expect(screen.getByTestId("message-count")).toHaveTextContent("1");
@@ -177,9 +225,31 @@ describe("App command handling", () => {
       );
     });
     expect(screen.getByTestId("message-count")).toHaveTextContent("1");
-    expect(localStorage.getItem("ai-chat-messages")).not.toContain(
-      "Stored message",
+  });
+
+  // The cache kept every room, private chats included, under one key and
+  // every connect overwrote it anyway (dropped 2026-12-03)
+  it("keeps no transcript in localStorage, and deletes an old one", async () => {
+    localStorage.setItem(
+      "ai-chat-messages",
+      JSON.stringify([{ id: "old", content: "private words" }]),
     );
+
+    render(<App />);
+    await joinRoomWithMessages([
+      {
+        id: "1",
+        content: "From the server",
+        sender: "test",
+        senderType: "user",
+        timestamp: Date.now(),
+      },
+    ]);
+
+    expect(screen.getByTestId("last-message")).toHaveTextContent(
+      "From the server",
+    );
+    expect(localStorage.getItem("ai-chat-messages")).toBeNull();
   });
 
   it("shows the server's answer to /debug in the prompt viewer", async () => {
@@ -221,6 +291,45 @@ describe("App command handling", () => {
     fireEvent.click(screen.getByTestId("command-unknown"));
 
     expect(emitMock).not.toHaveBeenCalled();
+  });
+
+  it("runs /clear only on its own", async () => {
+    render(<App />);
+    await joinRoomWithMessages();
+    emitMock.mockClear();
+
+    fireEvent.click(screen.getByTestId("command-clear-text"));
+
+    expect(emitMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId("command-clear-text").dataset.sent).toBe("false");
+  });
+
+  it("keeps an unknown command in the composer, and clears the rest", async () => {
+    render(<App />);
+    await joinRoomWithMessages();
+
+    for (const id of ["command-unknown", "command-clear", "send-message"]) {
+      fireEvent.click(screen.getByTestId(id));
+    }
+
+    expect(screen.getByTestId("command-unknown").dataset.sent).toBe("false");
+    expect(screen.getByTestId("command-clear").dataset.sent).toBe("true");
+    expect(screen.getByTestId("send-message").dataset.sent).toBe("true");
+  });
+
+  it("hands back a message the rate limit refused", async () => {
+    render(<App />);
+    await joinRoomWithMessages();
+
+    fireEvent.click(screen.getByTestId("send-message"));
+    await triggerEvent("error", { message: "Slow down" });
+    expect(screen.getByTestId("rejected-draft")).toHaveTextContent("");
+
+    await triggerEvent("error", {
+      message: "You can send 10 messages per hour.",
+      code: "RATE_LIMITED",
+    });
+    expect(screen.getByTestId("rejected-draft")).toHaveTextContent("hello");
   });
 
   it("sends non-command messages through the socket", async () => {
@@ -265,5 +374,177 @@ describe("App command handling", () => {
       vi.useRealTimers();
       localStorage.clear();
     }
+  });
+
+  describe("session", () => {
+    const AI: AiParticipant = {
+      id: "OPENAI_GPT5_5",
+      name: "GPT-5.5",
+      alias: "gpt-5-5",
+      provider: "OpenAI",
+      status: "active",
+      emoji: "🌍",
+    };
+    const PRIVATE_ROOM = `private:ada:${AI.id}`;
+    const message = (content: string, roomId = "default"): Message => ({
+      id: content,
+      content,
+      sender: "someone",
+      senderType: "user",
+      timestamp: Date.now(),
+      roomId,
+    });
+    const joinEmits = () =>
+      emitMock.mock.calls.filter(([event]) => event === "join-room");
+    const connect = (connected = true) =>
+      triggerEvent("connection-status", { connected });
+
+    it("sends exactly one join when logging in by hand", async () => {
+      render(<App />);
+      await connect();
+      await waitFor(() => screen.getByTestId("chat-view"));
+
+      fireEvent.change(screen.getByTestId("username"), {
+        target: { value: "ada" },
+      });
+      fireEvent.submit(screen.getByTestId("login-form"));
+      await triggerEvent("room-joined", { roomId: "default", topic: "t" });
+
+      expect(joinEmits()).toEqual([
+        ["join-room", { username: "ada", roomId: "default" }],
+      ]);
+    });
+
+    it("stops auto-joining once the server refuses the saved name", async () => {
+      localStorage.setItem("ai-chat-username", "bad name");
+      render(<App />);
+      await connect();
+      expect(joinEmits()).toHaveLength(1);
+
+      await triggerEvent("error", { message: "Username must be..." });
+      await waitFor(() => screen.getByTestId("chat-view"));
+      fireEvent.change(screen.getByTestId("username"), {
+        target: { value: "bad nam" },
+      });
+      fireEvent.change(screen.getByTestId("username"), {
+        target: { value: "bad na" },
+      });
+
+      expect(joinEmits()).toHaveLength(1);
+    });
+
+    it("rejoins the private chat it was in after a dropped connection", async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await connect();
+      await triggerEvent("room-joined", {
+        roomId: PRIVATE_ROOM,
+        privateAiIds: [AI.id],
+        aiParticipants: [AI],
+      });
+
+      await connect(false);
+      await connect(true);
+
+      expect(joinEmits().slice(-1)[0]).toEqual([
+        "join-room",
+        { username: "ada", roomId: PRIVATE_ROOM },
+      ]);
+    });
+
+    it("keeps the chat on screen while switching rooms", async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await connect();
+      await triggerEvent("room-joined", {
+        roomId: "default",
+        aiParticipants: [AI],
+      });
+
+      fireEvent.click(screen.getByTestId("pick-model"));
+
+      expect(joinEmits().slice(-1)[0]?.[1]).toMatchObject({
+        roomId: PRIVATE_ROOM,
+      });
+      expect(screen.queryByTestId("loading-overlay")).toBeNull();
+      expect(screen.getByTestId("chat-view")).toBeInTheDocument();
+    });
+
+    it("reconnects as a guest on logout", async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await connect();
+      await triggerEvent("room-joined", {
+        roomId: PRIVATE_ROOM,
+        privateAiIds: [AI.id],
+        aiParticipants: [AI],
+      });
+
+      fireEvent.click(screen.getByTestId("logout"));
+
+      expect(restartMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("is-private")).toHaveTextContent("false");
+      expect(localStorage.getItem("ai-chat-username")).toBeNull();
+    });
+
+    it("never shows a guest another room's messages", async () => {
+      render(<App />);
+      await connect();
+      await triggerEvent("recent-messages", {
+        roomId: "default",
+        messages: [message("main")],
+      });
+
+      await triggerEvent("preview-message", {
+        roomId: PRIVATE_ROOM,
+        message: message("secret", PRIVATE_ROOM),
+      });
+      await triggerEvent("preview-message", {
+        roomId: "default",
+        message: message("public"),
+      });
+
+      expect(screen.getByTestId("message-count")).toHaveTextContent("2");
+      expect(screen.getByTestId("last-message")).toHaveTextContent("public");
+    });
+
+    it("ignores history and messages for a room it has left", async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await connect();
+      await triggerEvent("room-joined", {
+        roomId: PRIVATE_ROOM,
+        privateAiIds: [AI.id],
+        aiParticipants: [AI],
+      });
+      await triggerEvent("recent-messages", {
+        roomId: PRIVATE_ROOM,
+        messages: [message("ours", PRIVATE_ROOM)],
+      });
+
+      await triggerEvent("recent-messages", {
+        roomId: "default",
+        messages: [message("late main 1"), message("late main 2")],
+      });
+      await triggerEvent("new-message", message("late main 3"));
+
+      expect(screen.getByTestId("message-count")).toHaveTextContent("1");
+      expect(screen.getByTestId("last-message")).toHaveTextContent("ours");
+    });
+
+    it("drops a model from the roster when the server does", async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await connect();
+      await triggerEvent("room-joined", {
+        roomId: "default",
+        aiParticipants: [AI, { ...AI, id: "OTHER", alias: "other" }],
+      });
+      expect(screen.getByTestId("ai-count")).toHaveTextContent("2");
+
+      await triggerEvent("ai-participants", [AI]);
+
+      expect(screen.getByTestId("ai-count")).toHaveTextContent("1");
+    });
   });
 });

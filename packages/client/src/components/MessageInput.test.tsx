@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { MESSAGE_MAX_LENGTH } from "@ai-chat/ai-configs";
 import { STORAGE_KEYS } from "@/constants/storage";
 import MessageInput from "./MessageInput";
 
@@ -28,6 +29,58 @@ describe("MessageInput", () => {
     // The first-use @Chat tip claims the first Escape; it has its own tests
     // in MessageInput.chatTip.test.tsx
     localStorage.setItem(STORAGE_KEYS.CHAT_TIP_SEEN, "1");
+  });
+
+  describe("drafts", () => {
+    const typeAndSend = (text: string) => {
+      const input = screen.getByPlaceholderText(/@ to mention/i);
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.submit(input.closest("form") as HTMLFormElement);
+      return input as HTMLTextAreaElement;
+    };
+
+    it("caps the composer at the length the server accepts", () => {
+      render(<MessageInput {...defaultProps} />);
+
+      expect(screen.getByPlaceholderText(/@ to mention/i)).toHaveAttribute(
+        "maxLength",
+        String(MESSAGE_MAX_LENGTH),
+      );
+    });
+
+    it("clears after a send, but keeps a draft the app refused", () => {
+      const onSendMessage = vi.fn().mockReturnValueOnce(true);
+      render(<MessageInput {...defaultProps} onSendMessage={onSendMessage} />);
+
+      expect(typeAndSend("hello").value).toBe("");
+
+      onSendMessage.mockReturnValueOnce(false);
+      expect(typeAndSend("/shrug").value).toBe("/shrug");
+    });
+
+    it("puts a refused message back, unless something new was typed", () => {
+      const { rerender } = render(<MessageInput {...defaultProps} />);
+      const input = screen.getByPlaceholderText(
+        /@ to mention/i,
+      ) as HTMLTextAreaElement;
+
+      rerender(
+        <MessageInput
+          {...defaultProps}
+          restoredDraft={{ content: "too fast", rejectedAt: 1 }}
+        />,
+      );
+      expect(input.value).toBe("too fast");
+
+      fireEvent.change(input, { target: { value: "newer" } });
+      rerender(
+        <MessageInput
+          {...defaultProps}
+          restoredDraft={{ content: "too fast", rejectedAt: 2 }}
+        />,
+      );
+      expect(input.value).toBe("newer");
+    });
   });
 
   describe("quote-replies", () => {

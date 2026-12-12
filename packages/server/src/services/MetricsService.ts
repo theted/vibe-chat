@@ -1,12 +1,8 @@
-import { EventEmitter } from "events";
 import type { Server } from "socket.io";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 
-import type {
-  MessageHistoryEntry,
-  MetricsHistoryEntry,
-  MetricsSnapshot,
-} from "@/types.js";
+import { DASHBOARD_ROOM_ID } from "@/config/serverConfig.js";
+import type { MetricsHistoryEntry, MetricsSnapshot } from "@/types.js";
 import type { RedisClient } from "./RedisClient.js";
 import type { MetricsBucket } from "./metricsUtils.js";
 import {
@@ -22,10 +18,16 @@ type MetricsServiceOptions = {
   historyKey?: string;
 };
 
+const BROADCAST_THROTTLE_MS = 2000;
+const BROADCAST_HEARTBEAT_MS = 5000;
+const PERSISTENCE_THROTTLE_MS = 1000;
+const MIN_PERSIST_DELAY_MS = 50;
+
 /**
- * Tracks chat metrics and emits updates to connected clients.
+ * Tracks chat metrics, persists them to Redis and pushes updates to the
+ * sockets watching the dashboard.
  */
-export class MetricsService extends EventEmitter {
+export class MetricsService {
   private io: Server;
   private redis: RedisClient | null;
   private redisKeys: MetricsRedisKeys;
@@ -35,9 +37,9 @@ export class MetricsService extends EventEmitter {
   private persistenceThrottleMs: number;
   private lastPersist: number;
   private pendingPersistTimeout: NodeJS.Timeout | null;
+  private broadcastTimer: NodeJS.Timeout | null = null;
 
   constructor(io: Server, options: MetricsServiceOptions = {}) {
-    super();
     this.io = io;
     this.redis = options.redisClient ?? null;
     this.redisKeys = {
@@ -48,8 +50,8 @@ export class MetricsService extends EventEmitter {
     };
     this.store = new MetricsStateStore();
     this.lastBroadcast = Date.now();
-    this.broadcastInterval = 2000;
-    this.persistenceThrottleMs = 1000;
+    this.broadcastInterval = BROADCAST_THROTTLE_MS;
+    this.persistenceThrottleMs = PERSISTENCE_THROTTLE_MS;
     this.lastPersist = 0;
     this.pendingPersistTimeout = null;
 
@@ -92,7 +94,10 @@ export class MetricsService extends EventEmitter {
       return;
     }
 
-    const delay = Math.max(this.persistenceThrottleMs - elapsed, 50);
+    const delay = Math.max(
+      this.persistenceThrottleMs - elapsed,
+      MIN_PERSIST_DELAY_MS,
+    );
     this.pendingPersistTimeout = setTimeout(() => {
       this.pendingPersistTimeout = null;
       this.flushPersistence();
@@ -121,12 +126,17 @@ export class MetricsService extends EventEmitter {
     });
   }
 
+  /** A change to the store: schedule a save and tell the dashboard. */
+  private commit(): void {
+    this.markDirty();
+    this.broadcastMetrics();
+  }
+
   // The store aggregates globally; the identifiers stay in the signature so
   // call sites read clearly and a per-room breakdown has them to hand.
   recordAIMessage(_roomId: string, _aiId: string, _message: unknown): void {
     this.store.recordAIMessage();
-    this.markDirty();
-    this.broadcastMetrics();
+    this.commit();
   }
 
   recordAIResponse(params: {
@@ -135,8 +145,7 @@ export class MetricsService extends EventEmitter {
     responseTimeMs?: number;
   }): void {
     this.store.recordAIResponse(params);
-    this.markDirty();
-    this.broadcastMetrics();
+    this.commit();
   }
 
   recordAIError(params: {
@@ -146,8 +155,7 @@ export class MetricsService extends EventEmitter {
     errorMessage?: string;
   }): void {
     this.store.recordAIError(params);
-    this.markDirty();
-    this.broadcastMetrics();
+    this.commit();
   }
 
   recordUserMessage(
@@ -156,38 +164,17 @@ export class MetricsService extends EventEmitter {
     _message: unknown,
   ): void {
     this.store.recordUserMessage();
-    this.markDirty();
-    this.broadcastMetrics();
-  }
-
-  addMessageToHistory(
-    type: MessageHistoryEntry["type"],
-    timestamp: number,
-  ): void {
-    this.store.addMessageToHistory(type, timestamp);
-  }
-
-  pruneMessageHistory(
-    windowMs = 60 * 60 * 1000,
-    referenceTimestamp = Date.now(),
-  ): void {
-    this.store.pruneMessageHistory(windowMs, referenceTimestamp);
-  }
-
-  updateMessagesPerMinute(): void {
-    this.store.updateMessagesPerMinute();
+    this.commit();
   }
 
   updateActiveUsers(count: number): void {
     this.store.updateActiveUsers(count);
-    this.markDirty();
-    this.broadcastMetrics();
+    this.commit();
   }
 
   updateActiveRooms(count: number): void {
     this.store.updateActiveRooms(count);
-    this.markDirty();
-    this.broadcastMetrics();
+    this.commit();
   }
 
   getMetrics(): MetricsSnapshot & { timestamp: number; uptime: number } {
@@ -198,17 +185,15 @@ export class MetricsService extends EventEmitter {
     timestamp: number;
     uptime: number;
     hourly: MetricsBucket;
-    daily: MetricsBucket;
   } {
     return this.store.getDetailedMetrics();
   }
 
-  resetMetrics(): void {
-    this.store.resetMetrics();
-    this.markDirty();
-    this.broadcastMetrics();
-  }
-
+  /**
+   * Push the current metrics to the dashboard, at most once per throttle
+   * window. Only the dashboard room hears it: the payload carries raw
+   * provider error strings that chat sockets have no use for.
+   */
   broadcastMetrics(): void {
     const now = Date.now();
     if (now - this.lastBroadcast < this.broadcastInterval) {
@@ -216,18 +201,33 @@ export class MetricsService extends EventEmitter {
     }
 
     this.lastBroadcast = now;
-    const metrics = this.getMetrics();
-    this.io.emit(SOCKET_EVENTS.METRICS_UPDATE, metrics);
-    this.io.to("dashboard").emit(SOCKET_EVENTS.METRICS_UPDATE, metrics);
+    this.io
+      .to(DASHBOARD_ROOM_ID)
+      .emit(SOCKET_EVENTS.METRICS_UPDATE, this.getMetrics());
   }
 
   startMetricsBroadcast(): void {
-    setInterval(() => {
+    if (this.broadcastTimer) return;
+    this.broadcastTimer = setInterval(() => {
       this.broadcastMetrics();
-    }, 5000);
+    }, BROADCAST_HEARTBEAT_MS);
+    // Never the reason the process stays alive
+    this.broadcastTimer.unref?.();
   }
 
-  getMetricsHistory(duration = 60 * 60 * 1000): MetricsHistoryEntry[] {
+  /** Stop the heartbeat and any pending save (shutdown, tests). */
+  stop(): void {
+    if (this.broadcastTimer) {
+      clearInterval(this.broadcastTimer);
+      this.broadcastTimer = null;
+    }
+    if (this.pendingPersistTimeout) {
+      clearTimeout(this.pendingPersistTimeout);
+      this.pendingPersistTimeout = null;
+    }
+  }
+
+  getMetricsHistory(duration?: number): MetricsHistoryEntry[] {
     return this.store.getMetricsHistory(duration);
   }
 }

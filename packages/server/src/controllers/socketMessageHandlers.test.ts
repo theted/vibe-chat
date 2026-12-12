@@ -76,3 +76,38 @@ describe("handleUserMessage quote-replies", () => {
     expect(posted[0].replyToMessageId).toBeUndefined();
   });
 });
+
+describe("handleUserMessage with a malformed payload", () => {
+  const collectErrors = () => {
+    const errors: unknown[] = [];
+    const errorSocket = {
+      ...socket,
+      emit: (_event: string, payload: unknown) => errors.push(payload),
+    } as unknown as Socket;
+    return { errors, errorSocket };
+  };
+
+  it.each([
+    ["no payload", undefined],
+    ["content that is not a string", { content: { length: 3 } }],
+    ["blank content", { content: "   " }],
+  ])("refuses %s without posting", async (_label, payload) => {
+    const { context, posted } = makeContext();
+    const { errors, errorSocket } = collectErrors();
+
+    await handleUserMessage(context, errorSocket, payload as never);
+
+    expect(posted).toEqual([]);
+    expect(errors).toEqual([{ message: "Message content is required" }]);
+  });
+
+  it("measures length after trimming, like every other field", async () => {
+    const { context, posted } = makeContext();
+
+    await handleUserMessage(context, socket, {
+      content: `${" ".repeat(600)}hello${" ".repeat(600)}`,
+    });
+
+    expect(posted.map((message) => message.content)).toEqual(["hello"]);
+  });
+});

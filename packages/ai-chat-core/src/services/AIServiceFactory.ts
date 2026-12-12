@@ -12,54 +12,22 @@ import {
   openRouterServiceClass,
 } from "./serviceClassFactory.js";
 import { AI_PROVIDERS } from "@/config/aiProviders/index.js";
-import { PROVIDER_BASE_URLS } from "@/config/aiProviders/constants.js";
+import {
+  OPENROUTER_API_KEY_ENV_VAR,
+  PROVIDER_BASE_URLS,
+} from "@/config/aiProviders/constants.js";
 import type { AIServiceConfig, IAIService } from "@/types/index.js";
 import type { ServiceConstructor } from "@/types/services.js";
 
-// Providers proxied through OpenRouter with no provider-specific behavior;
-// their display name is identical to the provider name.
-const OPENROUTER_PROVIDERS = [
-  AI_PROVIDERS.AMAZON,
-  AI_PROVIDERS.ARCEE,
-  AI_PROVIDERS.BAIDU,
-  AI_PROVIDERS.BYTEDANCE,
-  AI_PROVIDERS.DATABRICKS,
-  AI_PROVIDERS.GEMINI,
-  AI_PROVIDERS.HUGGINGFACE,
-  AI_PROVIDERS.IBM,
-  AI_PROVIDERS.INCEPTION,
-  AI_PROVIDERS.INCLUSIONAI,
-  AI_PROVIDERS.INFLECTION,
-  AI_PROVIDERS.KIMI,
-  AI_PROVIDERS.LIQUID,
-  AI_PROVIDERS.MEITUAN,
-  AI_PROVIDERS.META_MUSE,
-  AI_PROVIDERS.MICROSOFT,
-  AI_PROVIDERS.MINIMAX,
-  AI_PROVIDERS.MISTRAL,
-  AI_PROVIDERS.NEXAGI,
-  AI_PROVIDERS.NOUS,
-  AI_PROVIDERS.NVIDIA,
-  AI_PROVIDERS.PERPLEXITY,
-  AI_PROVIDERS.PHIND,
-  AI_PROVIDERS.POOLSIDE,
-  AI_PROVIDERS.PRISMML,
-  AI_PROVIDERS.QWEN,
-  AI_PROVIDERS.SAKANA,
-  AI_PROVIDERS.SNOWFLAKE,
-  AI_PROVIDERS.STEPFUN,
-  AI_PROVIDERS.TENCENT,
-  AI_PROVIDERS.THINKING_MACHINES,
-  AI_PROVIDERS.UNBIASED,
-  AI_PROVIDERS.UPSTAGE,
-  AI_PROVIDERS.WRITER,
-  AI_PROVIDERS.XIAOMI,
-  AI_PROVIDERS.ZEROONEAI,
-];
-
-// Gemini, Kimi, Mistral, Perplexity and Qwen moved here on 2026-10-13 because
-// their direct keys fail (see each provider file). Their dedicated services
-// were deleted on 2026-10-15; git history has them if a direct key comes back.
+// Every provider that declares the OpenRouter key goes through OpenRouter
+// with no provider-specific behavior; its display name is the provider name.
+// Gemini, Kimi, Mistral, Perplexity and Qwen moved there on 2026-10-13
+// because their direct keys fail (see each provider file). Their dedicated
+// services were deleted on 2026-10-15; git history has them if a direct key
+// comes back.
+const OPENROUTER_PROVIDERS = Object.values(AI_PROVIDERS).filter(
+  ({ apiKeyEnvVar }) => apiKeyEnvVar === OPENROUTER_API_KEY_ENV_VAR,
+);
 
 export class AIServiceFactory {
   private static serviceRegistry: Record<string, ServiceConstructor> = {

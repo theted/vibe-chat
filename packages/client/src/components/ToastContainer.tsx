@@ -23,12 +23,14 @@ const typeStyles: Record<ToastType, string> = {
   success: "text-emerald-400",
   info: "text-muted",
   warning: "text-accent",
+  error: "text-danger",
 };
 
 const typeIcon: Record<ToastType, IconName> = {
   success: "sparkle",
   info: "chat",
   warning: "alert",
+  error: "alert",
 };
 
 const resolveType = (type: string): ToastType =>

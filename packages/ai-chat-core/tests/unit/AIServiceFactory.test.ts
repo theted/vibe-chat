@@ -28,9 +28,6 @@ class MockAIService implements IAIService {
   getModel() {
     return this.config.model.id;
   }
-  getEnhancedSystemPrompt(_additionalContext?: string) {
-    return this.config.model.systemPrompt || "";
-  }
   async validateConfiguration() {
     return true;
   }
@@ -184,7 +181,7 @@ describe("AIServiceFactory", () => {
         },
         model: {
           id: "test-model",
-          systemPrompt: "You are a test assistant",
+          maxTokens: 123,
         },
       };
 
@@ -193,9 +190,7 @@ describe("AIServiceFactory", () => {
       expect(receivedConfig).toBeTruthy();
       expect(receivedConfig!.provider.name).toBe("ConfigCapture");
       expect(receivedConfig!.model.id).toBe("test-model");
-      expect(receivedConfig!.model.systemPrompt).toBe(
-        "You are a test assistant",
-      );
+      expect(receivedConfig!.model.maxTokens).toBe(123);
     });
   });
 

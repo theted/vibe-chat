@@ -72,7 +72,7 @@ Production runs on one EC2 instance (`docker-compose.ec2.yml`) with the frontend
 The registry lives in code. See [AGENTS.md](AGENTS.md) for the full rules.
 
 - **Provider and model IDs**: `packages/ai-chat-core/src/config/aiProviders/providers/<provider>.ts`
-- **Which models are active**: participant `status` in `packages/ai-configs/src/participants.ts`
+- **Which models are active**: participant `status` in `packages/ai-configs/src/participants/<provider>.ts`
 - **Mention aliases** (`@gemini`, `@claude`, …): `packages/ai-configs/src/lookups.ts`
 - **Server-only disable**: `DISABLED_AI_MODELS=ID1,ID2` in `.env`
 
@@ -89,10 +89,9 @@ In Claude Code, the `/update-ai-models` skill researches new releases and update
 
 For a lab on OpenRouter, no service code is needed:
 
-1. Add `providers/<name>.ts` with `apiKeyEnvVar: "OPENROUTER_API_KEY"`, and register it in `aiProviders/index.ts` (`AI_PROVIDERS`) and `aiProviders/defaults.ts`
-2. Add it to `OPENROUTER_PROVIDERS` in `packages/ai-chat-core/src/services/AIServiceFactory.ts` and to `PROVIDER_ENV_VARS` in `packages/server/src/config/aiModels.ts`
-3. Add participants and mention aliases in `packages/ai-configs`
-4. Run `bun run validate:models:live`
+1. Add `providers/<name>.ts` with `apiKeyEnvVar: "OPENROUTER_API_KEY"`, and register it in `aiProviders/registry.ts` (`AI_PROVIDERS`). The service factory, the default models and the server's API-key lookup all derive from that list; a provider whose default is not its first model gets an entry in `EXPLICIT_DEFAULTS` (`aiProviders/defaults.ts`)
+2. Add participants and mention aliases in `packages/ai-configs`
+3. Run `bun run validate:models:live`
 
 A direct OpenAI-compatible API is one `openAICompatibleServiceClass(...)` entry in the factory plus a base URL in `aiProviders/constants.ts`. Only providers with custom behavior get their own service class.
 

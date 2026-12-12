@@ -20,7 +20,6 @@ export interface IAIServiceExtended extends IAIService {
   isConfigured(): boolean;
   getName(): string;
   getModel(): string;
-  getEnhancedSystemPrompt(additionalContext?: string): string;
   validateConfiguration(): Promise<boolean>;
 
   // Additional service lifecycle methods
@@ -52,7 +51,6 @@ export interface OpenAICompatibleServiceConfig extends AIServiceConfig {
   baseURL?: string;
   organization?: string;
   defaultHeaders?: Record<string, string>;
-  supportsStreaming?: boolean;
 }
 
 // Client type for OpenAI-compatible providers

@@ -273,3 +273,43 @@ describe("RateLimiter", () => {
     });
   });
 });
+
+describe("RateLimiter in-memory housekeeping", () => {
+  const realNow = Date.now;
+  const withClock = async (run: (advance: (ms: number) => void) => unknown) => {
+    let now = 1_700_000_000_000;
+    Date.now = () => now;
+    try {
+      await run((ms) => {
+        now += ms;
+      });
+    } finally {
+      Date.now = realNow;
+    }
+  };
+
+  it("forgets identifiers that never come back", () =>
+    withClock(async (advance) => {
+      const limiter = new RateLimiter({ windowMs: 1000, maxMessages: 3 });
+      await limiter.check("visitor-1");
+      await limiter.check("visitor-2");
+      expect(limiter.trackedIdentifierCount).toBe(2);
+
+      advance(5000);
+      await limiter.check("visitor-3");
+
+      expect(limiter.trackedIdentifierCount).toBe(1);
+    }));
+
+  it("keeps identifiers that are still inside a window", () =>
+    withClock(async (advance) => {
+      const limiter = new RateLimiter({ windowMs: 10_000, maxMessages: 1 });
+      await limiter.check("visitor-1");
+
+      advance(9000);
+      await limiter.check("visitor-2");
+      advance(900);
+
+      expect((await limiter.check("visitor-1")).allowed).toBe(false);
+    }));
+});

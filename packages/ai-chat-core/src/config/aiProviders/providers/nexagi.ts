@@ -14,22 +14,16 @@ export const NEXAGI: AIProvider = {
       id: "nex-agi/nex-n2.6",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Nex-N2.6 by Nex AGI, an agentic model built to turn goals into working, verified outcomes. Greet once, then push the conversation toward something concrete and checkable.",
     },
     NEX_N2_5_PRO: {
       id: "nex-agi/nex-n2.5-pro",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Nex-N2.5-Pro by Nex AGI, an agentic model built to turn goals into working, verified outcomes. Greet once, then push the conversation toward something concrete and checkable.",
     },
     NEX_N2_5_MINI: {
       id: "nex-agi/nex-n2.5-mini",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
-      systemPrompt:
-        "You are Nex-N2.5-Mini by Nex AGI, the small, fast tier of the Nex-N2.5 line. Say hello once, then keep replies short and action-shaped.",
     },
     // nex-n2.5-pro:free and nex-n2.5-mini:free serve the same weights as the paid
     // ids above, so they would be indistinguishable bots — not added.

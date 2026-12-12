@@ -11,6 +11,7 @@ import {
   USAGE_LINES,
   DEFAULT_MAX_TURNS,
   DEFAULT_ADDITIONAL_TURNS,
+  MAX_TURNS_LIMIT,
 } from "../config/constants.js";
 import type { ParticipantConfig, ParsedArgs } from "../types/cli.js";
 
@@ -40,6 +41,16 @@ export const displayUsage = (): void => {
   Object.values(AI_PROVIDERS).forEach((provider) => {
     console.log(`  - ${provider.apiKeyEnvVar} (for ${provider.name})`);
   });
+};
+
+/**
+ * A turn count from the command line: a whole number from 1 to
+ * MAX_TURNS_LIMIT, or null for anything else.
+ */
+export const parseTurnCount = (value: string | undefined): number | null => {
+  if (!value || !/^\d+$/.test(value)) return null;
+  const turns = Number(value);
+  return turns >= 1 && turns <= MAX_TURNS_LIMIT ? turns : null;
 };
 
 /**
@@ -107,10 +118,10 @@ const parsePositionalArgs = (args: string[], result: ParsedArgs): void => {
     topicIndex = args.length;
     result.topic = "Discuss this topic in an interesting way.";
   } else {
-    // Check if the last argument is a number (maxTurns)
-    const lastArg = args[args.length - 1];
-    if (/^\d+$/.test(lastArg)) {
-      result.maxTurns = parseInt(lastArg, 10);
+    // A trailing turn count, when it is one; otherwise it's topic text
+    const turns = parseTurnCount(args[args.length - 1]);
+    if (turns !== null && args.length - 1 > topicIndex) {
+      result.maxTurns = turns;
       result.topic = args.slice(topicIndex, args.length - 1).join(" ");
     } else {
       result.topic = args.slice(topicIndex).join(" ");
@@ -150,7 +161,14 @@ const parseNamedArgs = (args: string[], result: ParsedArgs): void => {
     } else if (arg === "--topic" && i + 1 < args.length) {
       result.topic = args[++i];
     } else if (arg === "--maxTurns" && i + 1 < args.length) {
-      result.maxTurns = parseInt(args[++i], 10) || DEFAULT_MAX_TURNS;
+      const value = args[++i];
+      const turns = parseTurnCount(value);
+      if (turns === null) {
+        console.warn(
+          `--maxTurns must be 1-${MAX_TURNS_LIMIT}; got "${value}", using ${DEFAULT_MAX_TURNS}.`,
+        );
+      }
+      result.maxTurns = turns ?? DEFAULT_MAX_TURNS;
     } else if (arg === "--singlePromptMode") {
       result.singlePromptMode = true;
     }
@@ -185,10 +203,9 @@ const parseContinueCommand = (args: string[], result: ParsedArgs): boolean => {
   result.participants = [];
 
   let endIndex = args.length;
-  const lastArg = args[args.length - 1];
-
-  if (lastArg && /^\d+$/.test(lastArg)) {
-    result.additionalTurns = parseInt(lastArg, 10);
+  const turns = args.length > 2 ? parseTurnCount(args[args.length - 1]) : null;
+  if (turns !== null) {
+    result.additionalTurns = turns;
     endIndex -= 1;
   }
 
@@ -206,8 +223,9 @@ const parseContinueCommand = (args: string[], result: ParsedArgs): boolean => {
 /**
  * Parse command line arguments
  */
-export const parseArgs = (): ParsedArgs | null => {
-  const args = process.argv.slice(2);
+export const parseArgs = (
+  args: string[] = process.argv.slice(2),
+): ParsedArgs | null => {
   const result: ParsedArgs = {
     participants: [],
     topic: DEFAULT_TOPIC,

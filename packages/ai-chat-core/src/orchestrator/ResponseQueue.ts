@@ -30,7 +30,7 @@ type ResponseHandler = (
   roomId: string,
   isUserResponse: boolean,
   options: GenerateResponseOptions,
-) => void;
+) => void | Promise<void>;
 
 export type { QueuedResponse, GenerateResponseOptions };
 
@@ -141,6 +141,30 @@ export class ResponseQueue {
     return this.activeCount;
   }
 
+  /**
+   * Hand a response to the generator. The generator frees the slot itself
+   * when it finishes; if it fails outright (it threw, or a listener on one
+   * of its events did) the slot is freed here, or the queue would be one
+   * slot short for good.
+   */
+  private dispatch(response: QueuedResponse): void {
+    const { aiId, roomId, isUserResponse, options } = response;
+    const release = (error: unknown) => {
+      console.error(
+        `[ResponseQueue] Dispatching ${aiId} in ${roomId} failed:`,
+        error,
+      );
+      this.onResponseComplete(roomId);
+    };
+    try {
+      Promise.resolve(
+        this.onDispatch(aiId, roomId, isUserResponse, options),
+      ).catch(release);
+    } catch (error) {
+      release(error);
+    }
+  }
+
   private sortQueue(): void {
     this.queue.sort((a, b) => a.scheduledTime - b.scheduledTime);
   }
@@ -175,12 +199,7 @@ export class ResponseQueue {
         response.roomId,
         (this.activeByRoom.get(response.roomId) ?? 0) + 1,
       );
-      this.onDispatch(
-        response.aiId,
-        response.roomId,
-        response.isUserResponse,
-        response.options,
-      );
+      this.dispatch(response);
     }
 
     if (this.queue.length === 0 || this.activeCount >= this.maxConcurrent) {
