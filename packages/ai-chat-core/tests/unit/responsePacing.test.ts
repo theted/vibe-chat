@@ -13,9 +13,14 @@ import {
 } from "@/orchestrator/constants.js";
 import { resolveOrchestratorOptions } from "@/orchestrator/orchestratorOptions.js";
 import { calculateResponseDelay } from "@/utils/orchestrator/responseScheduling.js";
+import {
+  makeTestScheduler,
+  roomMessage,
+} from "../helpers/schedulerTestUtils.js";
 
 const SAMPLES = 2_000;
 const SEED = 325;
+const NOW = 1_000_000;
 // An AI answering another AI never starts sooner than this, whatever its tempo
 const MIN_AI_TO_AI_REPLY_MS = 4_000;
 
@@ -132,6 +137,44 @@ describe("replies to another AI", () => {
 
     expect(Math.min(...delays)).toBeGreaterThanOrEqual(
       DEFAULTS.MIN_BACKGROUND_DELAY,
+    );
+  });
+});
+
+describe("typing awareness", () => {
+  // Every random draw is 0.5, so two schedules differ only by who is typing
+  const mentionReplyDelay = (generating: string[]) =>
+    withStubs(
+      () => 0.5,
+      () => {
+        const { scheduler, services, pending } = makeTestScheduler();
+        generating.forEach((aiId) => {
+          services.get(aiId)!.isGenerating = true;
+        });
+
+        scheduler.scheduleMentionReplies(
+          "default",
+          roomMessage({
+            senderType: "ai",
+            aiId: "AI_ONE",
+            mentionsNormalized: ["aithree"],
+          }),
+        );
+
+        expect(pending.map((reply) => reply.aiId)).toEqual(["AI_THREE"]);
+        return pending[0].scheduledTime - NOW;
+      },
+      NOW,
+    );
+
+  it("doesn't count the AI whose message is being posted as typing", () => {
+    // AI_ONE stays flagged as generating while its own message is delivered
+    expect(mentionReplyDelay(["AI_ONE"])).toBe(mentionReplyDelay([]));
+  });
+
+  it("still waits for another AI that is typing", () => {
+    expect(mentionReplyDelay(["AI_ONE", "AI_TWO"])).toBe(
+      mentionReplyDelay([]) + TIMING.TYPING_AWARENESS_DELAY,
     );
   });
 });

@@ -81,6 +81,12 @@ type ReplyPlan = {
   isMentioned: boolean;
   /** Stretches background delays as the room's budget runs out. */
   delayMultiplier?: number;
+  /**
+   * AI whose message is being posted right now. It stays flagged as
+   * generating until delivery finishes, but it is done typing, so it
+   * mustn't count towards typing awareness.
+   */
+  postingAiId?: string;
 };
 
 export class ResponseScheduler {
@@ -190,6 +196,7 @@ export class ResponseScheduler {
       trigger: message,
       isUserResponse: false,
       isMentioned: true,
+      postingAiId: message.aiId,
     });
   }
 
@@ -270,12 +277,14 @@ export class ResponseScheduler {
       isUserResponse,
       isMentioned,
       delayMultiplier = 1,
+      postingAiId,
     }: ReplyPlan,
   ): void {
     const { registry, getDelays, findPending, retarget } = this.deps;
     const delays = getDelays();
     const typingAICount = this.getRoomAIs(roomId).filter(
-      (aiId) => registry.services.get(aiId)?.isGenerating,
+      (aiId) =>
+        aiId !== postingAiId && registry.services.get(aiId)?.isGenerating,
     ).length;
 
     const fresh: QueuedResponse[] = [];
