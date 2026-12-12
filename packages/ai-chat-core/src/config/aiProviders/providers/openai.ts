@@ -7,6 +7,12 @@ import type { AIProvider } from "@/types/index.js";
 export const OPENAI: AIProvider = {
   name: "OpenAI",
   models: {
+    // GPT-6.3 Astra (added 2026-12-12) supersedes GPT-6.2 Astra at the same tier, so the 6.2 participant is parked.
+    GPT6_3_ASTRA: {
+      id: "gpt-6.3-astra",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     // GPT-6.2 Astra / Sol and GPT-6.1 Terra added 2026-11-23 (OpenAI flagship list). They supersede
     // GPT-6 Astra, GPT-6.1 Sol and GPT-5.6 Terra at the same or lower price, so those participants are parked.
     GPT6_2_ASTRA: {

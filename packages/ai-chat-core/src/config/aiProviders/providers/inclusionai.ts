@@ -9,6 +9,16 @@ import type { AIProvider } from "@/types/index.js";
 export const INCLUSIONAI: AIProvider = {
   name: "InclusionAI",
   models: {
+    LING_3_2_FLASH: {
+      id: "inclusionai/ling-3.2-flash",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
+    LING_3_2_AIR: {
+      id: "inclusionai/ling-3.2-air",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     // Released 2026-10-02 and currently free on OpenRouter; listed first so it is the default.
     LING_3_1_FLASH: {
       id: "inclusionai/ling-3.1-flash",

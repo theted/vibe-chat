@@ -10,6 +10,16 @@ export const QWEN: AIProvider = {
   // the US-region key's workspace has no model access (403 "Model access denied").
   // To go back, restore the direct ids and env var from git history.
   models: {
+    QWEN3_8_MAX_PRIME: {
+      id: "qwen/qwen3.8-max-prime",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
+    QWEN4_35B_A3B: {
+      id: "qwen/qwen4-35b-a3b",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     // Qwen4 Max added 2026-11-23 from OpenRouter's catalog as the new provider default.
     QWEN4_MAX: {
       id: "qwen/qwen4-max",

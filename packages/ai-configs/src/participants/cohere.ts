@@ -1,6 +1,22 @@
 import type { AiParticipant } from "../types.js";
 
 export const COHERE_PARTICIPANTS: AiParticipant[] = [
+  {
+    id: "COHERE_NORTH_MINI_CODE_1_0",
+    name: "North Mini Code 1.0",
+    alias: "north-mini-code",
+    provider: "Cohere",
+    status: "active",
+    emoji: "🆕",
+  },
+  {
+    id: "COHERE_C4AI_AYA_EXPANSE_32B",
+    name: "Aya Expanse 32B",
+    alias: "aya-expanse-32b",
+    provider: "Cohere",
+    status: "active",
+    emoji: "✨",
+  },
   // Cohere Models - Naval/seafaring
   {
     id: "COHERE_COMMAND_A_03_2025",

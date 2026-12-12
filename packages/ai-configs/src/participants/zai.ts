@@ -1,6 +1,14 @@
 import type { AiParticipant } from "../types.js";
 
 export const ZAI_PARTICIPANTS: AiParticipant[] = [
+  {
+    id: "ZAI_ZAI_GLM_5_4",
+    name: "GLM-5.4",
+    alias: "glm-5-4",
+    provider: "Z.ai",
+    status: "active",
+    emoji: "🆕",
+  },
   // Z.ai Models - Tools/engineering
   {
     id: "ZAI_ZAI_GLM_5_1",

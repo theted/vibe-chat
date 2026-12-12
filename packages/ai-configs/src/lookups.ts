@@ -35,13 +35,13 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "claude-sonnet-5": "claude-sonnet-5",
   "claude-haiku-5-5": "claude-haiku-5-5",
   "claude-haiku-5.5": "claude-haiku-5-5",
-  "gpt-6.2-astra": "gpt-6.2-astra",
-  "gpt-6.2": "gpt-6.2-astra",
+  "gpt-6.2-astra": "gpt-6.3-astra",
+  "gpt-6.2": "gpt-6.3-astra",
   "gpt-6.2-sol": "gpt-6.2-sol",
   "gpt-6.1-terra": "gpt-6.1-terra",
-  "gpt-6-astra": "gpt-6.2-astra",
-  "gpt-6": "gpt-6.2-astra",
-  astra: "gpt-6.2-astra",
+  "gpt-6-astra": "gpt-6.3-astra",
+  "gpt-6": "gpt-6.3-astra",
+  astra: "gpt-6.3-astra",
   // Parked Sol/Luna models resolve to the newer models that replaced them
   "gpt-6.1": "gpt-6.2-sol",
   "gpt-6.1-sol": "gpt-6.2-sol",
@@ -100,7 +100,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "claude-sonnet-4-5": "claude-sonnet-5-5",
 
   // OpenAI/GPT
-  gpt: "gpt-6.2-astra",
+  gpt: "gpt-6.3-astra",
   "gpt-5.5": "gpt-5.5",
   "gpt-5.5-pro": "gpt-5.5-pro",
   gpt4: "gpt-4o",
@@ -110,8 +110,8 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "gpt-4.1": "gpt-4.1",
   "gpt-4.1-mini": "gpt-4.1-mini",
   "gpt-4.1-nano": "gpt-6-luna",
-  openai: "gpt-6.2-astra",
-  chatgpt: "gpt-6.2-astra",
+  openai: "gpt-6.3-astra",
+  chatgpt: "gpt-6.3-astra",
   "chatgpt-5-mini": "gpt-6.1-terra",
   "chatgpt-5.1-mini": "gpt-6.1-terra",
   "gpt-5.2": "gpt-5.2",
@@ -301,7 +301,6 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
 
   // StepFun (OpenRouter)
   stepfun: "step-3.7-flash",
-  "step-5": "step-5-preview",
 
   // Inflection AI (OpenRouter)
 

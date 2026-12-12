@@ -14,7 +14,8 @@ const registryKey = (alias: string) => normalizeAlias(toMentionAlias(alias));
 
 describe("loose @mention routing", () => {
   it("routes dotted, hyphenated, upper-case and underscored spellings", () => {
-    const expected = registryKey("gpt-6.2-astra");
+    // GPT-6.2 Astra is parked and its alias now points at GPT-6.3 Astra
+    const expected = registryKey("gpt-6.3-astra");
     for (const spelling of [
       "@gpt-6.2-astra",
       "@gpt-6-2-astra",

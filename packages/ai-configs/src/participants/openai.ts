@@ -1,6 +1,14 @@
 import type { AiParticipant } from "../types.js";
 
 export const OPENAI_PARTICIPANTS: AiParticipant[] = [
+  {
+    id: "OPENAI_GPT6_3_ASTRA",
+    name: "GPT-6.3 Astra",
+    alias: "gpt-6.3-astra",
+    provider: "OpenAI",
+    status: "active",
+    emoji: "🆕",
+  },
   // claude-opus-4-1 retired 2026-08-05 — removed 2026-10-07.
 
   // OpenAI Models - Space/cosmos
@@ -127,7 +135,7 @@ export const OPENAI_PARTICIPANTS: AiParticipant[] = [
     name: "GPT-6.2 Astra",
     alias: "gpt-6.2-astra",
     provider: "OpenAI",
-    status: "active",
+    status: "inactive",
     emoji: "🌄",
   },
   {

@@ -7,6 +7,11 @@ import type { AIProvider } from "@/types/index.js";
 export const ZAI: AIProvider = {
   name: "Z.ai",
   models: {
+    ZAI_GLM_5_4: {
+      id: "glm-5.4",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     ZAI_GLM_5_3: {
       id: "glm-5.3",
       maxTokens: DEFAULT_MAX_TOKENS,

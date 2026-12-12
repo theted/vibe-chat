@@ -1,6 +1,14 @@
 import type { AiParticipant } from "../types.js";
 
 export const AMAZON_PARTICIPANTS: AiParticipant[] = [
+  {
+    id: "AMAZON_ERGO_1_0",
+    name: "Amazon Ergo 1.0",
+    alias: "amazon-ergo",
+    provider: "Amazon",
+    status: "active",
+    emoji: "🆕",
+  },
   // Amazon Models - Rainforest
   {
     id: "AMAZON_NOVA_2_LITE_V1",
