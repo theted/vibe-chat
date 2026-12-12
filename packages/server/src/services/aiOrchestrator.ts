@@ -32,6 +32,9 @@ import {
 } from "./modelHealthCache.js";
 
 const MAX_PARALLEL_HEALTH_CHECKS = 8;
+// Provider errors are long; 120 chars cut off the reason (e.g. "requires more
+// credits"), which is what an operator needs when models vanish from the roster.
+const HEALTH_ERROR_LOG_MAX_CHARS = 400;
 
 type HealthCheckCandidate = {
   /** Participant ID, identical to the orchestrator's aiId. */
@@ -175,7 +178,7 @@ export const initializeAISystem = async (): Promise<AISystem> => {
       orchestrator.removeAI(candidate.id);
       failures += 1;
       console.warn(
-        `🩺 ❌ ${candidate.id}: ${error.slice(0, 120)} — removed from participants`,
+        `🩺 ❌ ${candidate.id} (${candidate.modelId}): ${error.slice(0, HEALTH_ERROR_LOG_MAX_CHARS)} — removed from participants`,
       );
       onParticipantsChanged?.();
     });
