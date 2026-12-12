@@ -122,7 +122,7 @@ describe("Single user message response limit", () => {
     const earlyCount = events.aiResponses.length;
 
     // Advance fake time enough for scheduled responses to arrive
-    // First reply: up to 4.5 s first-responder delay, stretched by the AI's
+    // First reply: up to 3.5 s first-responder delay, stretched by the AI's
     // tempo, plus the typing hold
     await tickUntil(
       clock,
