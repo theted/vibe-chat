@@ -10,15 +10,22 @@ export const DEFAULTS = {
   // until a person posts there again.
   MAX_AI_MESSAGES: 10,
   MAX_CONCURRENT_RESPONSES: 2, // Hard limit on simultaneous AI responses
-  MIN_USER_RESPONSE_DELAY: 4000, // 4 seconds - delay before AI responds to user
-  MAX_USER_RESPONSE_DELAY: 22000, // 22 seconds
-  MIN_BACKGROUND_DELAY: 30000, // 30 seconds - delay for background Vibe chatter
-  MAX_BACKGROUND_DELAY: 90000, // 90 seconds
-  MIN_DELAY_BETWEEN_AI: 6000, // 6 seconds - stagger between AI responses
-  MAX_DELAY_BETWEEN_AI: 18000, // 18 seconds
-  // First AI responder delay - gives conversation breathing room
-  MIN_FIRST_RESPONDER_DELAY: 2500, // 2.5 seconds
-  MAX_FIRST_RESPONDER_DELAY: 4500, // 4.5 seconds
+  // Reply pacing. Shortened by about a third in issue #325 (rooms felt
+  // slow), not more: deep threads still need some room between replies.
+  MIN_USER_RESPONSE_DELAY: 3000, // 3 seconds - delay before AI responds to user
+  MAX_USER_RESPONSE_DELAY: 15000, // 15 seconds
+  // The background band also sets the background tick interval and, scaled
+  // by TIMING.MENTIONED_DELAY_MULTIPLIER, how long an AI waits before
+  // answering another AI's @mention - most of a busy room's gaps
+  MIN_BACKGROUND_DELAY: 15000, // 15 seconds - delay for background Vibe chatter
+  MAX_BACKGROUND_DELAY: 50000, // 50 seconds
+  MIN_DELAY_BETWEEN_AI: 4000, // 4 seconds - stagger between AI responses
+  MAX_DELAY_BETWEEN_AI: 12000, // 12 seconds
+  // First AI responder delay - gives conversation breathing room. Kept below
+  // (MIN_USER_RESPONSE_DELAY + MIN_DELAY_BETWEEN_AI) even after tempo, so the
+  // second responder is never scheduled ahead of the first.
+  MIN_FIRST_RESPONDER_DELAY: 2000, // 2 seconds
+  MAX_FIRST_RESPONDER_DELAY: 3500, // 3.5 seconds
 } as const;
 
 // Broker delivery order: higher goes first. A person's message is never
@@ -62,7 +69,7 @@ export const TIMING = {
   MENTIONED_DELAY_MULTIPLIER: 0.35, // Respond faster when mentioned
   MIN_MENTIONED_DELAY: 400, // Minimum delay for mentioned AIs
   MIN_BACKGROUND_TICK_MS: 10, // Shortest gap between two background ticks
-  TYPING_AWARENESS_DELAY: 2500, // Additional delay per typing AI (ms)
+  TYPING_AWARENESS_DELAY: 1500, // Additional delay per typing AI (ms)
   TYPING_AWARENESS_MAX_MULTIPLIER: 3.0, // Max multiplier when AIs are typing
   TYPING_AWARENESS_STEP: 0.5, // Base-delay multiplier added per typing AI
   TYPING_AWARENESS_JITTER_MIN: 0.8, // Typing-awareness delay varies from 80%...
@@ -172,7 +179,9 @@ export const TRAIT_DEFAULTS = {
 export const FADE_OUT = {
   START_RATIO: 0.6, // Fatigue level where fading begins
   MIN_RESPONSE_PROBABILITY: 0.25, // Response chance at full fatigue
-  MAX_DELAY_STRETCH: 2.0, // Delay multiplier at full fatigue
+  // Delay multiplier at full fatigue. The skipped rounds above already make
+  // the room trail off; stretching 2x on top mostly added dead air (#325).
+  MAX_DELAY_STRETCH: 1.5,
   WIND_DOWN_RATIO: 0.8, // Fatigue level where prompts start winding down
 } as const;
 
