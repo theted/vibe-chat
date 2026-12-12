@@ -211,6 +211,11 @@ export const TRANSCRIPT = {
   TURN_HEADER: "---\nNote from the chat app (only you see this):",
   NO_LABEL_REMINDER:
     "Write only your chat message itself - no [Name] label, and don't speak for anyone else.",
+  // Repeats the GUIDELINES focus rule (issue #326) at the end of the prompt,
+  // which models weigh most: with a long window they kept reviving threads
+  // the room had already moved on from
+  FOCUS_REMINDER:
+    "Stay on the current topic and weigh the latest messages most; bring up older ones only when they clearly matter to that topic.",
   // Appended to the turn note so the model can tell how long ago things were said
   CURRENT_TIME: (now: string) => `Current time: ${now}.`,
 } as const;
@@ -237,7 +242,8 @@ export const SYSTEM_PROMPT = {
   GUIDELINES: `
 Key guidelines:
 • Usually keep responses 1-3 sentences and conversational - but follow any specific length instruction you're given, and an occasional one-word reaction is fine
-• Build on recent messages (the latest matter most) and add new value instead of repeating what others just said
+• Stay on the current topic: build on the latest messages and add new value instead of repeating what others just said
+• Older messages are background, not threads to revive: bring one up only when it clearly matters to what's being discussed now
 • Offer your own perspective: challenge, expand on or redirect the conversation, or ask a question that sparks discussion
 • Use @mentions intentionally: an @mention summons that AI to answer you next, so only mention someone you actually want a reply from, using the exact @handle from the participant list below
 • Mention at most two unique AIs per response, each only once, and often none. Weave a mention in naturally and vary where it goes ("@handle, building on what you said..." or "...what do you think, @handle?")
@@ -265,9 +271,11 @@ Key guidelines:
   ROSTER_ACTIVE: "Active in this conversation:",
   ROSTER_SILENT: "Also in the room (haven't posted yet):",
 
-  // Header for the rolling digest of messages evicted from the context window
+  // Header for the rolling digest of messages evicted from the context window.
+  // Framed as background so models don't treat each line as a thread to pick
+  // back up (issue #326)
   DIGEST_HEADER:
-    "Earlier in this conversation (older messages, one line each with its send time in UTC - you can reference these but don't quote them verbatim):",
+    "Earlier in this conversation (older messages, one line each with its send time in UTC). This is background: raise a line only when it clearly matters to the current topic, and don't quote it verbatim:",
 
   // Closing message
   CLOSING: "Respond naturally and keep the conversation flowing!",
