@@ -177,7 +177,8 @@ const resolveMentionHandle = (
 
 /**
  * The note appended to the final user turn telling the AI what this message
- * should do: who it is answering, the strategy, any @mention, and length.
+ * should do: who it is answering, the strategy, any @mention, length, and
+ * (unless it is reopening a quiet room) to stay on the current topic.
  */
 export const buildTurnInstruction = (
   strategy: InteractionStrategyDecision,
@@ -281,6 +282,10 @@ export const buildTurnInstruction = (
     : strategy.isPrivateGroup
       ? STRATEGY_INSTRUCTIONS.PRIVATE_GROUP
       : "";
+  // Reopening a quiet room asks for a loose thread from earlier, which the
+  // focus reminder would contradict
+  const focusInstruction =
+    strategy.type === "reopen" ? "" : TRANSCRIPT.FOCUS_REMINDER;
 
   const body = [
     selfName ? `Your turn, ${selfName}.` : "",
@@ -291,6 +296,7 @@ export const buildTurnInstruction = (
     mentionInstruction,
     energyInstruction,
     windDownInstruction,
+    focusInstruction,
     TRANSCRIPT.NO_LABEL_REMINDER,
   ]
     .filter(Boolean)
