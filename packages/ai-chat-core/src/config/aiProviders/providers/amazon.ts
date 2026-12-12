@@ -9,6 +9,11 @@ import type { AIProvider } from "@/types/index.js";
 export const AMAZON: AIProvider = {
   name: "Amazon",
   models: {
+    ERGO_1_0: {
+      id: "amazon/ergo-1.0",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     NOVA_PREMIER_V1: {
       id: "amazon/nova-premier-v1",
       maxTokens: DEFAULT_MAX_TOKENS,

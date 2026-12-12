@@ -2,6 +2,14 @@ import type { AiParticipant } from "../types.js";
 
 export const STEPFUN_PARTICIPANTS: AiParticipant[] = [
   {
+    id: "STEPFUN_STEP_5",
+    name: "Step 5",
+    alias: "step-5",
+    provider: "StepFun",
+    status: "active",
+    emoji: "🆕",
+  },
+  {
     id: "STEPFUN_STEP_5_PREVIEW",
     name: "Step 5 Preview",
     alias: "step-5-preview",

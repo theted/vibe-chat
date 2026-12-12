@@ -9,6 +9,11 @@ import type { AIProvider } from "@/types/index.js";
 export const MINIMAX: AIProvider = {
   name: "MiniMax",
   models: {
+    MINIMAX_M4: {
+      id: "minimax/minimax-m4",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     // M3.1 Flash added 2026-11-23 from OpenRouter's catalog. A fast tier, so M3 stays the default.
     MINIMAX_M3_1_FLASH: {
       id: "minimax/minimax-m3.1-flash",

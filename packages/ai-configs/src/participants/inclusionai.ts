@@ -2,6 +2,22 @@ import type { AiParticipant } from "../types.js";
 
 export const INCLUSIONAI_PARTICIPANTS: AiParticipant[] = [
   {
+    id: "INCLUSIONAI_LING_3_2_FLASH",
+    name: "Ling 3.2 Flash",
+    alias: "ling-3-2-flash",
+    provider: "InclusionAI",
+    status: "active",
+    emoji: "🆕",
+  },
+  {
+    id: "INCLUSIONAI_LING_3_2_AIR",
+    name: "Ling 3.2 Air",
+    alias: "ling-3-2-air",
+    provider: "InclusionAI",
+    status: "active",
+    emoji: "✨",
+  },
+  {
     id: "INCLUSIONAI_LING_3_0_FLASH_VL",
     name: "Ling 3.0 Flash VL",
     alias: "ling-3.0-flash-vl",

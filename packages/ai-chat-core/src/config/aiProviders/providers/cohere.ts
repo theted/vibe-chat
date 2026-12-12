@@ -7,6 +7,16 @@ import type { AIProvider } from "@/types/index.js";
 export const COHERE: AIProvider = {
   name: "Cohere",
   models: {
+    NORTH_MINI_CODE_1_0: {
+      id: "north-mini-code-1.0",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
+    C4AI_AYA_EXPANSE_32B: {
+      id: "c4ai-aya-expanse-32b",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     COMMAND_A_PLUS_05_2026: {
       id: "command-a-plus-05-2026",
       maxTokens: DEFAULT_MAX_TOKENS,

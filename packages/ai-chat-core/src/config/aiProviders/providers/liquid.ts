@@ -9,6 +9,11 @@ import type { AIProvider } from "@/types/index.js";
 export const LIQUID: AIProvider = {
   name: "Liquid AI",
   models: {
+    LFM_3_1_7B: {
+      id: "liquid/lfm-3-1.7b",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     LFM_2_5_24B: {
       id: "liquid/lfm-2.5-24b-a2b",
       maxTokens: DEFAULT_MAX_TOKENS,

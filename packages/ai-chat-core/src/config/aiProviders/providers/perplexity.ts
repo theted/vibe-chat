@@ -10,6 +10,11 @@ export const PERPLEXITY: AIProvider = {
   // the account is out of credits (401 "You exceeded your current quota").
   // To go back, restore the direct ids and env var from git history.
   models: {
+    SONAR_PRO_SEARCH: {
+      id: "perplexity/sonar-pro-search",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     // Search models
     SONAR: {
       id: "perplexity/sonar",

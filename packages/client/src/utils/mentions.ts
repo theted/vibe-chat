@@ -137,13 +137,20 @@ export const resolveMentionVoiceKey = (
   const canonical = Object.entries(AI_MENTION_MAPPINGS).find(
     ([alias]) => alias.toLowerCase() === bare,
   )?.[1];
-  const targets = new Set(
-    [bare, canonical].map((value) => normalizeAliasKey(value)).filter(Boolean),
+  // A parked model keeps its alias, so the bare mention can match the parked
+  // participant first. Follow the routed target before the bare alias so the
+  // chip takes the successor's voice, as the routing does.
+  const pool = [...aiParticipants, ...DEFAULT_AI_PARTICIPANTS];
+  const findByKeys = (keys: Set<string>) =>
+    pool.find(({ id, alias, name }) =>
+      [id, alias, name].some((value) => keys.has(normalizeAliasKey(value))),
+    );
+  const canonicalKeys = new Set(
+    [canonical].map((value) => normalizeAliasKey(value)).filter(Boolean),
   );
-
-  const participant = [...aiParticipants, ...DEFAULT_AI_PARTICIPANTS].find(
-    ({ id, alias, name }) =>
-      [id, alias, name].some((value) => targets.has(normalizeAliasKey(value))),
-  );
+  const bareKeys = new Set([normalizeAliasKey(bare)].filter(Boolean));
+  const participant =
+    (canonicalKeys.size ? findByKeys(canonicalKeys) : undefined) ??
+    findByKeys(bareKeys);
   return participant ? getModelVoiceKey(participant) : null;
 };

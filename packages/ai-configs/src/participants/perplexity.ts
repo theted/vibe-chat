@@ -1,6 +1,14 @@
 import type { AiParticipant } from "../types.js";
 
 export const PERPLEXITY_PARTICIPANTS: AiParticipant[] = [
+  {
+    id: "PERPLEXITY_SONAR_PRO_SEARCH",
+    name: "Perplexity Sonar Pro Search",
+    alias: "sonar-pro-search",
+    provider: "Perplexity",
+    status: "active",
+    emoji: "🆕",
+  },
   // Perplexity Models - Sonar/signal
   {
     id: "PERPLEXITY_SONAR",

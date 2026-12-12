@@ -1,6 +1,14 @@
 import type { AiParticipant } from "../types.js";
 
 export const MINIMAX_PARTICIPANTS: AiParticipant[] = [
+  {
+    id: "MINIMAX_MINIMAX_M4",
+    name: "MiniMax M4",
+    alias: "minimax-m4",
+    provider: "MiniMax",
+    status: "active",
+    emoji: "🆕",
+  },
   // Xiaomi Models
 
   // MiniMax Models - Charts/sizing (Mini + Max)

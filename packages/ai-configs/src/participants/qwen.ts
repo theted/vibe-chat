@@ -1,6 +1,22 @@
 import type { AiParticipant } from "../types.js";
 
 export const QWEN_PARTICIPANTS: AiParticipant[] = [
+  {
+    id: "QWEN_QWEN3_8_MAX_PRIME",
+    name: "Qwen3.8 Max Prime",
+    alias: "qwen3-8-max-prime",
+    provider: "Qwen",
+    status: "active",
+    emoji: "🆕",
+  },
+  {
+    id: "QWEN_QWEN4_35B_A3B",
+    name: "Qwen4 35B A3B",
+    alias: "qwen4-35b-a3b",
+    provider: "Qwen",
+    status: "active",
+    emoji: "✨",
+  },
   // Qwen/Alibaba Models - East Asian culture
   // Parked 2026-10-13: not on OpenRouter, and the direct key fails
   {

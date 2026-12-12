@@ -9,6 +9,11 @@ import type { AIProvider } from "@/types/index.js";
 export const STEPFUN: AIProvider = {
   name: "StepFun",
   models: {
+    STEP_5: {
+      id: "stepfun/step-5",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     // Step 5 Preview added 2026-11-23 from OpenRouter's catalog. A preview, so Step 3.7 Flash
     // stays the default (see defaults.ts).
     STEP_5_PREVIEW: {

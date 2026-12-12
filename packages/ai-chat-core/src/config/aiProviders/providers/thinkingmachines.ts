@@ -9,6 +9,11 @@ import type { AIProvider } from "@/types/index.js";
 export const THINKING_MACHINES: AIProvider = {
   name: "Thinking Machines",
   models: {
+    INKLING_SMALL: {
+      id: "thinkingmachines/inkling-small",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     // Inkling 2 Small and Mini added 2026-11-23 from OpenRouter's catalog. No full-size Inkling 2
     // yet, so the original Inkling stays the default.
     INKLING_2_SMALL: {
