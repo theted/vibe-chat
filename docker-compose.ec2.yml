@@ -28,8 +28,10 @@ services:
       # (.env.example ships http://localhost:8000 for running outside Docker)
       # can't point the container at itself.
       - CHROMA_URL=http://chroma:8000
+      # The image has a directory at /app/model-health.json, so the cache is mounted elsewhere
+      - MODEL_HEALTH_PATH=/app/data/model-health.json
     volumes:
-      - ./model-health.json:/app/model-health.json
+      - ./model-health.json:/app/data/model-health.json
     restart: always
     logging:
       driver: "json-file"
