@@ -82,7 +82,9 @@ const MessageInput = ({
   );
 
   const applySuggestion = (suggestion: MentionSuggestion) => {
-    setMessage((draft) => applyMentionSuggestion(draft, suggestion));
+    const next = applyMentionSuggestion(message, suggestion);
+    setMessage(next);
+    chatTip.dismissIfMentioned(next);
     textareaRef.current?.focus();
   };
 
