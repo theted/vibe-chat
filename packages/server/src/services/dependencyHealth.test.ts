@@ -57,7 +57,10 @@ describe("checkChroma", () => {
 
   beforeAll(async () => {
     server = createServer((req, res) => {
-      const status = req.url === "/api/v2/heartbeat" ? heartbeatStatus : 404;
+      const status =
+        req.url === "/api/v2/heartbeat" || req.url === "/chroma/api/v2/heartbeat"
+          ? heartbeatStatus
+          : 404;
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ "nanosecond heartbeat": 1 }));
     });
@@ -77,6 +80,12 @@ describe("checkChroma", () => {
     heartbeatStatus = 200;
 
     expect((await checkChroma(baseUrl)).status).toBe("up");
+  });
+
+  it("keeps a path prefix in CHROMA_URL", async () => {
+    heartbeatStatus = 200;
+
+    expect((await checkChroma(`${baseUrl}/chroma`)).status).toBe("up");
   });
 
   it("reports the HTTP status when the heartbeat fails", async () => {

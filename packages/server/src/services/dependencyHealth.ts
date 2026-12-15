@@ -8,7 +8,8 @@ import { withTimeout } from "@/utils/promiseUtils.js";
 import type { RedisClient } from "./RedisClient.js";
 
 export const DEPENDENCY_CHECK_TIMEOUT_MS = 2_000;
-const CHROMA_HEARTBEAT_PATH = "/api/v2/heartbeat";
+// Relative, so a CHROMA_URL with a path prefix keeps it
+const CHROMA_HEARTBEAT_PATH = "api/v2/heartbeat";
 
 export type DependencyState = "up" | "down" | "disabled";
 
@@ -74,9 +75,10 @@ export const checkChroma = (
   if (!chromaUrl) return Promise.resolve({ status: "disabled" });
 
   return runProbe(async () => {
+    const base = chromaUrl.endsWith("/") ? chromaUrl : `${chromaUrl}/`;
     let response: Response;
     try {
-      response = await fetch(new URL(CHROMA_HEARTBEAT_PATH, chromaUrl), {
+      response = await fetch(new URL(CHROMA_HEARTBEAT_PATH, base), {
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch {

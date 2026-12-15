@@ -48,7 +48,8 @@ jobs:
             if [ ! -f model-health.json ]; then echo '{"updatedAt":"","entries":{}}' > model-health.json; fi
             COMPOSE_FILES="-f docker-compose.base.yml -f docker-compose.ec2.yml"
             # Log shipping is opt-in until the instance role exists (see docker-compose.cloudwatch.yml)
-            if grep -qx 'CLOUDWATCH_LOGS=true' .env; then
+            # Strip quotes, spaces and CRs so CLOUDWATCH_LOGS="true" counts too
+            if tr -d '\r"\047 \t' < .env | grep -qx 'CLOUDWATCH_LOGS=true'; then
               COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.cloudwatch.yml"
             fi
             docker compose $COMPOSE_FILES --env-file .env up -d --build

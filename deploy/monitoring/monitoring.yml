@@ -45,7 +45,7 @@ Parameters:
   LogGroupName:
     Type: String
     Default: /vibe-chat/prod
-    Description: Must match awslogs-group in docker-compose.cloudwatch.yml.
+    Description: Must match CLOUDWATCH_LOG_GROUP in the box's .env (docker-compose.cloudwatch.yml); defaults agree.
   LogRetentionDays:
     Type: Number
     Default: 30

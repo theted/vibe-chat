@@ -12,9 +12,10 @@
 x-cloudwatch-logging: &cloudwatch-logging
   driver: awslogs
   options:
-    # Must match LogGroupName in deploy/monitoring/monitoring.yml. The region
+    # Must match LogGroupName in deploy/monitoring/monitoring.yml: set
+    # CLOUDWATCH_LOG_GROUP in .env if the stack uses another name. The region
     # comes from instance metadata.
-    awslogs-group: /vibe-chat/prod
+    awslogs-group: ${CLOUDWATCH_LOG_GROUP:-/vibe-chat/prod}
     # One stream per container name, so redeploys keep writing to the same one
     tag: "{{.Name}}"
     # Buffer rather than block the app's stdout when CloudWatch is slow
