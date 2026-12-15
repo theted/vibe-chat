@@ -50,9 +50,7 @@ describe("code agent MCP server", () => {
       arguments: { path: "README.md" },
     });
     expect(result.isError).toBeFalsy();
-    expect(textOf(result)).toBe(
-      "README.md (lines 1-2 of 2)\n    1\t# Demo\n    2\t",
-    );
+    expect(textOf(result)).toBe("README.md (lines 1-1 of 1)\n    1\t# Demo");
   });
 
   test("turns a refused path into an error result", async () => {

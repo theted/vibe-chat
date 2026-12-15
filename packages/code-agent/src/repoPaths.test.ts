@@ -21,12 +21,15 @@ describe("toRepoRelativePath", () => {
     ".git/config",
     ".env",
     "packages/server/.env.local",
+    ".envrc",
+    "config/.env-secrets",
   ])("refuses %p", (input) => {
     expect(() => toRepoRelativePath(input)).toThrow(RepoPathError);
   });
 
-  test("allows .env.example lookalikes only when they aren't .env files", () => {
-    expect(toRepoRelativePath(".envrc-notes.md")).toBe(".envrc-notes.md");
+  test("allows paths that only mention env without being .env files", () => {
+    expect(toRepoRelativePath("docs/env.md")).toBe("docs/env.md");
+    expect(toRepoRelativePath("src/environment.ts")).toBe("src/environment.ts");
   });
 });
 

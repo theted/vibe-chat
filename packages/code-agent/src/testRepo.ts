@@ -1,6 +1,6 @@
 /** Test helper: a throwaway git repo with a few tracked files. */
 import { execFileSync } from "child_process";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "fs";
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 
@@ -23,6 +23,7 @@ export const createTestRepo = () => {
   });
   writeFileSync(path.join(dir, ".env"), "SECRET=1\n");
   writeFileSync(path.join(dir, ".gitignore"), ".env\n");
+  symlinkSync(".env", path.join(dir, "env-link"));
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: dir, stdio: "pipe" });
   git("init", "--quiet", "--initial-branch=master");

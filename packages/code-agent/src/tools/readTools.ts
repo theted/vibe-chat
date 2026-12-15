@@ -2,9 +2,11 @@
  * Read-only views of the repository for @Chat: a file, a directory, a grep,
  * the git history. Each returns plain text sized for a model's context.
  */
-import { readFile as readFileFromDisk } from "fs/promises";
+import { readFile as readFileFromDisk, realpath } from "fs/promises";
+import path from "path";
 
 import {
+  BLOCKED_PATH_PATTERNS,
   GIT_LOG_DEFAULT_LIMIT,
   GIT_LOG_MAX_LIMIT,
   GREP_MAX_LINE_CHARS,
@@ -39,6 +41,31 @@ const trackedFiles = async (
   return stdout.split("\0").filter(Boolean);
 };
 
+/**
+ * The checked path after following symlinks, so a link can't lead to a
+ * blocked file (.env, .git) or out of the checkout.
+ */
+const resolveReal = async (root: string, relative: string): Promise<string> => {
+  const absolute = resolveInRepo(root, relative);
+  let real: string;
+  try {
+    real = await realpath(absolute);
+  } catch {
+    return absolute; // missing file: the read reports it
+  }
+  const realRoot = await realpath(root);
+  const realRelative = path.relative(realRoot, real).split(path.sep).join("/");
+  if (
+    realRelative === ".." ||
+    realRelative.startsWith("../") ||
+    path.isAbsolute(realRelative) ||
+    BLOCKED_PATH_PATTERNS.some((pattern) => pattern.test(realRelative))
+  ) {
+    throw new RepoPathError(`"${relative}" can't be read through this tool.`);
+  }
+  return real;
+};
+
 /** Numbered lines (`  12\tcode`), so answers can cite exact line ranges. */
 export const readFile = async (
   workspace: Workspace,
@@ -53,7 +80,7 @@ export const readFile = async (
 
   let raw: Buffer;
   try {
-    raw = await readFileFromDisk(resolveInRepo(workspace.dir, relative));
+    raw = await readFileFromDisk(await resolveReal(workspace.dir, relative));
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "ENOENT") {
@@ -70,7 +97,9 @@ export const readFile = async (
     throw new ReadToolError(`"${relative}" is a binary file.`);
   }
 
-  const lines = raw.toString("utf8").split("\n");
+  const text = raw.toString("utf8");
+  // A terminal newline ends the last line; it doesn't start another
+  const lines = (text.endsWith("\n") ? text.slice(0, -1) : text).split("\n");
   const total = lines.length;
   const from = Math.max(1, startLine ?? 1);
   const requestedTo = Math.min(total, endLine ?? total);
@@ -83,17 +112,31 @@ export const readFile = async (
   const numbered: string[] = [];
   for (let lineNumber = from; lineNumber <= to; lineNumber += 1) {
     const line = `${String(lineNumber).padStart(5)}\t${lines[lineNumber - 1]}`;
-    bytes += line.length + 1;
+    bytes += Buffer.byteLength(line, "utf8") + 1;
     if (bytes > READ_FILE_MAX_BYTES) break;
     numbered.push(line);
   }
+  // One line over the whole budget: show its start rather than nothing,
+  // so the continuation moves on instead of repeating this line
+  const isOversizedLine = numbered.length === 0;
+  if (isOversizedLine) {
+    const line = `${String(from).padStart(5)}\t${lines[from - 1]}`;
+    numbered.push(
+      Buffer.from(line, "utf8")
+        .subarray(0, READ_FILE_MAX_BYTES)
+        .toString("utf8"),
+    );
+  }
   const lastShown = from + numbered.length - 1;
   const header = `${relative} (lines ${from}-${lastShown} of ${total})`;
+  const oversized = isOversizedLine
+    ? `\n[line ${from} is longer than ${READ_FILE_MAX_BYTES} bytes; only its start is shown]`
+    : "";
   const more =
     lastShown < requestedTo
       ? `\n[truncated: call read_file again with start_line ${lastShown + 1} for more]`
       : "";
-  return `${header}\n${numbered.join("\n")}${more}`;
+  return `${header}\n${numbered.join("\n")}${oversized}${more}`;
 };
 
 /**
@@ -155,6 +198,7 @@ export const grepCode = async (
   const relative = toRepoRelativePath(inputPath);
   const args = [
     "--line-number",
+    "--with-filename",
     "--no-heading",
     "--color=never",
     "--hidden",

@@ -45,6 +45,7 @@ type PullFile = {
   deletions: number;
 };
 type CheckRuns = {
+  total_count: number;
   check_runs: { name: string; status: string; conclusion: string | null }[];
 };
 
@@ -109,18 +110,29 @@ export class GitHubClient {
         `/commits/${pull.head.sha}/check-runs?per_page=50`,
       ).catch(() => null),
     ]);
+    const unlistedFiles = pull.changed_files - files.length;
 
     const state = pull.merged
       ? "merged"
       : pull.draft
         ? `${pull.state} (draft)`
         : pull.state;
-    const checkLines = checks?.check_runs.length
-      ? checks.check_runs.map(
-          ({ name, status, conclusion }) =>
-            `- ${name}: ${conclusion ?? status}`,
-        )
-      : ["- none reported"];
+    const unlistedChecks = checks
+      ? checks.total_count - checks.check_runs.length
+      : 0;
+    const checkLines = !checks
+      ? ["- couldn't be retrieved"]
+      : checks.check_runs.length
+        ? [
+            ...checks.check_runs.map(
+              ({ name, status, conclusion }) =>
+                `- ${name}: ${conclusion ?? status}`,
+            ),
+            ...(unlistedChecks > 0
+              ? [`- [${unlistedChecks} more not shown; list incomplete]`]
+              : []),
+          ]
+        : ["- none reported"];
     const body = (pull.body ?? "").trim();
     return [
       `#${pull.number} ${pull.title} [${state}] by ${pull.user?.login ?? "unknown"}`,
@@ -135,6 +147,9 @@ export class GitHubClient {
         ({ filename, status, additions, deletions }) =>
           `- ${filename} (${status}, +${additions} -${deletions})`,
       ),
+      ...(unlistedFiles > 0
+        ? [`- [${unlistedFiles} more not shown; list incomplete]`]
+        : []),
       ...(body
         ? [
             "",

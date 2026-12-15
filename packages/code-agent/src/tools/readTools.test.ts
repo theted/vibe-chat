@@ -27,6 +27,18 @@ describe("readFile", () => {
     );
   });
 
+  test("doesn't count a terminal newline as a line", async () => {
+    expect(await readFile(workspace, { path: "README.md" })).toBe(
+      "README.md (lines 1-1 of 1)\n    1\t# Demo",
+    );
+  });
+
+  test("refuses a symlink to a blocked file", async () => {
+    await expect(readFile(workspace, { path: "env-link" })).rejects.toThrow(
+      RepoPathError,
+    );
+  });
+
   test("explains missing files and directories", async () => {
     await expect(readFile(workspace, { path: "nope.ts" })).rejects.toThrow(
       ReadToolError,
@@ -71,6 +83,17 @@ describe("listFiles", () => {
 describe("grepCode", () => {
   test("finds matches with path and line", async () => {
     expect(await grepCode(workspace, { pattern: "CHAT_COOLDOWN_MS" })).toBe(
+      "packages/server/src/config.ts:1:export const CHAT_COOLDOWN_MS = 120_000;",
+    );
+  });
+
+  test("keeps the path when searching a single file", async () => {
+    expect(
+      await grepCode(workspace, {
+        pattern: "CHAT_COOLDOWN_MS",
+        path: "packages/server/src/config.ts",
+      }),
+    ).toBe(
       "packages/server/src/config.ts:1:export const CHAT_COOLDOWN_MS = 120_000;",
     );
   });

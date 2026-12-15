@@ -13,6 +13,8 @@ export const CODE_AGENT_URL_ENV = "CODE_AGENT_URL";
 // Don't hammer a server that is down; one question in this window skips it
 const RECONNECT_BACKOFF_MS = 60_000;
 const CODE_AGENT_TOOL_TIMEOUT_MS = 30_000;
+// Shorter than the SDK's 60 s default, so a hung server doesn't stall @Chat
+const CODE_AGENT_CONNECT_TIMEOUT_MS = 10_000;
 const CLIENT_INFO = { name: "vibe-chat-assistant", version: "0.1.0" };
 
 type BetaTool = Anthropic.Beta.BetaTool;
@@ -81,8 +83,11 @@ export class CodeAgentClient {
       const client = new Client(CLIENT_INFO);
       await client.connect(
         new StreamableHTTPClientTransport(new URL(this.url)),
+        { timeout: CODE_AGENT_CONNECT_TIMEOUT_MS },
       );
-      const { tools } = await client.listTools();
+      const { tools } = await client.listTools(undefined, {
+        timeout: CODE_AGENT_CONNECT_TIMEOUT_MS,
+      });
       const definitions = tools
         .map(toAnthropicTool)
         .sort((a, b) => a.name.localeCompare(b.name));
