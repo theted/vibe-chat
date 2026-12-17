@@ -47,12 +47,9 @@ const trackedFiles = async (
  */
 const resolveReal = async (root: string, relative: string): Promise<string> => {
   const absolute = resolveInRepo(root, relative);
-  let real: string;
-  try {
-    real = await realpath(absolute);
-  } catch {
-    return absolute; // missing file: the read reports it
-  }
+  // Fails closed: a missing path throws here (ENOENT, reported by the
+  // caller) instead of being opened unchecked
+  const real = await realpath(absolute);
   const realRoot = await realpath(root);
   const realRelative = path.relative(realRoot, real).split(path.sep).join("/");
   if (
