@@ -35,20 +35,22 @@ export const GEMINI_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🔸",
   },
+  // Parked 2026-12-17: OpenRouter no longer serves it (requests 404)
   {
     id: "GEMINI_GEMINI_2_5_PRO",
     name: "Gemini 2.5 Pro",
     alias: "gemini-2.5-pro",
     provider: "Google",
-    status: "active",
+    status: "inactive",
     emoji: "💎",
   },
+  // Parked 2026-12-17: OpenRouter no longer serves it (requests 404)
   {
     id: "GEMINI_GEMINI_2_5_FLASH",
     name: "Gemini 2.5 Flash",
     alias: "gemini-2.5-flash",
     provider: "Google",
-    status: "active",
+    status: "inactive",
     emoji: "🔹",
   },
   {

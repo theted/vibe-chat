@@ -17,6 +17,18 @@ export const COHERE: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Added 2026-12-17: both are listed for chat by Cohere's /v1/models. Tiny Aya also
+    // comes in regional variants (earth, fire, water); only the global one is added.
+    C4AI_AYA_VISION_32B: {
+      id: "c4ai-aya-vision-32b",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
+    TINY_AYA_GLOBAL: {
+      id: "tiny-aya-global",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     COMMAND_A_PLUS_05_2026: {
       id: "command-a-plus-05-2026",
       maxTokens: DEFAULT_MAX_TOKENS,

@@ -79,6 +79,8 @@ export const GEMINI: AIProvider = {
       temperature: DEFAULT_TEMPERATURE,
     },
     // Gemini 2.5 (Production)
+    // 2.5 Pro and 2.5 Flash participants parked 2026-12-17: OpenRouter no longer
+    // serves them (404). 2.5 Flash Lite is still served.
     GEMINI_2_5_PRO: {
       id: "google/gemini-2.5-pro",
       maxTokens: SHORT_RESPONSE_MAX_TOKENS,

@@ -25,6 +25,7 @@ export const INCLUSIONAI: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Participant parked 2026-12-17: OpenRouter no longer serves it (404).
     LING_3_0_FLASH_VL: {
       id: "inclusionai/ling-3.0-flash-vl",
       maxTokens: DEFAULT_MAX_TOKENS,

@@ -148,4 +148,12 @@ export const ZAI_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🧰",
   },
+  {
+    id: "ZAI_ZAI_GLM_5_TURBO",
+    name: "GLM-5-Turbo",
+    alias: "glm-5-turbo",
+    provider: "Z.ai",
+    status: "active",
+    emoji: "🗜️",
+  },
 ];

@@ -10,6 +10,8 @@ export const NEXAGI: AIProvider = {
   name: "Nex AGI",
   models: {
     // Nex-N2.6 added 2026-11-23 from OpenRouter's catalog as the new provider default.
+    // All three participants parked 2026-12-17: OpenRouter's catalog has no nex-agi
+    // models any more and every id answers 404.
     NEX_N2_6: {
       id: "nex-agi/nex-n2.6",
       maxTokens: DEFAULT_MAX_TOKENS,

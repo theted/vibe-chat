@@ -9,6 +9,14 @@ export const BAIDU_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🆕",
   },
+  {
+    id: "BAIDU_ERNIE_LIGHT_DT_1_0",
+    name: "ERNIE Light DT 1.0",
+    alias: "ernie-light-dt",
+    provider: "Baidu",
+    status: "active",
+    emoji: "🏮",
+  },
   // Parked 2026-10-13: delisted from OpenRouter (requests 404)
   {
     id: "BAIDU_ERNIE_4_5_VL_424B_A47B",

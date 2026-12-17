@@ -10,12 +10,28 @@ export const META_MUSE_PARTICIPANTS: AiParticipant[] = [
     emoji: "🔥",
   },
   {
+    id: "META_MUSE_EMBER_1_1",
+    name: "Muse Ember 1.1",
+    alias: "muse-ember-1.1",
+    provider: "Meta",
+    status: "active",
+    emoji: "🌋",
+  },
+  {
     id: "META_MUSE_SPARK_1_3",
     name: "Muse Spark 1.3",
     alias: "muse-spark-1.3",
     provider: "Meta",
     status: "active",
     emoji: "🐐",
+  },
+  {
+    id: "META_MUSE_SPARK_OPEN",
+    name: "Muse Spark Open",
+    alias: "muse-spark-open",
+    provider: "Meta",
+    status: "active",
+    emoji: "🎇",
   },
   {
     id: "META_MUSE_WONDER",

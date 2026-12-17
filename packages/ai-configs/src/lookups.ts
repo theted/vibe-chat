@@ -75,8 +75,8 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   xiaomi: "mimo-v2.6-pro",
   mimo: "mimo-v2.6-pro",
   "mimo-v2.6": "mimo-v2.6-pro",
-  baidu: "ernie-4.5-vl",
-  ernie: "ernie-4.5-vl",
+  baidu: "ernie-5-5-flash",
+  ernie: "ernie-5-5-flash",
   arcee: "trinity-large-thinking",
   trinity: "trinity-large-thinking",
   phi: "phi-4",
@@ -150,7 +150,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "gemini-3.1-flash": "gemini-3.1-flash",
   "gemini-3.1-flash-lite": "gemini-3.1-flash-lite",
   "gemini-flash": "gemini-3.8-flash",
-  "gemini-2.5": "gemini-2.5-pro",
+  "gemini-2.5": "gemini-2.5-lite",
   google: "gemini-4-argon",
   bard: "gemini-4-argon",
   gemma: "gemma-4-31b",
@@ -171,7 +171,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   mistral: "mistral",
   "mistral-large": "mistral",
   "mistral-large-4": "mistral",
-  "mistral-medium": "mistral-medium",
+  "mistral-medium": "mistral-medium-3.5",
   "mistral-small": "mistral-small",
   "magistral-small": "magistral-small",
   "magistral-medium": "magistral-medium",
@@ -184,7 +184,9 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "deepseek-flash": "deepseek-v4.1-flash",
   "deepseek-v4.1": "deepseek-v4.1-flash",
   "deepseek-v4": "deepseek-v4.1-flash",
-  "deepseek-v4-pro": "deepseek-v4.1-flash",
+  // V4 Pro is its own model again (reactivated 2026-12-17)
+  "deepseek-pro": "deepseek-v4-pro",
+  "deepseek-v4-pro": "deepseek-v4-pro",
   "deepseek-v4-flash": "deepseek-v4.1-flash",
   "deepseek-v3": "deepseek-v4.1-flash",
   "deepseek-v3.2": "deepseek-v4.1-flash",
@@ -252,7 +254,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   muse: "muse-wonder",
   wonder: "muse-wonder",
   "muse-spark": "muse-spark-1.3",
-  ember: "muse-ember",
+  ember: "muse-ember-1.1",
   "muse-ember": "muse-ember",
   "llama-3.3-70b": "llama-3.3-70b",
   "llama-3.3-70b-free": "llama-3.3-70b",
@@ -276,7 +278,9 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   // Xiaomi (OpenRouter)
   "mimo-v2.6-pro": "mimo-v2.6-pro",
   "mimo-v2.6-flash": "mimo-v2.6-flash",
-  "mimo-v2.5": "mimo-v2.5",
+  // V2.5 parked 2026-12-17; its names reach the V2.6 models that replaced them
+  "mimo-v2.5": "mimo-v2.6-flash",
+  "mimo-v2.5-pro": "mimo-v2.6-pro",
 
   // MiniMax (OpenRouter)
   minimax: "minimax-m3",
@@ -301,6 +305,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
 
   // StepFun (OpenRouter)
   stepfun: "step-3.7-flash",
+  "step-5-preview": "step-5",
 
   // Inflection AI (OpenRouter)
 
@@ -344,7 +349,8 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   inclusionai: "ling-3.1-flash",
   ling: "ling-3.1-flash",
   "ling-3.1": "ling-3.1-flash",
-  "ling-3.0": "ling-3.0-flash-vl",
+  "ling-3.0": "ling-3.0-flash",
+  "ling-3.0-flash-vl": "ling-3-2-flash",
 
   // Sakana AI (OpenRouter)
   sakana: "fugu-ultra-v2",
@@ -361,6 +367,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   thinkingmachines: "inkling",
   tencent: "hy4",
   hunyuan: "hy4",
+  hy3: "hy4",
   meituan: "longcat-2.0",
   longcat: "longcat-2.0",
   upstage: "solar-pro-4",

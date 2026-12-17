@@ -9,4 +9,12 @@ export const UPSTAGE_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🌅",
   },
+  {
+    id: "UPSTAGE_SOLAR_MINI_4_5",
+    name: "Solar Mini 4.5",
+    alias: "solar-mini-4.5",
+    provider: "Upstage",
+    status: "active",
+    emoji: "🌤️",
+  },
 ];

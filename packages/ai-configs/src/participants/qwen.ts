@@ -135,6 +135,14 @@ export const QWEN_PARTICIPANTS: AiParticipant[] = [
     emoji: "🎐",
   },
   {
+    id: "QWEN_QWEN3_8_FLASH_NEXT",
+    name: "Qwen3.8-Flash-Next",
+    alias: "qwen3.8-flash-next",
+    provider: "Qwen",
+    status: "active",
+    emoji: "🎑",
+  },
+  {
     id: "QWEN_QWEN3_8_OMNI_FLASH",
     name: "Qwen3.8-Omni-Flash",
     alias: "qwen3.8-omni-flash",
