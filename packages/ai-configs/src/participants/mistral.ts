@@ -12,12 +12,13 @@ export const MISTRAL_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "⛈️",
   },
+  // Parked 2026-12-17: OpenRouter no longer serves it (requests 404)
   {
     id: "MISTRAL_MISTRAL_MEDIUM",
     name: "Mistral Medium 3.1",
     alias: "mistral-medium",
     provider: "Mistral AI",
-    status: "active",
+    status: "inactive",
     emoji: "🌬️",
   },
   {
@@ -54,12 +55,13 @@ export const MISTRAL_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🌊",
   },
+  // Parked 2026-12-17: OpenRouter no longer serves it (requests 404)
   {
     id: "MISTRAL_DEVSTRAL",
     name: "Devstral 2",
     alias: "devstral",
     provider: "Mistral AI",
-    status: "active",
+    status: "inactive",
     emoji: "🌧️",
   },
   // Parked 2026-10-13: not on OpenRouter, and the direct key fails

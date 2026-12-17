@@ -45,6 +45,12 @@ export const ZAI: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // GLM-5-Turbo added 2026-12-17: listed by Z.ai's /models and answers on the API.
+    ZAI_GLM_5_TURBO: {
+      id: "glm-5-turbo",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     // GLM-4.7
     ZAI_GLM_4_7: {
       id: "glm-4.7",

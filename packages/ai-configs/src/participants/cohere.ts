@@ -17,6 +17,22 @@ export const COHERE_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "✨",
   },
+  {
+    id: "COHERE_C4AI_AYA_VISION_32B",
+    name: "Aya Vision 32B",
+    alias: "aya-vision-32b",
+    provider: "Cohere",
+    status: "active",
+    emoji: "🔭",
+  },
+  {
+    id: "COHERE_TINY_AYA_GLOBAL",
+    name: "Tiny Aya Global",
+    alias: "tiny-aya-global",
+    provider: "Cohere",
+    status: "active",
+    emoji: "🐚",
+  },
   // Cohere Models - Naval/seafaring
   {
     id: "COHERE_COMMAND_A_03_2025",

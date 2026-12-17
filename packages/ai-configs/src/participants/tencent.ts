@@ -17,12 +17,13 @@ export const TENCENT_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🐠",
   },
+  // Parked 2026-12-17: OpenRouter no longer serves it (requests 404)
   {
     id: "TENCENT_HY3",
     name: "Hy3",
     alias: "hy3",
     provider: "Tencent",
-    status: "active",
+    status: "inactive",
     emoji: "🐧",
   },
 ];

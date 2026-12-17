@@ -20,6 +20,7 @@ export const TENCENT: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Participant parked 2026-12-17: OpenRouter no longer serves it (404). Hy4 replaces it.
     HY3: {
       id: "tencent/hy3",
       maxTokens: DEFAULT_MAX_TOKENS,

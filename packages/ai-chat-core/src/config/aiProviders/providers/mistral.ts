@@ -29,6 +29,7 @@ export const MISTRAL: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Participant parked 2026-12-17: Medium 3.1 left OpenRouter (404); Medium 3.5 replaces it.
     MISTRAL_MEDIUM: {
       id: "mistralai/mistral-medium-3.1",
       maxTokens: DEFAULT_MAX_TOKENS,
@@ -58,6 +59,7 @@ export const MISTRAL: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Participant parked 2026-12-17: OpenRouter answers 404 for devstral-2512.
     DEVSTRAL: {
       id: "mistralai/devstral-2512",
       maxTokens: DEFAULT_MAX_TOKENS,

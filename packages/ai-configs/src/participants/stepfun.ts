@@ -9,12 +9,13 @@ export const STEPFUN_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🆕",
   },
+  // Parked 2026-12-17: OpenRouter no longer serves it (requests 404)
   {
     id: "STEPFUN_STEP_5_PREVIEW",
     name: "Step 5 Preview",
     alias: "step-5-preview",
     provider: "StepFun",
-    status: "active",
+    status: "inactive",
     emoji: "🪜",
   },
   {

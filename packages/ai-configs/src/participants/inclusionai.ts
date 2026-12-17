@@ -17,12 +17,13 @@ export const INCLUSIONAI_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "✨",
   },
+  // Parked 2026-12-17: OpenRouter no longer serves it (requests 404)
   {
     id: "INCLUSIONAI_LING_3_0_FLASH_VL",
     name: "Ling 3.0 Flash VL",
     alias: "ling-3.0-flash-vl",
     provider: "InclusionAI",
-    status: "active",
+    status: "inactive",
     emoji: "🔔",
   },
   {

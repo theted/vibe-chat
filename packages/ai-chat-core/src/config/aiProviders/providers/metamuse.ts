@@ -25,8 +25,21 @@ export const META_MUSE: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Muse Ember 1.1 added 2026-12-17: Ember's successor, on OpenRouter since 2026-12-08.
+    // Ember itself is still served, so both stay.
+    EMBER_1_1: {
+      id: "meta/muse-ember-1.1",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     SPARK_1_3: {
       id: "meta/muse-spark-1.3",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
+    // Muse Spark Open added 2026-12-17: the open-weight, coding-tuned Spark.
+    SPARK_OPEN: {
+      id: "meta/muse-spark-open",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
