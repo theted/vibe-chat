@@ -42,10 +42,12 @@ vi.mock("./components/ChatView", () => ({
     onModelSelect,
     isPrivateChat,
     rejectedDraft,
+    isRejoining,
   }: {
     messages: Message[];
     onSendMessage: (msg: string) => boolean;
     rejectedDraft?: { content: string } | null;
+    isRejoining?: boolean;
     onJoin: (event: React.FormEvent<HTMLFormElement>) => void;
     onUsernameChange: (name: string) => void;
     onLogout: () => void;
@@ -63,6 +65,9 @@ vi.mock("./components/ChatView", () => ({
       <span data-testid="ai-count">{aiParticipants?.length ?? "pending"}</span>
       <span data-testid="is-private">{String(Boolean(isPrivateChat))}</span>
       <span data-testid="rejected-draft">{rejectedDraft?.content}</span>
+      <span data-testid="is-rejoining">{String(Boolean(isRejoining))}</span>
+      {/* Uncontrolled, so it keeps its text only while this stays mounted */}
+      <input data-testid="draft" defaultValue="" />
       <form data-testid="login-form" onSubmit={onJoin}>
         <input
           data-testid="username"
@@ -450,6 +455,65 @@ describe("App command handling", () => {
         "join-room",
         { username: "ada", roomId: PRIVATE_ROOM },
       ]);
+    });
+
+    it("keeps the chat, its draft and transcript through a dropped connection", async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await connect();
+      await triggerEvent("room-joined", {
+        roomId: PRIVATE_ROOM,
+        privateAiIds: [AI.id],
+        aiParticipants: [AI],
+      });
+      await triggerEvent(
+        "new-message",
+        message("before the drop", PRIVATE_ROOM),
+      );
+      fireEvent.change(screen.getByTestId("draft"), {
+        target: { value: "half a thought" },
+      });
+
+      await connect(false);
+      expect(screen.getByTestId("is-rejoining")).toHaveTextContent("true");
+      await connect(true);
+
+      expect(joinEmits().slice(-1)[0]).toEqual([
+        "join-room",
+        { username: "ada", roomId: PRIVATE_ROOM },
+      ]);
+      expect(screen.queryByTestId("loading-overlay")).toBeNull();
+      expect(screen.getByTestId("draft")).toHaveValue("half a thought");
+
+      await triggerEvent("room-joined", {
+        roomId: PRIVATE_ROOM,
+        privateAiIds: [AI.id],
+        aiParticipants: [AI],
+      });
+
+      expect(screen.getByTestId("is-rejoining")).toHaveTextContent("false");
+      expect(screen.getByTestId("draft")).toHaveValue("half a thought");
+      expect(screen.getByTestId("last-message")).toHaveTextContent(
+        "before the drop",
+      );
+    });
+
+    it("stays a guest, chat on screen, when the rejoin is refused", async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await connect();
+      await triggerEvent("room-joined", { roomId: "default", topic: "t" });
+
+      await connect(false);
+      await connect(true);
+      await triggerEvent("error", { message: "Failed to join room" });
+
+      expect(screen.getByTestId("is-rejoining")).toHaveTextContent("false");
+      expect(screen.getByTestId("chat-view")).toBeInTheDocument();
+      const joinsSoFar = joinEmits().length;
+      await connect(false);
+      await connect(true);
+      expect(joinEmits()).toHaveLength(joinsSoFar);
     });
 
     it("keeps the chat on screen while switching rooms", async () => {

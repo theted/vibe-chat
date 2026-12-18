@@ -152,6 +152,8 @@ export interface ChatViewProps {
   roomInfo: RoomInfo;
   username: string;
   isAuthenticated: boolean;
+  /** Joined, but rejoining the room after a dropped connection */
+  isRejoining?: boolean;
   participants: Participant[];
   /** null while the server has not reported its roster yet. */
   aiParticipants?: AiParticipant[] | null;

@@ -44,6 +44,7 @@ const ChatView = ({
   roomInfo,
   username,
   isAuthenticated,
+  isRejoining = false,
   participants,
   aiParticipants = null,
   messages,
@@ -105,7 +106,10 @@ const ChatView = ({
     messagesById,
     onSendMessage,
   );
-  const canSend = connectionStatus.connected && isAuthenticated;
+  // Rejoining after a dropped connection: connected, but not back in the
+  // room yet, so a message would be refused
+  const isInRoom = connectionStatus.connected && !isRejoining;
+  const canSend = isInRoom && isAuthenticated;
 
   const { hueFor } = useRoomVoices(messages, aiParticipantList);
   useStickToBottom(messagesContainerRef, messagesEndRef, !showScrollButton);
@@ -132,7 +136,7 @@ const ChatView = ({
           <CircuitBackdrop />
           <ChatHeader
             topic={roomInfo?.topic}
-            isConnected={connectionStatus.connected}
+            isConnected={isInRoom}
             isAuthenticated={isAuthenticated}
             onLoginOpen={login.open}
             onSettingsOpen={menu.open}

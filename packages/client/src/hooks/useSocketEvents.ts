@@ -122,13 +122,22 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     null,
   );
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Joined, but out of the room since the connection dropped: the chat stays
+  // on screen, and sending waits until the rejoin lands
+  const [isRejoining, setIsRejoining] = useState(false);
+  const isRejoiningRef = useRef(false);
+  const setRejoining = useCallback((value: boolean) => {
+    isRejoiningRef.current = value;
+    setIsRejoining(value);
+  }, []);
 
   useEffect(() => {
     const connectionHandler = createConnectionStatusHandler({
       setConnectionStatus,
-      setIsJoined,
       setTypingUsers,
       setTypingAIs,
+      isJoinedRef,
+      setRejoining,
     });
 
     const previewState = {
@@ -148,6 +157,8 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       setTypingAIs,
       currentRoomIdRef,
       isJoinPendingRef,
+      isRejoiningRef,
+      setRejoining,
       setRoomInfo,
       setParticipants,
       setAiParticipants,
@@ -236,10 +247,18 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
         // A refused join ends the wait for it. Without a room to show, the
         // saved name stops auto-joining: otherwise every change to the name
         // field re-sent the join that had just failed.
+        // A refused rejoin leaves the user a guest, with the chat (and its
+        // draft) still on screen, instead of waiting to rejoin forever.
         if (isJoinPendingRef.current) {
           isJoinPendingRef.current = false;
           setIsAuthLoading(false);
-          if (!isJoinedRef.current) setHasSavedUsername(false);
+          if (isRejoiningRef.current) {
+            setRejoining(false);
+            setIsJoined(false);
+            setHasSavedUsername(false);
+          } else if (!isJoinedRef.current) {
+            setHasSavedUsername(false);
+          }
         }
         const typedData = data as { message?: string; code?: string };
         if (typedData?.code === RATE_LIMITED_CODE && lastSentRef.current) {
@@ -276,10 +295,13 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     [emit],
   );
 
+  /** Logging out ends the session, a pending rejoin with it. */
+  const cancelRejoin = useCallback(() => setRejoining(false), [setRejoining]);
+
   /**
-   * Ask to join a room. Only a first join (or a rejoin after a dropped
-   * connection) covers the app with the loading overlay: switching rooms
-   * while joined keeps the chat on screen, with its draft and scroll.
+   * Ask to join a room. Only a first join covers the app with the loading
+   * overlay: switching rooms, or rejoining after a dropped connection, keeps
+   * the chat on screen, with its draft and scroll.
    */
   const joinRoom = useCallback(
     (
@@ -314,5 +336,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     startTyping,
     stopTyping,
     rejectedDraft,
+    isRejoining,
+    cancelRejoin,
   };
 };

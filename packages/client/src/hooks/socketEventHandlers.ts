@@ -65,20 +65,26 @@ export const forCurrentRoom =
 
 interface ConnectionState {
   setConnectionStatus: StateSetter<ConnectionStatus>;
-  setIsJoined: StateSetter<boolean>;
   setTypingUsers: StateSetter<TypingUser[]>;
   setTypingAIs: StateSetter<TypingAI[]>;
+  isJoinedRef: React.MutableRefObject<boolean>;
+  /** Marks a joined user as out of the room until a rejoin lands. */
+  setRejoining: (isRejoining: boolean) => void;
 }
 
 /**
  * A dropped connection leaves the room server-side, and nobody will send the
  * "stopped typing" events for whoever was typing then, so those go too.
+ * The user stays joined here, so the chat stays mounted with its draft,
+ * reply and scroll; it is marked as rejoining until the room takes it back.
+ * (Dropping to "not joined" showed the guest view and then the full-screen
+ * session overlay on every blip, unmounting the chat.)
  */
 export const createConnectionStatusHandler =
   (state: ConnectionState) => (status: unknown) => {
     state.setConnectionStatus(status as ConnectionStatus);
     if (!(status as ConnectionStatus).connected) {
-      state.setIsJoined(false);
+      if (state.isJoinedRef.current) state.setRejoining(true);
       state.setTypingUsers([]);
       state.setTypingAIs([]);
     }
@@ -189,6 +195,9 @@ interface RoomJoinState {
   currentRoomIdRef: React.MutableRefObject<string>;
   /** Set while a join-room request is waiting for its answer. */
   isJoinPendingRef: React.MutableRefObject<boolean>;
+  /** Set while rejoining the room on screen after a dropped connection. */
+  isRejoiningRef: React.MutableRefObject<boolean>;
+  setRejoining: (isRejoining: boolean) => void;
   setRoomInfo: StateSetter<RoomInfo>;
   setParticipants: StateSetter<Participant[]>;
   setAiParticipants: StateSetter<AiParticipant[] | null>;
@@ -210,6 +219,8 @@ export const createRoomJoinedHandler =
       aiStatus?: AIStatus;
     };
     storeAIStatus(state.setAiStatusByRoom, typedData.aiStatus);
+    const isRejoin = state.isRejoiningRef.current;
+    state.setRejoining(false);
     state.isJoinPendingRef.current = false;
     state.currentRoomIdRef.current = typedData.roomId ?? DEFAULT_ROOM_ID;
     state.setIsJoined(true);
@@ -226,12 +237,16 @@ export const createRoomJoinedHandler =
     state.setHasSavedUsername(true);
     // The preview transcript belongs to the main room, so a private room
     // starts empty and fills from its own history (RECENT_MESSAGES) instead.
+    // A rejoin is back in the room on screen: its transcript stays until
+    // that history, sent after every join, replaces it.
     const inheritsPreview =
       !isPrivateRoomId(typedData.roomId) &&
       state.previewMessagesRef.current.length > 0;
-    state.setMessages(() =>
-      inheritsPreview ? [...state.previewMessagesRef.current] : [],
-    );
+    if (!isRejoin) {
+      state.setMessages(() =>
+        inheritsPreview ? [...state.previewMessagesRef.current] : [],
+      );
+    }
     if (
       (typedData.participants || []).length === 0 &&
       state.previewParticipantsRef.current.length > 0
