@@ -38,15 +38,7 @@ export const ANTHROPIC_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🎷",
   },
-  // Parked 2026-11-23: Anthropic retires claude-sonnet-4-5-20250929 on 2026-11-30
-  {
-    id: "ANTHROPIC_CLAUDE_SONNET_4_5",
-    name: "Claude 4.5 Sonnet",
-    alias: "claude-sonnet-4-5",
-    provider: "Anthropic",
-    status: "inactive",
-    emoji: "🎹",
-  },
+  // claude-sonnet-4-5 retired 2026-11-30 — removed 2026-12-18
   {
     id: "ANTHROPIC_CLAUDE_HAIKU_4_5",
     name: "Claude Haiku 4.5",

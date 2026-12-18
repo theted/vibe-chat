@@ -121,6 +121,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "gpt-5-nano": "gpt-6-luna",
   "gpt-5.1-mini": "gpt-6.1-terra",
   o3: "gpt-6.2-sol",
+  "o3-pro": "gpt-6.2-sol",
   "o4-mini": "gpt-6.1-terra",
 
   // xAI/Grok

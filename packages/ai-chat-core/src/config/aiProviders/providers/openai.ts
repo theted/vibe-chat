@@ -114,17 +114,6 @@ export const OPENAI: AIProvider = {
       temperature: 1,
       useResponsesApi: true,
     },
-    // gpt-5-mini and gpt-5-nano are reasoning models and reject any temperature
-    GPT5_MINI: {
-      id: "gpt-5-mini",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      useResponsesApi: true,
-    },
-    GPT5_NANO: {
-      id: "gpt-5-nano",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      useResponsesApi: true,
-    },
     // gpt-5 and gpt-5.1 (superseded by GPT-5.5/5.2 family) — inactive, removed 2026-06-10
     // GPT-4o family
     GPT4O: {
@@ -148,31 +137,11 @@ export const OPENAI: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
-    GPT4_1_NANO: {
-      id: "gpt-4.1-nano",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
-    // Reasoning models
-    O3: {
-      id: "o3",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      useResponsesApi: true,
-    },
-    O3_PRO: {
-      id: "o3-pro",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      useResponsesApi: true,
-    },
-    O4_MINI: {
-      id: "o4-mini",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      useResponsesApi: true,
-    },
     // gpt-3.5-turbo (legacy) — inactive, removed 2026-06-10
-    // Shutdowns (OpenAI deprecations page, checked 2026-11-23): o4-mini and gpt-4.1-nano ended
-    // Oct 23, 2026; o3, o3-pro, gpt-5-mini and gpt-5-nano end Dec 11, 2026. Their participants
-    // are parked. gpt-4o / gpt-4.1 dated snapshots end Jan 14, 2027; re-check the bare aliases then.
+    // o4-mini and gpt-4.1-nano shut down Oct 23, 2026; o3, o3-pro, gpt-5-mini and gpt-5-nano
+    //   Dec 11, 2026 (OpenAI deprecations page, re-checked 2026-12-18) — removed 2026-12-18.
+    //   Their aliases resolve to OpenAI's named replacements (lookups.ts).
+    // gpt-4o / gpt-4.1 dated snapshots end Jan 14, 2027; re-check the bare aliases then.
   },
   apiKeyEnvVar: "OPENAI_API_KEY",
 };
