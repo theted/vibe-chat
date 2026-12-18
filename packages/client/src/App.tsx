@@ -67,7 +67,7 @@ const App = () => {
   // Hooks
   const { theme, toggleTheme } = useTheme();
   const { toasts, showToast } = useToasts();
-  const { on, off, emit, restart } = useSocket(SERVER_URL);
+  const { on, off, emit, emitWithAck, restart } = useSocket(SERVER_URL);
   const {
     setPreviewMessages,
     previewParticipants,
@@ -104,6 +104,7 @@ const App = () => {
     on,
     off,
     emit,
+    emitWithAck,
     setConnectionStatus,
     setIsJoined,
     setRoomInfo,

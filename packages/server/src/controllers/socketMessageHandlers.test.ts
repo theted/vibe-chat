@@ -111,3 +111,70 @@ describe("handleUserMessage with a malformed payload", () => {
     expect(posted.map((message) => message.content)).toEqual(["hello"]);
   });
 });
+
+describe("handleUserMessage acknowledgement", () => {
+  const send = async (
+    context: SocketHandlerContext,
+    payload: unknown,
+    sender: Socket = socket,
+  ) => {
+    const acks: unknown[] = [];
+    await handleUserMessage(context, sender, payload as never, (result) =>
+      acks.push(result),
+    );
+    return acks;
+  };
+
+  it("acknowledges a posted message once", async () => {
+    const { context, posted } = makeContext();
+
+    expect(await send(context, { content: "Hello" })).toEqual([{ ok: true }]);
+    expect(posted).toHaveLength(1);
+  });
+
+  it("refuses a socket that has not rejoined after a reconnect", async () => {
+    const { context, posted } = makeContext();
+    const fresh = { ...socket, id: "socket-2" } as unknown as Socket;
+
+    expect(await send(context, { content: "Hello" }, fresh)).toEqual([
+      { ok: false },
+    ]);
+    expect(posted).toEqual([]);
+  });
+
+  it("says why it refused a message", async () => {
+    const { context } = makeContext();
+    const limited = {
+      ...context,
+      rateLimiter: {
+        check: async () => ({
+          allowed: false,
+          remaining: 0,
+          resetTime: Date.now() + 60_000,
+        }),
+      },
+    } as unknown as SocketHandlerContext;
+
+    expect(await send(context, { content: "  " })).toEqual([
+      { ok: false, code: "INVALID_MESSAGE" },
+    ]);
+    expect(await send(limited, { content: "Hello" })).toEqual([
+      { ok: false, code: "RATE_LIMITED" },
+    ]);
+  });
+
+  it("refuses when posting throws", async () => {
+    const { context } = makeContext();
+    const broken = {
+      ...context,
+      chatOrchestrator: {
+        ...context.chatOrchestrator,
+        addMessage: () => {
+          throw new Error("queue full");
+        },
+      },
+    } as unknown as SocketHandlerContext;
+
+    expect(await send(broken, { content: "Hello" })).toEqual([{ ok: false }]);
+  });
+});

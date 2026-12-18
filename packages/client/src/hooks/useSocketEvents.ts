@@ -12,6 +12,7 @@ import {
   MAX_LOADED_MESSAGES,
 } from "@/constants/chat";
 import { CONNECTION_STATUS_EVENT } from "@/services/SocketService";
+import { useMessageDelivery } from "./useMessageDelivery";
 import {
   createConnectionStatusHandler,
   createRecentMessagesHandler,
@@ -51,6 +52,11 @@ interface UseSocketEventsOptions {
   on: (event: string, handler: (...args: unknown[]) => void) => void;
   off: (event: string, handler: (...args: unknown[]) => void) => void;
   emit: (event: string, data?: unknown) => void;
+  emitWithAck: (
+    event: string,
+    data: unknown,
+    timeoutMs: number,
+  ) => Promise<unknown>;
 
   // State setters
   setConnectionStatus: StateSetter<ConnectionStatus>;
@@ -89,6 +95,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     on,
     off,
     emit,
+    emitWithAck,
     setConnectionStatus,
     setIsJoined,
     setRoomInfo,
@@ -130,6 +137,17 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     isRejoiningRef.current = value;
     setIsRejoining(value);
   }, []);
+
+  const handBackDraft = useCallback(
+    (content: string) => setRejectedDraft({ content, rejectedAt: Date.now() }),
+    [],
+  );
+  const { sendMessage: deliverMessage, confirmDelivery } = useMessageDelivery({
+    emitWithAck,
+    usernameRef,
+    onUndelivered: handBackDraft,
+    showToast,
+  });
 
   useEffect(() => {
     const connectionHandler = createConnectionStatusHandler({
@@ -196,6 +214,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       [SOCKET_EVENTS.ROOM_JOINED]: createRoomJoinedHandler(roomJoinState),
       [SOCKET_EVENTS.NEW_MESSAGE]: inRoom((data: unknown) => {
         const message = data as Message;
+        confirmDelivery(message);
         setMessages((prev) => [...prev, message].slice(-MAX_LOADED_MESSAGES));
       }),
       // The server pushes the roster when a model drops out (failed health
@@ -290,9 +309,9 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   const sendMessage = useCallback(
     (content: string, replyToMessageId?: string) => {
       lastSentRef.current = content;
-      emit(SOCKET_EVENTS.USER_MESSAGE, { content, replyToMessageId });
+      deliverMessage(content, replyToMessageId);
     },
-    [emit],
+    [deliverMessage],
   );
 
   /** Logging out ends the session, a pending rejoin with it. */

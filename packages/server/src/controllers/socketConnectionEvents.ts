@@ -1,5 +1,5 @@
 import type { Socket } from "socket.io";
-import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
+import { SOCKET_EVENTS, type UserMessageAck } from "@ai-chat/ai-configs";
 
 import type { MetricsService } from "@/services/MetricsService.js";
 import type { ActiveAIParticipant, UserMessagePayload } from "@/types.js";
@@ -7,7 +7,10 @@ import { registerDashboardEvents } from "./socketDashboardEvents.js";
 
 type SocketConnectionEventHandlers = {
   joinRoom: (data: unknown) => void;
-  userMessage: (data: UserMessagePayload) => void;
+  userMessage: (
+    data: UserMessagePayload,
+    ack?: (result: UserMessageAck) => void,
+  ) => void;
   userTyping: (isTyping: boolean) => void;
   clearRoom: () => void;
   getLastPrompt: () => void;
@@ -28,7 +31,10 @@ export const registerSocketConnectionEvents = ({
   handlers,
 }: SocketConnectionEventsOptions): void => {
   socket.on(SOCKET_EVENTS.JOIN_ROOM, handlers.joinRoom);
-  socket.on(SOCKET_EVENTS.USER_MESSAGE, handlers.userMessage);
+  // Older clients send no ack callback, and a client can send anything
+  socket.on(SOCKET_EVENTS.USER_MESSAGE, (data: UserMessagePayload, ack) =>
+    handlers.userMessage(data, typeof ack === "function" ? ack : undefined),
+  );
   socket.on(SOCKET_EVENTS.USER_TYPING_START, () => handlers.userTyping(true));
   socket.on(SOCKET_EVENTS.USER_TYPING_STOP, () => handlers.userTyping(false));
   socket.on(SOCKET_EVENTS.CLEAR_ROOM, () => handlers.clearRoom());

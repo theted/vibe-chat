@@ -4,10 +4,14 @@ import { act } from "react-dom/test-utils";
 import { getParticipantById } from "./config/aiParticipants";
 import type { AiParticipant } from "./config/aiParticipants";
 import type { Message } from "./types";
-import { AUTH_LOADING_TIMEOUT_MS } from "./constants/chat";
+import {
+  AUTH_LOADING_TIMEOUT_MS,
+  MESSAGE_ACK_TIMEOUT_MS,
+} from "./constants/chat";
 
 const listeners: Record<string, (data: unknown) => void> = {};
 const emitMock = vi.fn();
+const emitWithAckMock = vi.fn();
 const restartMock = vi.fn();
 
 vi.mock("./hooks/useSocket", () => ({
@@ -18,6 +22,7 @@ vi.mock("./hooks/useSocket", () => ({
     },
     off: vi.fn(),
     emit: emitMock,
+    emitWithAck: emitWithAckMock,
     restart: restartMock,
   }),
 }));
@@ -158,6 +163,8 @@ describe("App command handling", () => {
 
   beforeEach(() => {
     emitMock.mockReset();
+    emitWithAckMock.mockReset();
+    emitWithAckMock.mockResolvedValue({ ok: true });
     restartMock.mockReset();
     for (const key of Object.keys(listeners)) {
       delete listeners[key];
@@ -344,7 +351,78 @@ describe("App command handling", () => {
 
     fireEvent.click(screen.getByTestId("send-message"));
 
-    expect(emitMock).toHaveBeenCalledWith("user-message", { content: "hello" });
+    expect(emitWithAckMock).toHaveBeenCalledWith(
+      "user-message",
+      { content: "hello" },
+      MESSAGE_ACK_TIMEOUT_MS,
+    );
+  });
+
+  describe("message delivery", () => {
+    const joinAsAda = async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await triggerEvent("connection-status", { connected: true });
+      await triggerEvent("room-joined", { roomId: "default", topic: "t" });
+    };
+
+    it("hands back a message the connection lost", async () => {
+      await joinAsAda();
+      emitWithAckMock.mockRejectedValueOnce(
+        new Error("operation has timed out"),
+      );
+
+      fireEvent.click(screen.getByTestId("send-message"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("rejected-draft")).toHaveTextContent("hello");
+      });
+    });
+
+    it("hands back a message the server refused", async () => {
+      await joinAsAda();
+      emitWithAckMock.mockResolvedValueOnce({ ok: false });
+
+      fireEvent.click(screen.getByTestId("send-message"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("rejected-draft")).toHaveTextContent("hello");
+      });
+    });
+
+    it("keeps a message the server acknowledged", async () => {
+      await joinAsAda();
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("send-message"));
+      });
+
+      expect(screen.getByTestId("rejected-draft")).toHaveTextContent("");
+    });
+
+    // A server older than the ack never answers, but the message still posts
+    it("trusts the message coming back when no ack does", async () => {
+      await joinAsAda();
+      let timeOut = (_error: Error) => {};
+      emitWithAckMock.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          timeOut = reject;
+        }),
+      );
+
+      fireEvent.click(screen.getByTestId("send-message"));
+      await triggerEvent("new-message", {
+        id: "m1",
+        content: "hello",
+        sender: "ada",
+        senderType: "user",
+        timestamp: Date.now(),
+        roomId: "default",
+      });
+      await act(async () => timeOut(new Error("operation has timed out")));
+
+      expect(screen.getByTestId("rejected-draft")).toHaveTextContent("");
+    });
   });
 
   it("uses server AI participants for chat view", async () => {

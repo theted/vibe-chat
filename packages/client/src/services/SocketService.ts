@@ -85,6 +85,24 @@ class SocketService {
   }
 
   /**
+   * Emit and wait for the server's acknowledgement. Rejects at once while
+   * offline, sending nothing: Socket.IO would otherwise buffer the event and
+   * flush it after reconnecting, to a new server-side socket that has not
+   * rejoined a room yet. Also rejects when no answer comes within timeoutMs.
+   */
+  emitWithAck(
+    event: string,
+    data: unknown,
+    timeoutMs: number,
+  ): Promise<unknown> {
+    const socket = this.socket;
+    if (!socket?.connected) {
+      return Promise.reject(new Error(`Not connected, ${event} not sent`));
+    }
+    return socket.timeout(timeoutMs).emitWithAck(event, data);
+  }
+
+  /**
    * Drop the connection and open a fresh one, keeping every listener. The
    * server forgets the old socket (its room, its typing state) and treats
    * the new one as a guest - what logging out has to mean server-side.

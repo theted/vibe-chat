@@ -123,7 +123,8 @@ export class SocketController {
       getActiveAIParticipants: () => this.getActiveAIParticipants(),
       handlers: {
         joinRoom: (data) => handleJoinRoom(context(), socket, data),
-        userMessage: (data) => handleUserMessage(context(), socket, data),
+        userMessage: (data, ack) =>
+          handleUserMessage(context(), socket, data, ack),
         userTyping: (isTyping) => handleUserTyping(context(), socket, isTyping),
         clearRoom: () => handleClearRoom(context(), socket),
         getLastPrompt: () => handleGetLastPrompt(context(), socket),

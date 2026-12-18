@@ -1,5 +1,5 @@
 import type { Socket } from "socket.io";
-import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
+import { SOCKET_EVENTS, type UserMessageAck } from "@ai-chat/ai-configs";
 
 import { getClientIp } from "@/utils/httpUtils.js";
 import type {
@@ -18,10 +18,35 @@ const EXEMPT_RESULT: RateLimitResult = {
   remaining: Number.POSITIVE_INFINITY,
 };
 
-export const handleUserMessage = (
+/**
+ * Post a user's message to their room. `ack`, when the client sent one,
+ * hears whether the message was posted: exactly once, as soon as that is
+ * known, so the sender can tell a lost or refused message from a slow reply.
+ */
+export const handleUserMessage = async (
   context: SocketHandlerContext,
   socket: Socket,
   data: UserMessagePayload,
+  ack?: (result: UserMessageAck) => void,
+): Promise<void> => {
+  let isAnswered = false;
+  const answer = (result: UserMessageAck) => {
+    if (isAnswered) return;
+    isAnswered = true;
+    ack?.(result);
+  };
+
+  await postUserMessage(context, socket, data, answer);
+  // Not joined (a socket that reconnected but hasn't rejoined yet) or a
+  // handler error: the guard has sent the ERROR, nothing was posted
+  answer({ ok: false });
+};
+
+const postUserMessage = (
+  context: SocketHandlerContext,
+  socket: Socket,
+  data: UserMessagePayload,
+  answer: (result: UserMessageAck) => void,
 ): Promise<void> =>
   withJoinedUser(
     context,
@@ -33,6 +58,7 @@ export const handleUserMessage = (
         socket.emit(SOCKET_EVENTS.ERROR, {
           message: contentValidation.message,
         });
+        answer({ ok: false, code: "INVALID_MESSAGE" });
         return;
       }
 
@@ -42,7 +68,9 @@ export const handleUserMessage = (
         : await context.rateLimiter.check(ipAddress);
 
       if (!rateLimitResult.allowed) {
-        socket.emit(SOCKET_EVENTS.ERROR, getRateLimitError(rateLimitResult));
+        const rateLimitError = getRateLimitError(rateLimitResult);
+        socket.emit(SOCKET_EVENTS.ERROR, rateLimitError);
+        answer({ ok: false, code: rateLimitError.code });
         const { limit } = rateLimitResult;
         console.warn(
           `Rate limit exceeded for IP ${ipAddress || "unknown"} (user: ${user.username}, limit: ${limit ? `${limit.maxMessages}/${limit.windowMs / 60_000}min` : "unknown"})`,
@@ -91,6 +119,7 @@ export const handleUserMessage = (
       }
 
       context.chatOrchestrator.addMessage(message);
+      answer({ ok: true });
       context.io.to(user.roomId).emit(SOCKET_EVENTS.USER_TYPING_STOP, {
         username: user.username,
         roomId: user.roomId,

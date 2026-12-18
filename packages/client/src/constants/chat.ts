@@ -33,6 +33,9 @@ export const SERVER_URL = resolveServerUrl();
 export const AUTH_LOADING_TIMEOUT_MS = 5_000;
 // How long a server error stays above the composer (its toast goes sooner)
 export const ERROR_BANNER_DURATION_MS = 8_000;
+// How long a sent message may wait for the server's ack before it counts as
+// lost; the server answers as soon as it has posted it
+export const MESSAGE_ACK_TIMEOUT_MS = 10_000;
 
 export const PRIVATE_CONVERSATIONS_ENABLED = parseBooleanFlag(
   import.meta.env.VITE_PRIVATE_CONVERSATIONS_ENABLED,
