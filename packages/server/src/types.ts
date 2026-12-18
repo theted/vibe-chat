@@ -158,4 +158,9 @@ export type UserMessagePayload = {
   content?: string;
   /** The message this one quote-replies to. */
   replyToMessageId?: string;
+  /**
+   * The client's id for this message, the same on a resend, so a resend of
+   * one already posted is dropped. Optional: older clients send none.
+   */
+  clientMessageId?: string;
 };

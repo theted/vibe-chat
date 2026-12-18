@@ -25,6 +25,7 @@ import {
   getDraftMentionSuggestions,
   getMentionHandles,
 } from "@/utils/mentionSuggestions";
+import { appendRestoredDraft } from "@/utils/restoredDraft";
 import { matchSlashCommands } from "@/utils/slashCommands";
 import {
   MESSAGE_MAX_LENGTH,
@@ -136,11 +137,12 @@ const MessageInput = ({
     closeDialog();
   };
 
-  // A message the server refused (rate limit) comes back, unless something
-  // new has been typed since
+  // A message that didn't post comes back. Typed-over text used to win and
+  // the message was lost, so it goes after the draft; text already there
+  // (the same hand-back seen twice) isn't added again.
   useEffect(() => {
     if (!restoredDraft) return;
-    setMessage((draft) => (draft.trim() ? draft : restoredDraft.content));
+    setMessage((draft) => appendRestoredDraft(draft, restoredDraft.content));
   }, [restoredDraft]);
 
   // Focus on mount, and when a reply starts so you can type it right away

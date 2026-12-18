@@ -40,9 +40,6 @@ import type { AiParticipant } from "@/config/aiParticipants";
 type StateSetter<T> = React.Dispatch<React.SetStateAction<T>>;
 type ShowToast = (message: string, type?: string) => void;
 
-// The server's error code for a message refused by the rate limit
-const RATE_LIMITED_CODE = "RATE_LIMITED";
-
 export interface JoinRoomOptions {
   /** Private room being left for this one; its transcript seeds an empty room */
   carryHistoryFrom?: string;
@@ -122,9 +119,8 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   /** The room this client is in, or is on its way into. */
   const currentRoomIdRef = useRef<string>(DEFAULT_ROOM_ID);
   const isJoinPendingRef = useRef(false);
-  // The composer clears on send, so a message the server refuses for the
-  // rate limit is handed back from here
-  const lastSentRef = useRef<string | null>(null);
+  // The composer clears on send, so a message that didn't post (refused,
+  // or lost with the connection) is handed back from here
   const [rejectedDraft, setRejectedDraft] = useState<RejectedDraft | null>(
     null,
   );
@@ -142,9 +138,15 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     (content: string) => setRejectedDraft({ content, rejectedAt: Date.now() }),
     [],
   );
-  const { sendMessage: deliverMessage, confirmDelivery } = useMessageDelivery({
+  const {
+    sendMessage,
+    confirmDelivery,
+    reconcileDelivery,
+    handBackUnconfirmed,
+  } = useMessageDelivery({
     emitWithAck,
     usernameRef,
+    isRejoiningRef,
     onUndelivered: handBackDraft,
     showToast,
   });
@@ -205,10 +207,26 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       }, ERROR_BANNER_DURATION_MS);
     };
 
+    const recentMessagesHandler = createRecentMessagesHandler(previewState);
+
     const handlers: Record<string, (...args: unknown[]) => void> = {
       [CONNECTION_STATUS_EVENT]: connectionHandler,
-      [SOCKET_EVENTS.RECENT_MESSAGES]:
-        createRecentMessagesHandler(previewState),
+      [SOCKET_EVENTS.RECENT_MESSAGES]: (payload: unknown) => {
+        recentMessagesHandler(payload);
+        // The history sent after a join settles sends whose ack was lost.
+        // Not the guest preview a reconnect gets before the rejoin lands.
+        const { roomId, messages } = (payload ?? {}) as {
+          roomId?: string;
+          messages?: Message[];
+        };
+        if (
+          Array.isArray(messages) &&
+          !isRejoiningRef.current &&
+          (roomId ?? DEFAULT_ROOM_ID) === currentRoomIdRef.current
+        ) {
+          reconcileDelivery(messages);
+        }
+      },
       [SOCKET_EVENTS.PREVIEW_MESSAGE]:
         createPreviewMessageHandler(previewState),
       [SOCKET_EVENTS.ROOM_JOINED]: createRoomJoinedHandler(roomJoinState),
@@ -275,16 +293,12 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
             setRejoining(false);
             setIsJoined(false);
             setHasSavedUsername(false);
+            handBackUnconfirmed();
           } else if (!isJoinedRef.current) {
             setHasSavedUsername(false);
           }
         }
         const typedData = data as { message?: string; code?: string };
-        if (typedData?.code === RATE_LIMITED_CODE && lastSentRef.current) {
-          const content = lastSentRef.current;
-          lastSentRef.current = null;
-          setRejectedDraft({ content, rejectedAt: Date.now() });
-        }
         if (typedData?.message) {
           showError(typedData.message);
           showToast(typedData.message, "error");
@@ -305,14 +319,6 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   }, [on, off]);
 
   // --- Outbound helpers ---
-
-  const sendMessage = useCallback(
-    (content: string, replyToMessageId?: string) => {
-      lastSentRef.current = content;
-      deliverMessage(content, replyToMessageId);
-    },
-    [deliverMessage],
-  );
 
   /** Logging out ends the session, a pending rejoin with it. */
   const cancelRejoin = useCallback(() => setRejoining(false), [setRejoining]);

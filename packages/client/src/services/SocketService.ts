@@ -22,6 +22,14 @@ const RECONNECTION_DELAY_MS = 1_000;
 const RECONNECTION_DELAY_MAX_MS = 10_000;
 const CONNECT_TIMEOUT_MS = 20_000;
 
+/** emitWithAck sent nothing: the socket was not connected. */
+export class SocketOfflineError extends Error {
+  constructor(event: string) {
+    super(`Not connected, ${event} not sent`);
+    this.name = "SocketOfflineError";
+  }
+}
+
 class SocketService {
   private socket: Socket | null = null;
   /** Server events, by name; attached to the socket whenever it exists. */
@@ -97,7 +105,7 @@ class SocketService {
   ): Promise<unknown> {
     const socket = this.socket;
     if (!socket?.connected) {
-      return Promise.reject(new Error(`Not connected, ${event} not sent`));
+      return Promise.reject(new SocketOfflineError(event));
     }
     return socket.timeout(timeoutMs).emitWithAck(event, data);
   }
