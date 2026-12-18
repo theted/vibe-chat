@@ -18,6 +18,7 @@ import {
   type ProviderModelStatsInternal,
 } from "./metricsUtils.js";
 import type { MetricsState } from "./metricsPersistence.js";
+import { toPublicErrorLog } from "./publicErrorLogs.js";
 
 export class MetricsStateStore {
   private metrics: MetricsSnapshot;
@@ -141,7 +142,8 @@ export class MetricsStateStore {
       timestamp: Date.now(),
       uptime: process.uptime(),
       providerModelStats: getProviderStatsSnapshot(this.providerStats),
-      errorLogs: this.errorLogs,
+      // Every public path (HTTP, dashboard socket) reads through here
+      errorLogs: this.errorLogs.map(toPublicErrorLog),
     };
   }
 

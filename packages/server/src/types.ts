@@ -85,7 +85,7 @@ export type MetricsSnapshot = {
   activeUsers: number;
   activeRooms: number;
   providerModelStats?: ProviderModelStats[];
-  errorLogs?: ProviderErrorLogEntry[];
+  errorLogs?: PublicErrorLogEntry[];
 };
 
 export type MetricsHistoryEntry = {
@@ -108,6 +108,22 @@ export type ProviderErrorLogEntry = {
   model: string;
   message: string;
   timestamp: number;
+};
+
+/** Coarse error kind the public dashboard shows instead of the raw text. */
+export type ProviderErrorKind =
+  | "timeout"
+  | "billing"
+  | "rate-limit"
+  | "auth"
+  | "unavailable"
+  | "provider"
+  | "bad-response"
+  | "other";
+
+/** What leaves the server: no raw provider message (see publicErrorLogs.ts). */
+export type PublicErrorLogEntry = Omit<ProviderErrorLogEntry, "message"> & {
+  kind: ProviderErrorKind;
 };
 
 export type ActiveAIParticipant = {

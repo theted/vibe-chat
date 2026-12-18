@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { INITIAL_METRICS } from "@/config/dashboard";
 import Dashboard from "./Dashboard";
 
 const { mockHandlers, mockEmit } = vi.hoisted(() => ({
@@ -60,5 +61,29 @@ describe("Dashboard", () => {
     expect(screen.getByText("Alpha")).toBeInTheDocument();
     expect(screen.queryByText("Beta")).not.toBeInTheDocument();
     expect(screen.getByText("@alpha")).toBeInTheDocument();
+  });
+
+  it("shows each recent error's kind, not provider text", () => {
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    );
+
+    act(() => {
+      mockHandlers["metrics-update"]({
+        ...INITIAL_METRICS,
+        errorLogs: [
+          {
+            provider: "OpenAI",
+            model: "gpt-4o",
+            kind: "rate-limit",
+            timestamp: 1,
+          },
+        ],
+      });
+    });
+
+    expect(screen.getByText("Rate limited")).toBeInTheDocument();
   });
 });

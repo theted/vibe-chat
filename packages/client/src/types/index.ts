@@ -108,11 +108,24 @@ export interface ProviderModelStat {
   meanResponseTimeMs: number;
 }
 
+// Mirrors the server's ProviderErrorKind: the dashboard is public, so the
+// server sends a coarse kind and never the provider's raw error text
+export type ProviderErrorKind =
+  | "timeout"
+  | "billing"
+  | "rate-limit"
+  | "auth"
+  | "unavailable"
+  | "provider"
+  | "bad-response"
+  | "other";
+
 export interface ErrorLogEntry {
   provider: string;
   model: string;
   timestamp: number;
-  message: string;
+  // Absent from servers that predate the redaction
+  kind?: ProviderErrorKind;
 }
 
 export interface DashboardMetrics {

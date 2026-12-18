@@ -3,7 +3,7 @@
  * shared panel styles, status tones, and initial metrics state.
  */
 
-import type { DashboardMetrics } from "@/types";
+import type { DashboardMetrics, ProviderErrorKind } from "@/types";
 
 export const METRICS_REFRESH_INTERVAL_MS = 30_000;
 export const METRICS_HISTORY_DURATION_MS = 60 * 60 * 1000;
@@ -52,6 +52,17 @@ export const STATUS_DOT_CLASSES = {
 } as const;
 
 export type StatusTone = keyof typeof STATUS_DOT_CLASSES;
+
+export const ERROR_KIND_LABELS: Record<ProviderErrorKind, string> = {
+  timeout: "Timed out",
+  billing: "Billing or credits",
+  "rate-limit": "Rate limited",
+  auth: "Auth rejected",
+  unavailable: "Model unavailable",
+  provider: "Provider error",
+  "bad-response": "Unreadable response",
+  other: "Other error",
+};
 
 export const INITIAL_METRICS: DashboardMetrics = {
   totalAIMessages: 0,

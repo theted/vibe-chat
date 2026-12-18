@@ -60,4 +60,28 @@ describe("MetricsService", () => {
     });
     expect(detailed).not.toHaveProperty("daily");
   });
+
+  it("never sends a provider's raw error text to the public dashboard", () => {
+    const { io, emits } = makeIo();
+    service = new MetricsService(io);
+    Date.now = () => realNow() + 60_000;
+
+    service.recordAIError({
+      providerKey: "openai",
+      modelKey: "gpt-4o",
+      errorMessage: "401 Incorrect API key provided: sk-proj-secret",
+    });
+
+    const detailed = service.getDetailedMetrics();
+    const pushed = emits.at(-1)?.payload;
+
+    expect(detailed.errorLogs).toEqual([
+      expect.objectContaining({ kind: "auth" }),
+    ]);
+    expect(detailed.providerModelStats?.[0]).toMatchObject({ errors: 1 });
+    for (const payload of [detailed, pushed]) {
+      expect(JSON.stringify(payload)).not.toContain("sk-proj-secret");
+      expect(JSON.stringify(payload)).not.toContain("Incorrect API key");
+    }
+  });
 });
