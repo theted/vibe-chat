@@ -39,6 +39,16 @@ describe("readFile", () => {
     );
   });
 
+  test("refuses a reversed line range", async () => {
+    await expect(
+      readFile(workspace, {
+        path: "packages/server/src/app.ts",
+        startLine: 3,
+        endLine: 2,
+      }),
+    ).rejects.toThrow(ReadToolError);
+  });
+
   test("explains missing files and directories", async () => {
     await expect(readFile(workspace, { path: "nope.ts" })).rejects.toThrow(
       ReadToolError,
@@ -105,6 +115,12 @@ describe("grepCode", () => {
     expect(await grepCode(workspace, { pattern: "SECRET" })).toBe(
       "No matches for /SECRET/.",
     );
+  });
+
+  test("refuses a symlink to a blocked file", async () => {
+    await expect(
+      grepCode(workspace, { pattern: ".", path: "env-link" }),
+    ).rejects.toThrow(RepoPathError);
   });
 
   test("reports a bad regex as a tool error", async () => {

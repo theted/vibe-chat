@@ -104,6 +104,11 @@ export const readFile = async (
   if (from > total) {
     throw new ReadToolError(`"${relative}" has only ${total} lines.`);
   }
+  if (endLine !== undefined && endLine < from) {
+    throw new ReadToolError(
+      `end_line ${endLine} is before start_line ${from}.`,
+    );
+  }
 
   let bytes = 0;
   const numbered: string[] = [];
@@ -193,6 +198,19 @@ export const grepCode = async (
 ): Promise<string> => {
   if (!pattern?.trim()) throw new ReadToolError("grep_code needs a pattern.");
   const relative = toRepoRelativePath(inputPath);
+  if (relative) {
+    // ripgrep follows a symlink named as its operand, so check where it leads
+    try {
+      await resolveReal(workspace.dir, relative);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        throw new ReadToolError(
+          `No file or directory at "${relative}". Use list_files to find the right path.`,
+        );
+      }
+      throw error;
+    }
+  }
   const args = [
     "--line-number",
     "--with-filename",

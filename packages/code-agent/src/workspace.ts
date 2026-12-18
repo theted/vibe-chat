@@ -77,6 +77,8 @@ export class Workspace {
         path.dirname(this.dir),
       );
     } else {
+      // A reused volume may hold another repo's clone: fetch from this one
+      await this.git(["remote", "set-url", "origin", this.cloneUrl!]);
       await this.git(["fetch", "--quiet", "origin", this.branch]);
       await this.git(["reset", "--quiet", "--hard", `origin/${this.branch}`]);
     }
