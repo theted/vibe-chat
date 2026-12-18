@@ -76,7 +76,7 @@ describe("chat constants", () => {
       const expected = resolveParticipantEmoji(AI_MENTION_MAPPINGS.gpt);
       expect(AI_EMOJI_LOOKUP.gpt).toBe(expected);
       expect(AI_EMOJI_LOOKUP.openai).toBe(expected);
-      expect(AI_EMOJI_LOOKUP.gpt4).toBe(resolveParticipantEmoji("gpt-4o"));
+      expect(AI_EMOJI_LOOKUP.gpt4).toBe(resolveParticipantEmoji("gpt-6-luna"));
     });
 
     it("should map Grok/X.AI to the flagship participant emoji", () => {
@@ -179,8 +179,9 @@ describe("chat constants", () => {
       expect(AI_MENTION_MAPPINGS.xai).toBe(AI_MENTION_MAPPINGS.grok);
       expect(AI_MENTION_MAPPINGS.google).toBe(AI_MENTION_MAPPINGS.gemini);
       expect(AI_MENTION_MAPPINGS.bard).toBe(AI_MENTION_MAPPINGS.gemini);
-      expect(AI_MENTION_MAPPINGS.gpt4).toBe("gpt-4o");
-      expect(AI_MENTION_MAPPINGS["gpt-4"]).toBe("gpt-4o");
+      // GPT-4o is parked ahead of its 2027-01-14 shutdown
+      expect(AI_MENTION_MAPPINGS.gpt4).toBe("gpt-6-luna");
+      expect(AI_MENTION_MAPPINGS["gpt-4"]).toBe("gpt-6-luna");
     });
 
     it("should map Cohere aliases to cohere", () => {

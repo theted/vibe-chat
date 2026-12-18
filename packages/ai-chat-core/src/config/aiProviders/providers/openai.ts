@@ -141,7 +141,9 @@ export const OPENAI: AIProvider = {
     // o4-mini and gpt-4.1-nano shut down Oct 23, 2026; o3, o3-pro, gpt-5-mini and gpt-5-nano
     //   Dec 11, 2026 (OpenAI deprecations page, re-checked 2026-12-18) — removed 2026-12-18.
     //   Their aliases resolve to OpenAI's named replacements (lookups.ts).
-    // gpt-4o / gpt-4.1 dated snapshots end Jan 14, 2027; re-check the bare aliases then.
+    // gpt-4o, gpt-4o-mini, gpt-4.1 and gpt-4.1-mini (bare aliases and dated snapshots) shut
+    //   down Jan 14, 2027 (OpenAI deprecations page, checked 2026-12-18; replacement gpt-6-luna).
+    //   Their participants are parked; drop these entries on the next pass after that date.
   },
   apiKeyEnvVar: "OPENAI_API_KEY",
 };
