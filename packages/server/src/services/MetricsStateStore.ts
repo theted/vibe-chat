@@ -1,3 +1,4 @@
+import { deployedAtMs } from "@/config/serverConfig.js";
 import type {
   MessageHistoryEntry,
   MetricsHistoryEntry,
@@ -135,12 +136,17 @@ export class MetricsStateStore {
     this.metrics.activeRooms = count;
   }
 
-  getMetrics(): MetricsSnapshot & { timestamp: number; uptime: number } {
+  getMetrics(): MetricsSnapshot & {
+    timestamp: number;
+    uptime: number;
+    deployedAt: number | null;
+  } {
     this.updateMessagesPerMinute();
     return {
       ...this.metrics,
       timestamp: Date.now(),
       uptime: process.uptime(),
+      deployedAt: deployedAtMs,
       providerModelStats: getProviderStatsSnapshot(this.providerStats),
       // Every public path (HTTP, dashboard socket) reads through here
       errorLogs: this.errorLogs.map(toPublicErrorLog),
@@ -150,6 +156,7 @@ export class MetricsStateStore {
   getDetailedMetrics(): MetricsSnapshot & {
     timestamp: number;
     uptime: number;
+    deployedAt: number | null;
     hourly: MetricsBucket;
   } {
     // No `daily` bucket: the history is pruned to MESSAGE_HISTORY_WINDOW_MS

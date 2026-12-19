@@ -52,6 +52,8 @@ jobs:
             if tr -d '\r"\047 \t' < .env | grep -qx 'CLOUDWATCH_LOGS=true'; then
               COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.cloudwatch.yml"
             fi
+            # Dashboard's "Last deployed": compose passes it to the server, so each deploy changes it
+            export DEPLOYED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
             docker compose $COMPOSE_FILES --env-file .env up -d --build
             # nginx.conf is bind-mounted, and `up` doesn't recreate a container
             # when only a mounted file changed, so a config change never took

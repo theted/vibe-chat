@@ -18,7 +18,12 @@ import {
   METRICS_REFRESH_INTERVAL_MS,
   resolveActivityLevel,
 } from "@/config/dashboard";
-import { formatUptime, formatTime, getPercentage } from "@/utils/formatters";
+import {
+  formatDateTime,
+  formatUptime,
+  formatTime,
+  getPercentage,
+} from "@/utils/formatters";
 
 const Dashboard = () => {
   const { metrics, connectionStatus, aiParticipants } = useDashboardMetrics();
@@ -150,6 +155,16 @@ const Dashboard = () => {
                 subtitle={`Refreshed every ${METRICS_REFRESH_INTERVAL_MS / 1000} seconds`}
                 statusText={formatTime(metrics.timestamp)}
                 tone={connectionStatus.connected ? "ok" : "warn"}
+              />
+              <StatusCard
+                title="Last deployed"
+                subtitle="Server deploy time"
+                statusText={
+                  metrics.deployedAt
+                    ? formatDateTime(metrics.deployedAt)
+                    : "Unknown"
+                }
+                tone={metrics.deployedAt ? "ok" : "warn"}
               />
             </div>
           </section>

@@ -177,13 +177,18 @@ export class MetricsService {
     this.commit();
   }
 
-  getMetrics(): MetricsSnapshot & { timestamp: number; uptime: number } {
+  getMetrics(): MetricsSnapshot & {
+    timestamp: number;
+    uptime: number;
+    deployedAt: number | null;
+  } {
     return this.store.getMetrics();
   }
 
   getDetailedMetrics(): MetricsSnapshot & {
     timestamp: number;
     uptime: number;
+    deployedAt: number | null;
     hourly: MetricsBucket;
   } {
     return this.store.getDetailedMetrics();
