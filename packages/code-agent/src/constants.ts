@@ -34,4 +34,8 @@ export const GITHUB_API_VERSION = "2022-11-28";
 export const GITHUB_REQUEST_TIMEOUT_MS = 15_000;
 
 // Secrets live in these; the agent never needs to read them
-export const BLOCKED_PATH_PATTERNS = [/^\.git(\/|$)/, /(^|\/)\.env[^/]*(\/|$)/];
+// (a nested checkout's .git too)
+export const BLOCKED_PATH_PATTERNS = [
+  /(^|\/)\.git(\/|$)/,
+  /(^|\/)\.env[^/]*(\/|$)/,
+];

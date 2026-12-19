@@ -79,7 +79,14 @@ export class Workspace {
     } else {
       // A reused volume may hold another repo's clone: fetch from this one
       await this.git(["remote", "set-url", "origin", this.cloneUrl!]);
-      await this.git(["fetch", "--quiet", "origin", this.branch]);
+      // An explicit refspec, since a single-branch clone of another branch
+      // only maps that branch, and origin/<branch> would never be written
+      await this.git([
+        "fetch",
+        "--quiet",
+        "origin",
+        `+refs/heads/${this.branch}:refs/remotes/origin/${this.branch}`,
+      ]);
       await this.git(["reset", "--quiet", "--hard", `origin/${this.branch}`]);
     }
     this.lastRefreshAt = this.now();

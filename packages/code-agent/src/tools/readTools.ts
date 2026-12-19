@@ -212,6 +212,9 @@ export const grepCode = async (
     }
   }
   const args = [
+    // An operator's ripgrep config could turn on --follow, which would
+    // search linked targets the checks above never see
+    "--no-config",
     "--line-number",
     "--with-filename",
     "--no-heading",
