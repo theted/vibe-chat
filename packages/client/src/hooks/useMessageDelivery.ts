@@ -109,13 +109,18 @@ export const useMessageDelivery = ({
   const awaitInRoom = useCallback(
     (send: PendingSend) => {
       const timers = graceTimersRef.current;
-      const timer = setTimeout(() => {
-        timers.delete(timer);
-        // Rejoining: the history after the rejoin settles it instead
-        if (pendingRef.current.has(send.messageId) && !isRejoiningRef.current)
-          handBack(send, true);
-      }, UNCONFIRMED_MESSAGE_GRACE_MS);
-      timers.add(timer);
+      const wait = () => {
+        const timer = setTimeout(() => {
+          timers.delete(timer);
+          if (!pendingRef.current.has(send.messageId)) return;
+          // Rejoining: the history after the rejoin should settle it, so
+          // wait again; a history that never comes still ends in a hand-back
+          if (isRejoiningRef.current) wait();
+          else handBack(send, true);
+        }, UNCONFIRMED_MESSAGE_GRACE_MS);
+        timers.add(timer);
+      };
+      wait();
     },
     [handBack, isRejoiningRef],
   );
@@ -180,10 +185,17 @@ export const useMessageDelivery = ({
       messages.filter(isOwn).forEach(({ id }) => {
         ownMessageIdsRef.current.add(id);
       });
+      // One message in the history confirms one send, so two sends of the
+      // same text aren't both settled by the one that posted
+      const usedIds = new Set<string>();
       [...pendingRef.current.values()]
         .filter(({ isUnconfirmed }) => isUnconfirmed)
         .forEach((send) => {
-          if (messages.some((message) => isThisSend(send, message))) {
+          const posted = messages.find(
+            (message) => !usedIds.has(message.id) && isThisSend(send, message),
+          );
+          if (posted) {
+            usedIds.add(posted.id);
             pendingRef.current.delete(send.messageId);
           } else {
             handBack(send, true);

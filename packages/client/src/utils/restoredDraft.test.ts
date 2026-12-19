@@ -14,5 +14,10 @@ describe("appendRestoredDraft", () => {
 
   it("doesn't add a message the draft already holds", () => {
     expect(appendRestoredDraft("hello", "hello")).toBe("hello");
+    expect(appendRestoredDraft("next\nhello", "hello")).toBe("next\nhello");
+  });
+
+  it("adds a message that only appears inside other text", () => {
+    expect(appendRestoredDraft("yesterday", "yes")).toBe("yesterday\nyes");
   });
 });

@@ -41,9 +41,11 @@ export const createRecentMessageIds = ({
 
   const claim = (username: string, messageId: string) => {
     const time = now();
-    sweep(time);
     const key = keyFor(username, messageId);
+    // Checked before the sweep, which evicts the oldest live ids when full:
+    // a retry of one of them must still count as a repeat
     if ((expiries.get(key) ?? 0) > time) return false;
+    sweep(time);
     expiries.set(key, time + ttlMs);
     return true;
   };

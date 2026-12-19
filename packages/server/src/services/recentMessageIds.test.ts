@@ -35,4 +35,13 @@ describe("createRecentMessageIds", () => {
     expect(ids.claim("ada", "m3")).toBe(false);
     expect(ids.claim("ada", "m1")).toBe(true);
   });
+
+  it("still refuses a live id when full", () => {
+    const ids = createRecentMessageIds({ maxEntries: 2 });
+
+    ids.claim("ada", "m1");
+    ids.claim("ada", "m2");
+
+    expect(ids.claim("ada", "m1")).toBe(false);
+  });
 });

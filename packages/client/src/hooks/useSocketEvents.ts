@@ -134,10 +134,28 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     setIsRejoining(value);
   }, []);
 
-  const handBackDraft = useCallback(
-    (content: string) => setRejectedDraft({ content, rejectedAt: Date.now() }),
-    [],
-  );
+  // Several messages can come back in one go (a rejoin whose history holds
+  // none of them), and React keeps only the last state set in a batch, so
+  // hand-backs in the same tick share a stamp and are joined
+  const handBackStampRef = useRef<number | null>(null);
+  const lastHandBackStampRef = useRef(0);
+  const handBackDraft = useCallback((content: string) => {
+    let stamp = handBackStampRef.current;
+    if (stamp === null) {
+      stamp = Math.max(Date.now(), lastHandBackStampRef.current + 1);
+      lastHandBackStampRef.current = stamp;
+      handBackStampRef.current = stamp;
+      queueMicrotask(() => {
+        handBackStampRef.current = null;
+      });
+    }
+    const rejectedAt = stamp;
+    setRejectedDraft((previous) =>
+      previous?.rejectedAt === rejectedAt
+        ? { content: `${previous.content}\n${content}`, rejectedAt }
+        : { content, rejectedAt },
+    );
+  }, []);
   const {
     sendMessage,
     confirmDelivery,
