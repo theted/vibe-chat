@@ -46,6 +46,8 @@ jobs:
             # the health cache is a file (start.sh does the same for local runs)
             if [ -d model-health.json ]; then rmdir model-health.json; fi
             if [ ! -f model-health.json ]; then echo '{"updatedAt":"","entries":{}}' > model-health.json; fi
+            # Dashboard's "Last deployed": compose passes it to the server, so each deploy changes it
+            export DEPLOYED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
             docker compose -f docker-compose.base.yml -f docker-compose.ec2.yml --env-file .env up -d --build
             # nginx.conf is bind-mounted, and `up` doesn't recreate a container
             # when only a mounted file changed, so a config change never took

@@ -139,6 +139,9 @@ export interface DashboardMetrics {
   errorLogs: ErrorLogEntry[];
   uptime: number;
   timestamp: number;
+  // Epoch ms of the last deploy; null when unknown (local runs). Absent from
+  // servers that predate it
+  deployedAt?: number | null;
 }
 
 // Import for AiParticipant type
