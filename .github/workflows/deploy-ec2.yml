@@ -46,13 +46,19 @@ jobs:
             # the health cache is a file (start.sh does the same for local runs)
             if [ -d model-health.json ]; then rmdir model-health.json; fi
             if [ ! -f model-health.json ]; then echo '{"updatedAt":"","entries":{}}' > model-health.json; fi
+            COMPOSE_FILES="-f docker-compose.base.yml -f docker-compose.ec2.yml"
+            # Log shipping is opt-in until the instance role exists (see docker-compose.cloudwatch.yml)
+            # Strip quotes, spaces and CRs so CLOUDWATCH_LOGS="true" counts too
+            if tr -d '\r"\047 \t' < .env | grep -qx 'CLOUDWATCH_LOGS=true'; then
+              COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.cloudwatch.yml"
+            fi
             # Dashboard's "Last deployed": compose passes it to the server, so each deploy changes it
             export DEPLOYED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-            docker compose -f docker-compose.base.yml -f docker-compose.ec2.yml --env-file .env up -d --build
+            docker compose $COMPOSE_FILES --env-file .env up -d --build
             # nginx.conf is bind-mounted, and `up` doesn't recreate a container
             # when only a mounted file changed, so a config change never took
             # effect. Recreating just nginx (about 2 s) always loads the current one.
-            docker compose -f docker-compose.base.yml -f docker-compose.ec2.yml --env-file .env up -d --force-recreate --no-deps nginx
+            docker compose $COMPOSE_FILES --env-file .env up -d --force-recreate --no-deps nginx
             docker image prune -f
 
   deploy-frontend:
