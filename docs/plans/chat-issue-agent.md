@@ -30,6 +30,10 @@ so, implements them as a PR.
 
 ## Step 2: triage and implementation workflow (not built yet)
 
+> Superseded for implementation: `docs/plans/code-agent.md` runs change jobs
+> in a `code-agent` container driven from the chat instead of in GitHub
+> Actions. The triage half below still applies.
+
 Chat text is public, so issue text is untrusted input to anything that
 reads it. The design keeps the agent that can write code behind a
 maintainer's decision.

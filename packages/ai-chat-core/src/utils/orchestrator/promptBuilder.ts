@@ -16,6 +16,8 @@ export type ChatAssistantPromptInfo = {
   available: boolean;
   /** False in private rooms, where @Chat won't quote the chat in an issue. */
   canFileIssues?: boolean;
+  /** The code-agent service is connected: @Chat can read files, history and PRs. */
+  canReadCode?: boolean;
 };
 
 type SystemPromptOptions = {
@@ -62,7 +64,10 @@ export const createEnhancedSystemPrompt = (
   // Only where @Chat can actually answer, so models don't ask into the void
   if (chatAssistant?.available) {
     prompt += `
-${SYSTEM_PROMPT.CHAT_ASSISTANT(chatAssistant.canFileIssues ?? false)}`;
+${SYSTEM_PROMPT.CHAT_ASSISTANT(
+  chatAssistant.canFileIssues ?? false,
+  chatAssistant.canReadCode ?? false,
+)}`;
   }
 
   prompt += `
