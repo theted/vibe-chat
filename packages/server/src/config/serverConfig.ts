@@ -13,6 +13,18 @@ export const clientBuildDir = process.env.CLIENT_BUILD_DIR
   ? path.resolve(process.env.CLIENT_BUILD_DIR)
   : defaultClientBuildDir;
 
+/**
+ * Epoch ms of the last EC2 deploy, or null. Set by deploy-ec2.yml on every
+ * `up`; unset in local runs, so the dashboard shows "Unknown" there.
+ */
+export const parseDeployedAt = (raw: string | undefined): number | null => {
+  if (!raw) return null;
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? null : parsed;
+};
+
+export const deployedAtMs = parseDeployedAt(process.env.DEPLOYED_AT);
+
 // Human message rate limits, per client IP. Both apply at once: the hourly
 // window caps bursts, the daily one caps steady use. Every human message can
 // set off up to DEFAULTS.MAX_AI_MESSAGES AI replies, so these bound API spend.

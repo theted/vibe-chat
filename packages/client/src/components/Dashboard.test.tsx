@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { INITIAL_METRICS } from "@/config/dashboard";
+import { formatDateTime } from "@/utils/formatters";
 import Dashboard from "./Dashboard";
 
 const { mockHandlers, mockEmit, mockSocket } = vi.hoisted(() => {
@@ -91,6 +92,25 @@ describe("Dashboard", () => {
     });
 
     expect(screen.getByText("Rate limited")).toBeInTheDocument();
+  });
+
+  it("shows when the server was last deployed, or Unknown when it is not known", () => {
+    const deployedAt = Date.UTC(2026, 11, 19, 10, 15);
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Last deployed")).toBeInTheDocument();
+    expect(screen.getByText("Unknown")).toBeInTheDocument();
+
+    act(() => {
+      mockHandlers["metrics-update"]({ ...INITIAL_METRICS, deployedAt });
+    });
+
+    expect(screen.getByText(formatDateTime(deployedAt))).toBeInTheDocument();
+    expect(screen.queryByText("Unknown")).not.toBeInTheDocument();
   });
 
   // Opened from the chat, the shared socket is already connected, so no
