@@ -67,7 +67,7 @@ const App = () => {
   // Hooks
   const { theme, toggleTheme } = useTheme();
   const { toasts, showToast } = useToasts();
-  const { on, off, emit, restart } = useSocket(SERVER_URL);
+  const { on, off, emit, emitWithAck, restart } = useSocket(SERVER_URL);
   const {
     setPreviewMessages,
     previewParticipants,
@@ -92,33 +92,41 @@ const App = () => {
   }, [isJoined]);
 
   // Socket events - consume returned helpers to avoid duplicate implementations
-  const { sendMessage, joinRoom, startTyping, stopTyping, rejectedDraft } =
-    useSocketEvents({
-      on,
-      off,
-      emit,
-      setConnectionStatus,
-      setIsJoined,
-      setRoomInfo,
-      setParticipants,
-      setAiParticipants,
-      setMessages,
-      setTypingUsers,
-      setTypingAIs,
-      setAiStatusByRoom,
-      setError,
-      setIsAuthLoading,
-      setHasSavedUsername,
-      setPreviewMessages,
-      setPreviewParticipants,
-      setPreviewAiParticipants,
-      isJoinedRef,
-      previewMessagesRef,
-      previewParticipantsRef,
-      previewAiParticipantsRef,
-      usernameRef,
-      showToast,
-    });
+  const {
+    sendMessage,
+    joinRoom,
+    startTyping,
+    stopTyping,
+    rejectedDraft,
+    isRejoining,
+    cancelRejoin,
+  } = useSocketEvents({
+    on,
+    off,
+    emit,
+    emitWithAck,
+    setConnectionStatus,
+    setIsJoined,
+    setRoomInfo,
+    setParticipants,
+    setAiParticipants,
+    setMessages,
+    setTypingUsers,
+    setTypingAIs,
+    setAiStatusByRoom,
+    setError,
+    setIsAuthLoading,
+    setHasSavedUsername,
+    setPreviewMessages,
+    setPreviewParticipants,
+    setPreviewAiParticipants,
+    isJoinedRef,
+    previewMessagesRef,
+    previewParticipantsRef,
+    previewAiParticipantsRef,
+    usernameRef,
+    showToast,
+  });
 
   const { runCommand, lastPrompt, promptViewer } = useSlashCommands({
     on,
@@ -150,7 +158,7 @@ const App = () => {
     if (
       hasSavedUsername &&
       connectionStatus.connected &&
-      !isJoined &&
+      (!isJoined || isRejoining) &&
       username
     ) {
       joinRoom(username, lastRoomId);
@@ -159,6 +167,7 @@ const App = () => {
     connectionStatus.connected,
     hasSavedUsername,
     isJoined,
+    isRejoining,
     joinRoom,
     lastRoomId,
     username,
@@ -226,6 +235,10 @@ const App = () => {
     setError(null);
     setHasSavedUsername(false);
     setIsAuthLoading(false);
+    cancelRejoin();
+    // restart() raises the disconnect at once, before the effect that syncs
+    // this ref runs; still set, it would mark a guest as rejoining
+    isJoinedRef.current = false;
     restart();
   };
 
@@ -250,6 +263,7 @@ const App = () => {
           roomInfo={roomInfo}
           username={username}
           isAuthenticated={isJoined}
+          isRejoining={isRejoining}
           participants={isJoined ? participants : previewParticipants}
           messages={messages}
           typingUsers={typingUsers}

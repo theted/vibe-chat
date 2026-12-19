@@ -44,91 +44,43 @@ export const OPENAI_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🪐",
   },
-  // Parked 2026-11-23: OpenAI shuts gpt-5-mini down 2026-12-11
-  {
-    id: "OPENAI_GPT5_MINI",
-    name: "GPT-5 Mini",
-    alias: "gpt-5-mini",
-    provider: "OpenAI",
-    status: "inactive",
-    emoji: "💫",
-  },
-  // Parked 2026-11-23: OpenAI shuts gpt-5-nano down 2026-12-11
-  {
-    id: "OPENAI_GPT5_NANO",
-    name: "GPT-5 Nano",
-    alias: "gpt-5-nano",
-    provider: "OpenAI",
-    status: "inactive",
-    emoji: "✳️",
-  },
+  // gpt-5-mini, gpt-5-nano, gpt-4.1-nano, o3, o3-pro and o4-mini shut down by 2026-12-11 —
+  // removed 2026-12-18 (see providers/openai.ts)
+  // Parked 2026-12-18: OpenAI shuts gpt-4o down 2027-01-14, bare alias included
   {
     id: "OPENAI_GPT4O",
     name: "GPT-4o",
     alias: "gpt-4o",
     provider: "OpenAI",
-    status: "active",
+    status: "inactive",
     emoji: "🌍",
   },
+  // Parked 2026-12-18: OpenAI shuts gpt-4o-mini down 2027-01-14, bare alias included
   {
     id: "OPENAI_GPT4O_MINI",
     name: "GPT-4o mini",
     alias: "gpt-4o-mini",
     provider: "OpenAI",
-    status: "active",
+    status: "inactive",
     emoji: "🌏",
   },
+  // Parked 2026-12-18: OpenAI shuts gpt-4.1 down 2027-01-14, bare alias included
   {
     id: "OPENAI_GPT4_1",
     name: "GPT-4.1",
     alias: "gpt-4.1",
     provider: "OpenAI",
-    status: "active",
+    status: "inactive",
     emoji: "🛸",
   },
+  // Parked 2026-12-18: OpenAI shuts gpt-4.1-mini down 2027-01-14, bare alias included
   {
     id: "OPENAI_GPT4_1_MINI",
     name: "GPT-4.1 mini",
     alias: "gpt-4.1-mini",
     provider: "OpenAI",
-    status: "active",
+    status: "inactive",
     emoji: "🛰️",
-  },
-  // Parked 2026-11-23: OpenAI shut gpt-4.1-nano down 2026-10-23
-  {
-    id: "OPENAI_GPT4_1_NANO",
-    name: "GPT-4.1 nano",
-    alias: "gpt-4.1-nano",
-    provider: "OpenAI",
-    status: "inactive",
-    emoji: "🌌",
-  },
-  // Parked 2026-11-23: OpenAI shuts o3 down 2026-12-11
-  {
-    id: "OPENAI_O3",
-    name: "OpenAI o3",
-    alias: "o3",
-    provider: "OpenAI",
-    status: "inactive",
-    emoji: "🔭",
-  },
-  // Parked 2026-10-13: this OpenAI account has no o3-pro access (not in /v1/models)
-  {
-    id: "OPENAI_O3_PRO",
-    name: "OpenAI o3-pro",
-    alias: "o3-pro",
-    provider: "OpenAI",
-    status: "inactive",
-    emoji: "🔮",
-  },
-  // Parked 2026-11-23: OpenAI shut o4-mini down 2026-10-23
-  {
-    id: "OPENAI_O4_MINI",
-    name: "OpenAI o4-mini",
-    alias: "o4-mini",
-    provider: "OpenAI",
-    status: "inactive",
-    emoji: "🌠",
   },
   {
     id: "OPENAI_GPT6_2_ASTRA",

@@ -12,6 +12,7 @@ import {
   MAX_LOADED_MESSAGES,
 } from "@/constants/chat";
 import { CONNECTION_STATUS_EVENT } from "@/services/SocketService";
+import { useMessageDelivery } from "./useMessageDelivery";
 import {
   createConnectionStatusHandler,
   createRecentMessagesHandler,
@@ -39,9 +40,6 @@ import type { AiParticipant } from "@/config/aiParticipants";
 type StateSetter<T> = React.Dispatch<React.SetStateAction<T>>;
 type ShowToast = (message: string, type?: string) => void;
 
-// The server's error code for a message refused by the rate limit
-const RATE_LIMITED_CODE = "RATE_LIMITED";
-
 export interface JoinRoomOptions {
   /** Private room being left for this one; its transcript seeds an empty room */
   carryHistoryFrom?: string;
@@ -51,6 +49,11 @@ interface UseSocketEventsOptions {
   on: (event: string, handler: (...args: unknown[]) => void) => void;
   off: (event: string, handler: (...args: unknown[]) => void) => void;
   emit: (event: string, data?: unknown) => void;
+  emitWithAck: (
+    event: string,
+    data: unknown,
+    timeoutMs: number,
+  ) => Promise<unknown>;
 
   // State setters
   setConnectionStatus: StateSetter<ConnectionStatus>;
@@ -89,6 +92,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     on,
     off,
     emit,
+    emitWithAck,
     setConnectionStatus,
     setIsJoined,
     setRoomInfo,
@@ -115,20 +119,63 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   /** The room this client is in, or is on its way into. */
   const currentRoomIdRef = useRef<string>(DEFAULT_ROOM_ID);
   const isJoinPendingRef = useRef(false);
-  // The composer clears on send, so a message the server refuses for the
-  // rate limit is handed back from here
-  const lastSentRef = useRef<string | null>(null);
+  // The composer clears on send, so a message that didn't post (refused,
+  // or lost with the connection) is handed back from here
   const [rejectedDraft, setRejectedDraft] = useState<RejectedDraft | null>(
     null,
   );
   const errorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Joined, but out of the room since the connection dropped: the chat stays
+  // on screen, and sending waits until the rejoin lands
+  const [isRejoining, setIsRejoining] = useState(false);
+  const isRejoiningRef = useRef(false);
+  const setRejoining = useCallback((value: boolean) => {
+    isRejoiningRef.current = value;
+    setIsRejoining(value);
+  }, []);
+
+  // Several messages can come back in one go (a rejoin whose history holds
+  // none of them), and React keeps only the last state set in a batch, so
+  // hand-backs in the same tick share a stamp and are joined
+  const handBackStampRef = useRef<number | null>(null);
+  const lastHandBackStampRef = useRef(0);
+  const handBackDraft = useCallback((content: string) => {
+    let stamp = handBackStampRef.current;
+    if (stamp === null) {
+      stamp = Math.max(Date.now(), lastHandBackStampRef.current + 1);
+      lastHandBackStampRef.current = stamp;
+      handBackStampRef.current = stamp;
+      queueMicrotask(() => {
+        handBackStampRef.current = null;
+      });
+    }
+    const rejectedAt = stamp;
+    setRejectedDraft((previous) =>
+      previous?.rejectedAt === rejectedAt
+        ? { content: `${previous.content}\n${content}`, rejectedAt }
+        : { content, rejectedAt },
+    );
+  }, []);
+  const {
+    sendMessage,
+    confirmDelivery,
+    reconcileDelivery,
+    handBackUnconfirmed,
+  } = useMessageDelivery({
+    emitWithAck,
+    usernameRef,
+    isRejoiningRef,
+    onUndelivered: handBackDraft,
+    showToast,
+  });
 
   useEffect(() => {
     const connectionHandler = createConnectionStatusHandler({
       setConnectionStatus,
-      setIsJoined,
       setTypingUsers,
       setTypingAIs,
+      isJoinedRef,
+      setRejoining,
     });
 
     const previewState = {
@@ -148,6 +195,8 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       setTypingAIs,
       currentRoomIdRef,
       isJoinPendingRef,
+      isRejoiningRef,
+      setRejoining,
       setRoomInfo,
       setParticipants,
       setAiParticipants,
@@ -176,15 +225,32 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       }, ERROR_BANNER_DURATION_MS);
     };
 
+    const recentMessagesHandler = createRecentMessagesHandler(previewState);
+
     const handlers: Record<string, (...args: unknown[]) => void> = {
       [CONNECTION_STATUS_EVENT]: connectionHandler,
-      [SOCKET_EVENTS.RECENT_MESSAGES]:
-        createRecentMessagesHandler(previewState),
+      [SOCKET_EVENTS.RECENT_MESSAGES]: (payload: unknown) => {
+        recentMessagesHandler(payload);
+        // The history sent after a join settles sends whose ack was lost.
+        // Not the guest preview a reconnect gets before the rejoin lands.
+        const { roomId, messages } = (payload ?? {}) as {
+          roomId?: string;
+          messages?: Message[];
+        };
+        if (
+          Array.isArray(messages) &&
+          !isRejoiningRef.current &&
+          (roomId ?? DEFAULT_ROOM_ID) === currentRoomIdRef.current
+        ) {
+          reconcileDelivery(messages);
+        }
+      },
       [SOCKET_EVENTS.PREVIEW_MESSAGE]:
         createPreviewMessageHandler(previewState),
       [SOCKET_EVENTS.ROOM_JOINED]: createRoomJoinedHandler(roomJoinState),
       [SOCKET_EVENTS.NEW_MESSAGE]: inRoom((data: unknown) => {
         const message = data as Message;
+        confirmDelivery(message);
         setMessages((prev) => [...prev, message].slice(-MAX_LOADED_MESSAGES));
       }),
       // The server pushes the roster when a model drops out (failed health
@@ -236,17 +302,21 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
         // A refused join ends the wait for it. Without a room to show, the
         // saved name stops auto-joining: otherwise every change to the name
         // field re-sent the join that had just failed.
+        // A refused rejoin leaves the user a guest, with the chat (and its
+        // draft) still on screen, instead of waiting to rejoin forever.
         if (isJoinPendingRef.current) {
           isJoinPendingRef.current = false;
           setIsAuthLoading(false);
-          if (!isJoinedRef.current) setHasSavedUsername(false);
+          if (isRejoiningRef.current) {
+            setRejoining(false);
+            setIsJoined(false);
+            setHasSavedUsername(false);
+            handBackUnconfirmed();
+          } else if (!isJoinedRef.current) {
+            setHasSavedUsername(false);
+          }
         }
         const typedData = data as { message?: string; code?: string };
-        if (typedData?.code === RATE_LIMITED_CODE && lastSentRef.current) {
-          const content = lastSentRef.current;
-          lastSentRef.current = null;
-          setRejectedDraft({ content, rejectedAt: Date.now() });
-        }
         if (typedData?.message) {
           showError(typedData.message);
           showToast(typedData.message, "error");
@@ -268,18 +338,13 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
 
   // --- Outbound helpers ---
 
-  const sendMessage = useCallback(
-    (content: string, replyToMessageId?: string) => {
-      lastSentRef.current = content;
-      emit(SOCKET_EVENTS.USER_MESSAGE, { content, replyToMessageId });
-    },
-    [emit],
-  );
+  /** Logging out ends the session, a pending rejoin with it. */
+  const cancelRejoin = useCallback(() => setRejoining(false), [setRejoining]);
 
   /**
-   * Ask to join a room. Only a first join (or a rejoin after a dropped
-   * connection) covers the app with the loading overlay: switching rooms
-   * while joined keeps the chat on screen, with its draft and scroll.
+   * Ask to join a room. Only a first join covers the app with the loading
+   * overlay: switching rooms, or rejoining after a dropped connection, keeps
+   * the chat on screen, with its draft and scroll.
    */
   const joinRoom = useCallback(
     (
@@ -314,5 +379,7 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
     startTyping,
     stopTyping,
     rejectedDraft,
+    isRejoining,
+    cancelRejoin,
   };
 };

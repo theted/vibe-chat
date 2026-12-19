@@ -67,6 +67,17 @@ export const validateMessageContent = (content: unknown): ValidationResult =>
     invalidMessage: `Message too long (max ${MESSAGE_MAX_LENGTH} characters)`,
   });
 
+// Longer than any id the client makes (a UUID), short enough to keep as a key
+const CLIENT_MESSAGE_ID_MAX_LENGTH = 64;
+
+/** A usable client message id, or null (none sent, or not a sane string). */
+export const parseClientMessageId = (value: unknown): string | null =>
+  typeof value === "string" &&
+  value.length > 0 &&
+  value.length <= CLIENT_MESSAGE_ID_MAX_LENGTH
+    ? value
+    : null;
+
 export type JoinRequest = {
   username: string;
   roomId: string;

@@ -47,6 +47,10 @@ jobs:
             if [ -d model-health.json ]; then rmdir model-health.json; fi
             if [ ! -f model-health.json ]; then echo '{"updatedAt":"","entries":{}}' > model-health.json; fi
             docker compose -f docker-compose.base.yml -f docker-compose.ec2.yml --env-file .env up -d --build
+            # nginx.conf is bind-mounted, and `up` doesn't recreate a container
+            # when only a mounted file changed, so a config change never took
+            # effect. Recreating just nginx (about 2 s) always loads the current one.
+            docker compose -f docker-compose.base.yml -f docker-compose.ec2.yml --env-file .env up -d --force-recreate --no-deps nginx
             docker image prune -f
 
   deploy-frontend:

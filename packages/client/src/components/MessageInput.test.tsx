@@ -54,7 +54,8 @@ describe("MessageInput", () => {
       expect(typeAndSend("/shrug").value).toBe("/shrug");
     });
 
-    it("puts a refused message back, unless something new was typed", () => {
+    // Typed-over text used to win, and the refused message was lost
+    it("puts a refused message back, after anything typed since", () => {
       const { rerender } = render(<MessageInput {...defaultProps} />);
       const input = screen.getByPlaceholderText(
         /@ to mention/i,
@@ -75,7 +76,7 @@ describe("MessageInput", () => {
           restoredDraft={{ content: "too fast", rejectedAt: 2 }}
         />,
       );
-      expect(input.value).toBe("newer");
+      expect(input.value).toBe("newer\ntoo fast");
     });
   });
 

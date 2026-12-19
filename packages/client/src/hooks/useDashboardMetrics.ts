@@ -2,11 +2,15 @@
  * useDashboardMetrics — socket wiring for the dashboard: joins the
  * dashboard room, subscribes to metrics/participant updates, and refreshes
  * metrics on an interval while connected.
+ *
+ * The socket is shared with the chat, so arriving through the in-app link
+ * it is already connected and no "connect" event will come: the status is
+ * seeded from the socket, and the first requests go out on mount.
  */
 
 import { useEffect, useState } from "react";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
-import { useSocket } from "@/hooks/useSocket";
+import { isSocketConnected, useSocket } from "@/hooks/useSocket";
 import { SERVER_URL } from "@/constants/chat";
 import {
   INITIAL_METRICS,
@@ -18,9 +22,9 @@ import type { AiParticipant } from "@/config/aiParticipants";
 
 export const useDashboardMetrics = () => {
   const [metrics, setMetrics] = useState<DashboardMetrics>(INITIAL_METRICS);
-  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>({
-    connected: false,
-  });
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>(
+    () => ({ connected: isSocketConnected() }),
+  );
   const [aiParticipants, setAiParticipants] = useState<AiParticipant[]>([]);
 
   const { on, off, emit } = useSocket(SERVER_URL);
@@ -53,8 +57,9 @@ export const useDashboardMetrics = () => {
     on(SOCKET_EVENTS.METRICS_UPDATE, handleMetrics);
     on(SOCKET_EVENTS.AI_PARTICIPANTS, handleAiParticipants);
 
-    emit(SOCKET_EVENTS.JOIN_DASHBOARD);
-    emit(SOCKET_EVENTS.GET_AI_PARTICIPANTS);
+    // Not connected yet: the connect handler sends these when it is. (Sent
+    // now as well, Socket.IO would buffer them and send everything twice.)
+    if (isSocketConnected()) handleConnect();
 
     return () => {
       off("connect", handleConnect);

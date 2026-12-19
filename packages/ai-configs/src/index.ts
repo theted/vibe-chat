@@ -73,6 +73,7 @@ export { MESSAGE_MAX_LENGTH } from "./limits.js";
 
 // Socket wire-protocol events
 export { SOCKET_EVENTS } from "./socketEvents.js";
+export type { UserMessageAck } from "./socketEvents.js";
 
 // Socket wire-protocol types
 export type {

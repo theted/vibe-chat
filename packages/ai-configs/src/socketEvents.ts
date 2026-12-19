@@ -39,3 +39,10 @@ export const SOCKET_EVENTS = {
   LAST_PROMPT: "last-prompt",
   ERROR: "error",
 } as const;
+
+/**
+ * The server's answer to USER_MESSAGE, through the Socket.IO ack callback:
+ * whether the message was posted. A refusal also comes with an ERROR event
+ * carrying the reason the user is shown.
+ */
+export type UserMessageAck = { ok: true } | { ok: false; code?: string };

@@ -191,8 +191,8 @@ export class MetricsService {
 
   /**
    * Push the current metrics to the dashboard, at most once per throttle
-   * window. Only the dashboard room hears it: the payload carries raw
-   * provider error strings that chat sockets have no use for.
+   * window. Only the dashboard room hears it: chat sockets have no use for
+   * it. Error logs in it carry a kind, never raw provider text.
    */
   broadcastMetrics(): void {
     const now = Date.now();

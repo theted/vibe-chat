@@ -4,7 +4,7 @@
 
 import { formatDateTime } from "@/utils/formatters";
 import { voiceStyleFor } from "@/utils/voice";
-import { DASHBOARD_STYLES } from "@/config/dashboard";
+import { DASHBOARD_STYLES, ERROR_KIND_LABELS } from "@/config/dashboard";
 import type { DashboardMetrics } from "@/types";
 
 interface ErrorLogsPanelProps {
@@ -35,8 +35,9 @@ const ErrorLogsPanel = ({ errorLogs }: ErrorLogsPanelProps) =>
               {formatDateTime(entry.timestamp)}
             </time>
           </div>
-          <p className="mt-1.5 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-muted">
-            {entry.message}
+          <p className="mt-1.5 text-xs text-muted">
+            {(entry.kind && ERROR_KIND_LABELS[entry.kind]) ??
+              ERROR_KIND_LABELS.other}
           </p>
         </li>
       ))}

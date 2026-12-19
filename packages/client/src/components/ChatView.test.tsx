@@ -446,5 +446,11 @@ describe("ChatView Component", () => {
       const sendButton = screen.getByText("Send");
       expect(sendButton).toBeDisabled();
     });
+
+    it("holds sending, and says so, until a rejoin lands", () => {
+      renderWithRouter(<ChatView {...defaultProps} isRejoining />);
+      expect(screen.getByText("Send")).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent("Reconnecting");
+    });
   });
 });

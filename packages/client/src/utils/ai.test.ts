@@ -69,7 +69,7 @@ describe("resolveEmoji", () => {
     expect(resolveEmoji("claude")).toBe(claudeEmoji);
     expect(resolveEmoji("anthropic")).toBe(claudeEmoji);
     expect(resolveEmoji("gpt")).toBe(gptEmoji);
-    expect(resolveEmoji("gpt4")).toBe(resolveParticipantEmoji("gpt-4o"));
+    expect(resolveEmoji("gpt4")).toBe(resolveParticipantEmoji("gpt-6-luna"));
     expect(resolveEmoji("openai")).toBe(gptEmoji);
     expect(resolveEmoji("grok")).toBe(resolveParticipantEmoji(GROK_FLAGSHIP));
     expect(resolveEmoji("gemini")).toBe(
@@ -97,7 +97,7 @@ describe("resolveEmoji", () => {
   });
 
   it("should handle special characters in input", () => {
-    expect(resolveEmoji("gpt-4")).toBe("🌍");
+    expect(resolveEmoji("gpt-4")).toBe(resolveParticipantEmoji("gpt-6-luna"));
     expect(resolveEmoji("z.ai")).toBe("🔆");
     // "command-r" normalizes to "commandr", which is Command R's own key
     expect(resolveEmoji("command-r")).toBe(resolveEmoji("commandr"));

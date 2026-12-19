@@ -3,6 +3,7 @@ import type { ChatOrchestrator, UnansweredMessage } from "@ai-chat/core";
 
 import { RoomManager } from "@/managers/RoomManager.js";
 import { RateLimiter } from "@/services/RateLimiter.js";
+import { createRecentMessageIds } from "@/services/recentMessageIds.js";
 import { MessageHistoryService } from "@/services/MessageHistoryService.js";
 import type { ChatAssistantService } from "@/services/ChatAssistantService.js";
 import type { MetricsService } from "@/services/MetricsService.js";
@@ -53,6 +54,7 @@ export class SocketController {
   private chatAssistant: ChatAssistantHandler;
   private rateLimiter: RateLimiter;
   private clearRoomLimiter: RateLimiter;
+  private recentMessageIds = createRecentMessageIds();
 
   constructor(
     io: Server,
@@ -123,7 +125,8 @@ export class SocketController {
       getActiveAIParticipants: () => this.getActiveAIParticipants(),
       handlers: {
         joinRoom: (data) => handleJoinRoom(context(), socket, data),
-        userMessage: (data) => handleUserMessage(context(), socket, data),
+        userMessage: (data, ack) =>
+          handleUserMessage(context(), socket, data, ack),
         userTyping: (isTyping) => handleUserTyping(context(), socket, isTyping),
         clearRoom: () => handleClearRoom(context(), socket),
         getLastPrompt: () => handleGetLastPrompt(context(), socket),
@@ -197,6 +200,7 @@ export class SocketController {
       chatAssistant: this.chatAssistant,
       rateLimiter: this.rateLimiter,
       clearRoomLimiter: this.clearRoomLimiter,
+      recentMessageIds: this.recentMessageIds,
       previewRoomId: this.previewRoomId,
       getActiveAIParticipants: () => this.getActiveAIParticipants(),
       sendRecentMessages: (socket, roomId) =>

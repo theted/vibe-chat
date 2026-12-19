@@ -103,12 +103,14 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   gpt: "gpt-6.3-astra",
   "gpt-5.5": "gpt-5.5",
   "gpt-5.5-pro": "gpt-5.5-pro",
-  gpt4: "gpt-4o",
-  "gpt-4": "gpt-4o",
-  "gpt-4o": "gpt-4o",
-  "gpt-4o-mini": "gpt-4o-mini",
-  "gpt-4.1": "gpt-4.1",
-  "gpt-4.1-mini": "gpt-4.1-mini",
+  // The GPT-4o / GPT-4.1 family shuts down 2027-01-14 (parked); gpt-6-luna is
+  // the replacement OpenAI names for all of it
+  gpt4: "gpt-6-luna",
+  "gpt-4": "gpt-6-luna",
+  "gpt-4o": "gpt-6-luna",
+  "gpt-4o-mini": "gpt-6-luna",
+  "gpt-4.1": "gpt-6-luna",
+  "gpt-4.1-mini": "gpt-6-luna",
   "gpt-4.1-nano": "gpt-6-luna",
   openai: "gpt-6.3-astra",
   chatgpt: "gpt-6.3-astra",
@@ -121,6 +123,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "gpt-5-nano": "gpt-6-luna",
   "gpt-5.1-mini": "gpt-6.1-terra",
   o3: "gpt-6.2-sol",
+  "o3-pro": "gpt-6.2-sol",
   "o4-mini": "gpt-6.1-terra",
 
   // xAI/Grok

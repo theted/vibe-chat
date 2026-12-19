@@ -46,7 +46,13 @@ export const useSocket = (serverUrl: string) => {
     socketService.emit(event, data);
   }, []);
 
+  const emitWithAck = useCallback(
+    (event: string, data: unknown, timeoutMs: number) =>
+      socketService.emitWithAck(event, data, timeoutMs),
+    [],
+  );
+
   const restart = useCallback(() => socketService.restart(), []);
 
-  return { on, off, emit, restart };
+  return { on, off, emit, emitWithAck, restart };
 };

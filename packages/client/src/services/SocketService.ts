@@ -22,6 +22,14 @@ const RECONNECTION_DELAY_MS = 1_000;
 const RECONNECTION_DELAY_MAX_MS = 10_000;
 const CONNECT_TIMEOUT_MS = 20_000;
 
+/** emitWithAck sent nothing: the socket was not connected. */
+export class SocketOfflineError extends Error {
+  constructor(event: string) {
+    super(`Not connected, ${event} not sent`);
+    this.name = "SocketOfflineError";
+  }
+}
+
 class SocketService {
   private socket: Socket | null = null;
   /** Server events, by name; attached to the socket whenever it exists. */
@@ -82,6 +90,24 @@ class SocketService {
 
   emit(event: string, data?: unknown): void {
     this.socket?.emit(event, data);
+  }
+
+  /**
+   * Emit and wait for the server's acknowledgement. Rejects at once while
+   * offline, sending nothing: Socket.IO would otherwise buffer the event and
+   * flush it after reconnecting, to a new server-side socket that has not
+   * rejoined a room yet. Also rejects when no answer comes within timeoutMs.
+   */
+  emitWithAck(
+    event: string,
+    data: unknown,
+    timeoutMs: number,
+  ): Promise<unknown> {
+    const socket = this.socket;
+    if (!socket?.connected) {
+      return Promise.reject(new SocketOfflineError(event));
+    }
+    return socket.timeout(timeoutMs).emitWithAck(event, data);
   }
 
   /**

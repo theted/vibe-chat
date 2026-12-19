@@ -4,10 +4,16 @@ import { act } from "react-dom/test-utils";
 import { getParticipantById } from "./config/aiParticipants";
 import type { AiParticipant } from "./config/aiParticipants";
 import type { Message } from "./types";
-import { AUTH_LOADING_TIMEOUT_MS } from "./constants/chat";
+import {
+  AUTH_LOADING_TIMEOUT_MS,
+  MESSAGE_ACK_TIMEOUT_MS,
+  UNCONFIRMED_MESSAGE_GRACE_MS,
+} from "./constants/chat";
+import { SocketOfflineError } from "./services/SocketService";
 
 const listeners: Record<string, (data: unknown) => void> = {};
 const emitMock = vi.fn();
+const emitWithAckMock = vi.fn();
 const restartMock = vi.fn();
 
 vi.mock("./hooks/useSocket", () => ({
@@ -18,6 +24,7 @@ vi.mock("./hooks/useSocket", () => ({
     },
     off: vi.fn(),
     emit: emitMock,
+    emitWithAck: emitWithAckMock,
     restart: restartMock,
   }),
 }));
@@ -42,10 +49,12 @@ vi.mock("./components/ChatView", () => ({
     onModelSelect,
     isPrivateChat,
     rejectedDraft,
+    isRejoining,
   }: {
     messages: Message[];
     onSendMessage: (msg: string) => boolean;
     rejectedDraft?: { content: string } | null;
+    isRejoining?: boolean;
     onJoin: (event: React.FormEvent<HTMLFormElement>) => void;
     onUsernameChange: (name: string) => void;
     onLogout: () => void;
@@ -63,6 +72,9 @@ vi.mock("./components/ChatView", () => ({
       <span data-testid="ai-count">{aiParticipants?.length ?? "pending"}</span>
       <span data-testid="is-private">{String(Boolean(isPrivateChat))}</span>
       <span data-testid="rejected-draft">{rejectedDraft?.content}</span>
+      <span data-testid="is-rejoining">{String(Boolean(isRejoining))}</span>
+      {/* Uncontrolled, so it keeps its text only while this stays mounted */}
+      <input data-testid="draft" defaultValue="" />
       <form data-testid="login-form" onSubmit={onJoin}>
         <input
           data-testid="username"
@@ -153,6 +165,8 @@ describe("App command handling", () => {
 
   beforeEach(() => {
     emitMock.mockReset();
+    emitWithAckMock.mockReset();
+    emitWithAckMock.mockResolvedValue({ ok: true });
     restartMock.mockReset();
     for (const key of Object.keys(listeners)) {
       delete listeners[key];
@@ -321,10 +335,16 @@ describe("App command handling", () => {
     render(<App />);
     await joinRoomWithMessages();
 
-    fireEvent.click(screen.getByTestId("send-message"));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("send-message"));
+    });
     await triggerEvent("error", { message: "Slow down" });
     expect(screen.getByTestId("rejected-draft")).toHaveTextContent("");
 
+    emitWithAckMock.mockResolvedValueOnce({ ok: false, code: "RATE_LIMITED" });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("send-message"));
+    });
     await triggerEvent("error", {
       message: "You can send 10 messages per hour.",
       code: "RATE_LIMITED",
@@ -339,7 +359,180 @@ describe("App command handling", () => {
 
     fireEvent.click(screen.getByTestId("send-message"));
 
-    expect(emitMock).toHaveBeenCalledWith("user-message", { content: "hello" });
+    expect(emitWithAckMock).toHaveBeenCalledWith(
+      "user-message",
+      { content: "hello", clientMessageId: expect.any(String) },
+      MESSAGE_ACK_TIMEOUT_MS,
+    );
+  });
+
+  describe("message delivery", () => {
+    const joinAsAda = async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await triggerEvent("connection-status", { connected: true });
+      await triggerEvent("room-joined", { roomId: "default", topic: "t" });
+    };
+
+    const sentIds = () =>
+      emitWithAckMock.mock.calls.map(
+        ([, payload]) =>
+          (payload as { clientMessageId: string }).clientMessageId,
+      );
+    const fromAda = (id: string) => ({
+      id,
+      content: "hello",
+      sender: "ada",
+      senderType: "user",
+      timestamp: Date.now(),
+      roomId: "default",
+    });
+    // The ack fails as the connection drops, then the rejoin brings history
+    const dropAndRejoin = async (history: unknown[]) => {
+      emitWithAckMock.mockRejectedValueOnce(
+        new Error("socket has been disconnected"),
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("send-message"));
+      });
+      await triggerEvent("connection-status", { connected: false });
+      await triggerEvent("connection-status", { connected: true });
+      await triggerEvent("room-joined", { roomId: "default", topic: "t" });
+      await triggerEvent("recent-messages", {
+        roomId: "default",
+        messages: history,
+      });
+    };
+
+    it("hands back a message it couldn't send while offline", async () => {
+      await joinAsAda();
+      emitWithAckMock.mockRejectedValueOnce(
+        new SocketOfflineError("user-message"),
+      );
+
+      fireEvent.click(screen.getByTestId("send-message"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("rejected-draft")).toHaveTextContent("hello");
+      });
+    });
+
+    it("keeps a message that reached the room before its ack was lost", async () => {
+      await joinAsAda();
+
+      await dropAndRejoin([fromAda("posted")]);
+
+      expect(screen.getByTestId("rejected-draft")).toHaveTextContent("");
+    });
+
+    it("hands back a message the room never got", async () => {
+      await joinAsAda();
+      // An earlier message with the same text is not this one
+      await triggerEvent("new-message", fromAda("earlier"));
+
+      await dropAndRejoin([fromAda("earlier")]);
+
+      expect(screen.getByTestId("rejected-draft")).toHaveTextContent("hello");
+    });
+
+    it("sends a handed-back message again under its first id", async () => {
+      await joinAsAda();
+      await dropAndRejoin([]);
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("send-message"));
+      });
+
+      const [first, resend] = sentIds();
+      expect(resend).toBe(first);
+    });
+
+    it("gives a slow server time to post before handing a message back", async () => {
+      await joinAsAda();
+      vi.useFakeTimers();
+      try {
+        emitWithAckMock.mockRejectedValueOnce(
+          new Error("operation has timed out"),
+        );
+        await act(async () => {
+          fireEvent.click(screen.getByTestId("send-message"));
+        });
+        expect(screen.getByTestId("rejected-draft")).toHaveTextContent("");
+
+        await act(async () => {
+          vi.advanceTimersByTime(UNCONFIRMED_MESSAGE_GRACE_MS);
+        });
+        expect(screen.getByTestId("rejected-draft")).toHaveTextContent("hello");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps a slow server's message once it shows up", async () => {
+      await joinAsAda();
+      vi.useFakeTimers();
+      try {
+        emitWithAckMock.mockRejectedValueOnce(
+          new Error("operation has timed out"),
+        );
+        await act(async () => {
+          fireEvent.click(screen.getByTestId("send-message"));
+        });
+        await act(async () => listeners["new-message"](fromAda("late")));
+
+        await act(async () => {
+          vi.advanceTimersByTime(UNCONFIRMED_MESSAGE_GRACE_MS);
+        });
+        expect(screen.getByTestId("rejected-draft")).toHaveTextContent("");
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("hands back a message the server refused", async () => {
+      await joinAsAda();
+      emitWithAckMock.mockResolvedValueOnce({ ok: false });
+
+      fireEvent.click(screen.getByTestId("send-message"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("rejected-draft")).toHaveTextContent("hello");
+      });
+    });
+
+    it("keeps a message the server acknowledged", async () => {
+      await joinAsAda();
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId("send-message"));
+      });
+
+      expect(screen.getByTestId("rejected-draft")).toHaveTextContent("");
+    });
+
+    // A server older than the ack never answers, but the message still posts
+    it("trusts the message coming back when no ack does", async () => {
+      await joinAsAda();
+      let timeOut = (_error: Error) => {};
+      emitWithAckMock.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          timeOut = reject;
+        }),
+      );
+
+      fireEvent.click(screen.getByTestId("send-message"));
+      await triggerEvent("new-message", {
+        id: "m1",
+        content: "hello",
+        sender: "ada",
+        senderType: "user",
+        timestamp: Date.now(),
+        roomId: "default",
+      });
+      await act(async () => timeOut(new Error("operation has timed out")));
+
+      expect(screen.getByTestId("rejected-draft")).toHaveTextContent("");
+    });
   });
 
   it("uses server AI participants for chat view", async () => {
@@ -450,6 +643,65 @@ describe("App command handling", () => {
         "join-room",
         { username: "ada", roomId: PRIVATE_ROOM },
       ]);
+    });
+
+    it("keeps the chat, its draft and transcript through a dropped connection", async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await connect();
+      await triggerEvent("room-joined", {
+        roomId: PRIVATE_ROOM,
+        privateAiIds: [AI.id],
+        aiParticipants: [AI],
+      });
+      await triggerEvent(
+        "new-message",
+        message("before the drop", PRIVATE_ROOM),
+      );
+      fireEvent.change(screen.getByTestId("draft"), {
+        target: { value: "half a thought" },
+      });
+
+      await connect(false);
+      expect(screen.getByTestId("is-rejoining")).toHaveTextContent("true");
+      await connect(true);
+
+      expect(joinEmits().slice(-1)[0]).toEqual([
+        "join-room",
+        { username: "ada", roomId: PRIVATE_ROOM },
+      ]);
+      expect(screen.queryByTestId("loading-overlay")).toBeNull();
+      expect(screen.getByTestId("draft")).toHaveValue("half a thought");
+
+      await triggerEvent("room-joined", {
+        roomId: PRIVATE_ROOM,
+        privateAiIds: [AI.id],
+        aiParticipants: [AI],
+      });
+
+      expect(screen.getByTestId("is-rejoining")).toHaveTextContent("false");
+      expect(screen.getByTestId("draft")).toHaveValue("half a thought");
+      expect(screen.getByTestId("last-message")).toHaveTextContent(
+        "before the drop",
+      );
+    });
+
+    it("stays a guest, chat on screen, when the rejoin is refused", async () => {
+      localStorage.setItem("ai-chat-username", "ada");
+      render(<App />);
+      await connect();
+      await triggerEvent("room-joined", { roomId: "default", topic: "t" });
+
+      await connect(false);
+      await connect(true);
+      await triggerEvent("error", { message: "Failed to join room" });
+
+      expect(screen.getByTestId("is-rejoining")).toHaveTextContent("false");
+      expect(screen.getByTestId("chat-view")).toBeInTheDocument();
+      const joinsSoFar = joinEmits().length;
+      await connect(false);
+      await connect(true);
+      expect(joinEmits()).toHaveLength(joinsSoFar);
     });
 
     it("keeps the chat on screen while switching rooms", async () => {

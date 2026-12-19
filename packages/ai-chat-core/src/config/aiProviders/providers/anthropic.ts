@@ -60,19 +60,14 @@ export const ANTHROPIC: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
-    CLAUDE_SONNET_4_5: {
-      id: "claude-sonnet-4-5-20250929",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
     CLAUDE_HAIKU_4_5: {
       id: "claude-haiku-4-5-20251001",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
     // claude-opus-4-1-20250805 retired 2026-08-05 (API returns errors) — removed 2026-10-07.
-    // claude-sonnet-4-5-20250929 deprecated 2026-09-30, retires 2026-11-30 — still serves, so it
-    //   stays until then. Drop it on the next pass after that date.
+    // claude-sonnet-4-5-20250929 retired 2026-11-30 (Anthropic model deprecations page) — removed
+    //   2026-12-18. Its alias resolves to Sonnet 5.5 (lookups.ts).
     // claude-3-7-sonnet and claude-3-5-haiku retired Feb 19, 2026 (API returns 404) — removed
     // claude-sonnet-4 and claude-opus-4 retire 2026-06-15; claude-opus-4-5 inactive — removed 2026-06-10
     // claude-fable-5 / claude-mythos-5 suspended 2026-06-12 by US export-control directive — removed.
