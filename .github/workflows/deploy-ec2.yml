@@ -48,8 +48,10 @@ jobs:
             if [ ! -f model-health.json ]; then echo '{"updatedAt":"","entries":{}}' > model-health.json; fi
             COMPOSE_FILES="-f docker-compose.base.yml -f docker-compose.ec2.yml"
             # Log shipping is opt-in until the instance role exists (see docker-compose.cloudwatch.yml)
-            # Strip quotes, spaces and CRs so CLOUDWATCH_LOGS="true" counts too
-            if tr -d '\r"\047 \t' < .env | grep -qx 'CLOUDWATCH_LOGS=true'; then
+            # Read it the way Compose does: last assignment wins, `export` and a
+            # trailing comment are allowed; strip quotes, spaces and CRs
+            CLOUDWATCH_LOGS_VALUE=$(grep -E '^[[:space:]]*(export[[:space:]]+)?CLOUDWATCH_LOGS[[:space:]]*=' .env | tail -n 1 | sed -E 's/^[^=]*=//; s/[[:space:]]+#.*$//' | tr -d '\r"\047 \t' || true)
+            if [ "$CLOUDWATCH_LOGS_VALUE" = "true" ]; then
               COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.cloudwatch.yml"
             fi
             # Dashboard's "Last deployed": compose passes it to the server, so each deploy changes it

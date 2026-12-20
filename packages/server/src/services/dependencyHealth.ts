@@ -24,6 +24,19 @@ export type DependencyCheck = () => Promise<DependencyStatus>;
 
 type CheckOptions = { timeoutMs?: number };
 
+// A PING that outlives its timeout stays queued on the shared client, so a
+// Redis that stops answering would collect one per health request. Reuse the
+// one still in flight instead of queueing another.
+const pendingPings = new WeakMap<RedisClient, Promise<unknown>>();
+
+const pingOnce = (client: RedisClient): Promise<unknown> => {
+  const pending = pendingPings.get(client);
+  if (pending) return pending;
+  const ping = client.ping().finally(() => pendingPings.delete(client));
+  pendingPings.set(client, ping);
+  return ping;
+};
+
 const runProbe = async (
   probe: () => Promise<void>,
   timeoutMs: number,
@@ -60,7 +73,7 @@ export const checkRedis = (
     // Startup gives up on Redis after its connect budget and never retries,
     // so a missing client stays down until the server restarts
     if (!client?.isReady) throw new Error("not connected");
-    await client.ping();
+    await pingOnce(client);
   }, timeoutMs);
 };
 
@@ -81,7 +94,10 @@ export const checkChroma = (
       response = await fetch(new URL(CHROMA_HEARTBEAT_PATH, base), {
         signal: AbortSignal.timeout(timeoutMs),
       });
-    } catch {
+    } catch (error) {
+      if ((error as Error | undefined)?.name === "TimeoutError") {
+        throw new Error(`timed out after ${timeoutMs}ms`);
+      }
       throw new Error("unreachable");
     }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);

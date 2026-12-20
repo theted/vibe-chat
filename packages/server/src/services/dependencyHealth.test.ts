@@ -48,6 +48,21 @@ describe("checkRedis", () => {
       error: "timed out after 50ms",
     });
   });
+
+  it("does not queue another PING while one is still unanswered", async () => {
+    let pings = 0;
+    const client = fakeRedis({
+      ping: () => {
+        pings += 1;
+        return new Promise(() => {});
+      },
+    });
+
+    await checkRedis(client, { timeoutMs: 20 });
+    await checkRedis(client, { timeoutMs: 20 });
+
+    expect(pings).toBe(1);
+  });
 });
 
 describe("checkChroma", () => {
@@ -57,6 +72,8 @@ describe("checkChroma", () => {
 
   beforeAll(async () => {
     server = createServer((req, res) => {
+      // Never answers, so the probe has to give up on its own
+      if (req.url === "/slow/api/v2/heartbeat") return;
       const status =
         req.url === "/api/v2/heartbeat" || req.url === "/chroma/api/v2/heartbeat"
           ? heartbeatStatus
@@ -69,6 +86,7 @@ describe("checkChroma", () => {
   });
 
   afterAll(() => {
+    server.closeAllConnections();
     server.close();
   });
 
@@ -102,6 +120,15 @@ describe("checkChroma", () => {
     expect(await checkChroma("http://127.0.0.1:1")).toMatchObject({
       status: "down",
       error: "unreachable",
+    });
+  });
+
+  it("reports a timeout when the heartbeat hangs", async () => {
+    expect(
+      await checkChroma(`${baseUrl}/slow`, { timeoutMs: 50 }),
+    ).toMatchObject({
+      status: "down",
+      error: "timed out after 50ms",
     });
   });
 });
