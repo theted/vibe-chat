@@ -49,8 +49,9 @@ jobs:
             COMPOSE_FILES="-f docker-compose.base.yml -f docker-compose.ec2.yml"
             # Log shipping is opt-in until the instance role exists (see docker-compose.cloudwatch.yml)
             # Read it the way Compose does: last assignment wins, `export` and a
-            # trailing comment are allowed; strip quotes, spaces and CRs
-            CLOUDWATCH_LOGS_VALUE=$(grep -E '^[[:space:]]*(export[[:space:]]+)?CLOUDWATCH_LOGS[[:space:]]*=' .env | tail -n 1 | sed -E 's/^[^=]*=//; s/[[:space:]]+#.*$//' | tr -d '\r"\047 \t' || true)
+            # trailing comment are allowed; a quoted value is taken as written
+            # (`#` and spaces inside quotes kept), an unquoted one up to ` #`
+            CLOUDWATCH_LOGS_VALUE=$(grep -E '^[[:space:]]*(export[[:space:]]+)?CLOUDWATCH_LOGS[[:space:]]*=' .env | tail -n 1 | sed -E 's/\r$//; s/^[^=]*=[[:space:]]*//; /^"/{s/^"([^"]*)".*$/\1/;b;}; /^\x27/{s/^\x27([^\x27]*)\x27.*$/\1/;b;}; s/[[:space:]]+#.*$//; s/[[:space:]]+$//' || true)
             if [ "$CLOUDWATCH_LOGS_VALUE" = "true" ]; then
               COMPOSE_FILES="$COMPOSE_FILES -f docker-compose.cloudwatch.yml"
             fi
