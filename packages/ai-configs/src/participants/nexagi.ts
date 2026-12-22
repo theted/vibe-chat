@@ -28,4 +28,12 @@ export const NEXAGI_PARTICIPANTS: AiParticipant[] = [
     status: "inactive",
     emoji: "🏹",
   },
+  {
+    id: "NEXAGI_NEX_IC",
+    name: "Nex-IC",
+    alias: "nex-ic",
+    provider: "Nex AGI",
+    status: "active",
+    emoji: "📍",
+  },
 ];

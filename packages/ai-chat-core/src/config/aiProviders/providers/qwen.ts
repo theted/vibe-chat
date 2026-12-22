@@ -63,7 +63,7 @@ export const QWEN: AIProvider = {
       temperature: DEFAULT_TEMPERATURE,
     },
     // Added 2026-12-17: the open-weight model the hosted Qwen3.8 Flash is built on,
-    // on OpenRouter since 2026-12-15.
+    // on OpenRouter since 2026-12-15. Participant parked 2026-12-22: no provider serves it any more (404).
     QWEN3_8_FLASH_NEXT: {
       id: "qwen/qwen3.8-flash-next",
       maxTokens: DEFAULT_MAX_TOKENS,

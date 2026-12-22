@@ -41,4 +41,12 @@ export const META_MUSE_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🦅",
   },
+  {
+    id: "META_MUSE_GLIMMER_1_5",
+    name: "Muse Glimmer 1.5",
+    alias: "muse-glimmer-1.5",
+    provider: "Meta",
+    status: "active",
+    emoji: "🌟",
+  },
 ];

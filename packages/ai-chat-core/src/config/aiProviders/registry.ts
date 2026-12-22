@@ -49,6 +49,8 @@ import { UPSTAGE } from "./providers/upstage.js";
 import { IBM } from "./providers/ibm.js";
 import { WRITER } from "./providers/writer.js";
 import { POOLSIDE } from "./providers/poolside.js";
+import { PRIME_INTELLECT } from "./providers/primeintellect.js";
+import { SUBQUADRATIC } from "./providers/subquadratic.js";
 
 export const AI_PROVIDERS = {
   COHERE,
@@ -94,6 +96,8 @@ export const AI_PROVIDERS = {
   IBM,
   WRITER,
   POOLSIDE,
+  PRIME_INTELLECT,
+  SUBQUADRATIC,
 } as const;
 
 export type ProviderKey = keyof typeof AI_PROVIDERS;

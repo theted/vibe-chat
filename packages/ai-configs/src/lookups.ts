@@ -27,9 +27,13 @@ const getOwn = (
  * Used to resolve user mentions to standardized AI identifiers.
  */
 export const AI_MENTION_MAPPINGS: Record<string, string> = {
+  "claude-opus-5-6": "claude-opus-5-6",
+  "claude-opus-5.6": "claude-opus-5-6",
   "claude-opus-5-5": "claude-opus-5-5",
   "claude-opus-5.5": "claude-opus-5-5",
   "claude-opus-5": "claude-opus-5",
+  "claude-sonnet-5-6": "claude-sonnet-5-6",
+  "claude-sonnet-5.6": "claude-sonnet-5-6",
   "claude-sonnet-5-5": "claude-sonnet-5-5",
   "claude-sonnet-5.5": "claude-sonnet-5-5",
   "claude-sonnet-5": "claude-sonnet-5",
@@ -68,6 +72,8 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   qwen4: "qwen4-max",
   "qwen4-max": "qwen4-max",
   "qwen3.8": "qwen3.8-max",
+  // Flash-Next (parked 2026-12-22) is the open-weight base of the hosted Flash
+  "qwen3.8-flash-next": "qwen3.8-flash",
   "qwen3.8-omni": "qwen3.8-omni-flash",
   "qwen3.8-omni-flash": "qwen3.8-omni-flash",
   "qwen3.7": "qwen3.7-max",
@@ -81,12 +87,12 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   trinity: "trinity-large-thinking",
   phi: "phi-4",
   // Anthropic/Claude
-  // Bare aliases follow Anthropic's recommended default, now Opus 5.5; Fable 5.1 costs 2.5x.
-  claude: "claude-opus-5-5",
-  anthropic: "claude-opus-5-5",
+  // Bare aliases follow Anthropic's recommended default, now Opus 5.6; Fable 5.2 costs 2x.
+  claude: "claude-opus-5-6",
+  anthropic: "claude-opus-5-6",
   haiku: "claude-haiku-5-5",
-  sonnet: "claude-sonnet-5-5",
-  opus: "claude-opus-5-5",
+  sonnet: "claude-sonnet-5-6",
+  opus: "claude-opus-5-6",
   fable: "claude-fable-5-2",
   "claude-fable": "claude-fable-5-2",
   "claude-fable-5-2": "claude-fable-5-2",
@@ -144,6 +150,8 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "gemini-4-carbon": "gemini-4-carbon",
   hydrogen: "gemini-4-hydrogen",
   "gemini-4-hydrogen": "gemini-4-hydrogen",
+  helium: "gemini-helium",
+  "gemini-helium": "gemini-helium",
   "gemini-3.5": "gemini-3.5-flash",
   "gemini-3.5-flash": "gemini-3.5-flash",
   gemini3: "gemini-3.1-pro",
@@ -174,6 +182,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   mistral: "mistral",
   "mistral-large": "mistral",
   "mistral-large-4": "mistral",
+  "mistral-5": "mistral-5-flash",
   "mistral-medium": "mistral-medium-3.5",
   "mistral-small": "mistral-small",
   "magistral-small": "magistral-small",
@@ -259,6 +268,8 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "muse-spark": "muse-spark-1.3",
   ember: "muse-ember-1.1",
   "muse-ember": "muse-ember",
+  glimmer: "muse-glimmer-1.5",
+  "muse-glimmer": "muse-glimmer-1.5",
   "llama-3.3-70b": "llama-3.3-70b",
   "llama-3.3-70b-free": "llama-3.3-70b",
   "llama-4-maverick": "llama-4-maverick",
@@ -343,8 +354,8 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   pareto: "pareto",
 
   // Nex AGI (OpenRouter)
-  nex: "nex-n2.6",
-  "nex-agi": "nex-n2.6",
+  nex: "nex-ic",
+  "nex-agi": "nex-ic",
   "nex-n2.6": "nex-n2.6",
   "nex-n2.5": "nex-n2.5-pro",
 
@@ -381,6 +392,12 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   palmyra: "palmyra-x5",
   poolside: "laguna-s-2.1",
   laguna: "laguna-s-2.1",
+
+  // Labs added 2026-12-22 (OpenRouter)
+  "prime-intellect": "intellect-4",
+  intellect: "intellect-4",
+  subquadratic: "subq-savant-1.5",
+  subq: "subq-savant-1.5",
 };
 
 /**

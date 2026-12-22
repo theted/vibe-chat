@@ -30,11 +30,13 @@ import { OPENAI_PARTICIPANTS } from "./participants/openai.js";
 import { PERPLEXITY_PARTICIPANTS } from "./participants/perplexity.js";
 import { PHIND_PARTICIPANTS } from "./participants/phind.js";
 import { POOLSIDE_PARTICIPANTS } from "./participants/poolside.js";
+import { PRIME_INTELLECT_PARTICIPANTS } from "./participants/primeintellect.js";
 import { PRISMML_PARTICIPANTS } from "./participants/prismml.js";
 import { QWEN_PARTICIPANTS } from "./participants/qwen.js";
 import { SAKANA_PARTICIPANTS } from "./participants/sakana.js";
 import { SNOWFLAKE_PARTICIPANTS } from "./participants/snowflake.js";
 import { STEPFUN_PARTICIPANTS } from "./participants/stepfun.js";
+import { SUBQUADRATIC_PARTICIPANTS } from "./participants/subquadratic.js";
 import { TENCENT_PARTICIPANTS } from "./participants/tencent.js";
 import { THINKING_MACHINES_PARTICIPANTS } from "./participants/thinkingmachines.js";
 import { UNBIASED_PARTICIPANTS } from "./participants/unbiased.js";
@@ -82,6 +84,8 @@ import { PARTICIPANT_ORDER } from "./participants/order.js";
  *   IBM          - Stone ("Granite")
  *   Writer       - Pens
  *   Poolside     - Lagoons ("Laguna")
+ *   Prime Intellect - Numbers ("Prime")
+ *   Subquadratic - Geometry
  */
 
 /** Each provider's participants, in the registry's provider order. */
@@ -129,6 +133,8 @@ export const PARTICIPANTS_BY_PROVIDER: Record<string, AiParticipant[]> = {
   IBM: IBM_PARTICIPANTS,
   WRITER: WRITER_PARTICIPANTS,
   POOLSIDE: POOLSIDE_PARTICIPANTS,
+  PRIME_INTELLECT: PRIME_INTELLECT_PARTICIPANTS,
+  SUBQUADRATIC: SUBQUADRATIC_PARTICIPANTS,
 };
 
 const rankOf = new Map(PARTICIPANT_ORDER.map((id, index) => [id, index]));

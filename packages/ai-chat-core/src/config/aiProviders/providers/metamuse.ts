@@ -32,6 +32,12 @@ export const META_MUSE: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Muse Glimmer 1.5 added 2026-12-22: the 30B open-weight Muse, on OpenRouter since 2026-12-18.
+    GLIMMER_1_5: {
+      id: "meta/muse-glimmer-1.5",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     SPARK_1_3: {
       id: "meta/muse-spark-1.3",
       maxTokens: DEFAULT_MAX_TOKENS,

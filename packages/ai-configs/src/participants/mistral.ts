@@ -105,4 +105,20 @@ export const MISTRAL_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🌦️",
   },
+  {
+    id: "MISTRAL_MISTRAL_5_FLASH",
+    name: "Mistral 5 Flash",
+    alias: "mistral-5-flash",
+    provider: "Mistral AI",
+    status: "active",
+    emoji: "⚡",
+  },
+  {
+    id: "MISTRAL_MISTRAL_5_NANO",
+    name: "Mistral 5 Nano",
+    alias: "mistral-5-nano",
+    provider: "Mistral AI",
+    status: "active",
+    emoji: "❄️",
+  },
 ];

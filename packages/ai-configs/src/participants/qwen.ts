@@ -134,12 +134,13 @@ export const QWEN_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🎐",
   },
+  // Parked 2026-12-22: OpenRouter no longer serves it (requests 404)
   {
     id: "QWEN_QWEN3_8_FLASH_NEXT",
     name: "Qwen3.8-Flash-Next",
     alias: "qwen3.8-flash-next",
     provider: "Qwen",
-    status: "active",
+    status: "inactive",
     emoji: "🎑",
   },
   {

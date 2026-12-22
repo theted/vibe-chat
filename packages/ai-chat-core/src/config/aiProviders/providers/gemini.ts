@@ -34,6 +34,13 @@ export const GEMINI: AIProvider = {
       maxTokens: SHORT_RESPONSE_MAX_TOKENS,
       temperature: GEMINI_3_TEMPERATURE,
     },
+    // Gemini Helium added 2026-12-22: Hydrogen's successor, on OpenRouter since 2026-12-18.
+    // Hydrogen is still served, so both stay.
+    GEMINI_HELIUM: {
+      id: "google/gemini-helium",
+      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
+      temperature: GEMINI_3_TEMPERATURE,
+    },
     GEMINI_3_8_FLASH: {
       id: "google/gemini-3.8-flash",
       maxTokens: SHORT_RESPONSE_MAX_TOKENS,

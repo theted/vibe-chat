@@ -106,4 +106,20 @@ export const ANTHROPIC_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🪈",
   },
+  {
+    id: "ANTHROPIC_CLAUDE_OPUS_5_6",
+    name: "Claude Opus 5.6",
+    alias: "claude-opus-5-6",
+    provider: "Anthropic",
+    status: "active",
+    emoji: "🎹",
+  },
+  {
+    id: "ANTHROPIC_CLAUDE_SONNET_5_6",
+    name: "Claude Sonnet 5.6",
+    alias: "claude-sonnet-5-6",
+    provider: "Anthropic",
+    status: "active",
+    emoji: "🪕",
+  },
 ];
