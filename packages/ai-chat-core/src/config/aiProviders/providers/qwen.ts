@@ -114,6 +114,13 @@ export const QWEN: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Added 2026-12-22: open-weight coding model (80B MoE, 3B active), unlike the hosted
+    // Coder Plus and Coder Flash.
+    QWEN3_CODER_NEXT: {
+      id: "qwen/qwen3-coder-next",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     // Qwen (Production)
     // qwen-max (superseded by qwen3-max) — inactive, removed 2026-06-10
     QWEN_PLUS: {

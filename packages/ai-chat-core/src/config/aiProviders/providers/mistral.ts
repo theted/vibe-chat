@@ -92,6 +92,12 @@ export const MISTRAL: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Added 2026-12-22: the smallest of the Ministral 3 family, next to 14B and 8B.
+    MINISTRAL_3B: {
+      id: "mistralai/ministral-3b-2512",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
 };

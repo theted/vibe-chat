@@ -109,6 +109,12 @@ export const GEMINI: AIProvider = {
       maxTokens: SHORT_RESPONSE_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Added 2026-12-22: the mixture-of-experts sibling of Gemma 4 31B (3.8B active).
+    GEMMA_4_26B: {
+      id: "google/gemma-4-26b-a4b-it",
+      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     // Added 2026-12-22 from OpenRouter's catalog.
     GEMMA_3_27B: {
       id: "google/gemma-3-27b-it",
