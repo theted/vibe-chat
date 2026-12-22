@@ -90,6 +90,14 @@ export const MISTRAL_PARTICIPANTS: AiParticipant[] = [
     emoji: "🪶",
   },
   {
+    id: "MISTRAL_MINISTRAL_3B",
+    name: "Ministral 3 3B",
+    alias: "ministral-3b",
+    provider: "Mistral AI",
+    status: "active",
+    emoji: "🌈",
+  },
+  {
     id: "MISTRAL_MISTRAL_LARGE_4",
     name: "Mistral Large 4",
     alias: "mistral",

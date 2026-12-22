@@ -102,6 +102,14 @@ export const GEMINI_PARTICIPANTS: AiParticipant[] = [
     emoji: "🧿",
   },
   {
+    id: "GEMINI_GEMMA_4_26B",
+    name: "Gemma 4 26B",
+    alias: "gemma-4-26b",
+    provider: "Google",
+    status: "active",
+    emoji: "🪬",
+  },
+  {
     id: "GEMINI_GEMINI_4_NEON",
     name: "Gemini 4 Neon",
     alias: "gemini-4-neon",
