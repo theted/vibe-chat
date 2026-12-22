@@ -10,6 +10,8 @@ export const NOUS: AIProvider = {
   name: "Nous Research",
   models: {
     HERMES_4_405B: {
+      // Participant parked 2026-12-22: no provider serves it any more (404), which
+      // leaves Nous Research without an active model.
       id: "nousresearch/hermes-4-405b",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,

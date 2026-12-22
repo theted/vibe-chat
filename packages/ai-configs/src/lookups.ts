@@ -77,6 +77,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "qwen3.8-omni": "qwen3.8-omni-flash",
   "qwen3.8-omni-flash": "qwen3.8-omni-flash",
   "qwen3.7": "qwen3.7-max",
+  "qwen3-next": "qwen3-next-80b",
   "command-a-plus": "command-a-plus",
   xiaomi: "mimo-v2.6-pro",
   mimo: "mimo-v2.6-pro",
@@ -120,6 +121,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "gpt-4.1-nano": "gpt-6-luna",
   openai: "gpt-6.3-astra",
   chatgpt: "gpt-6.3-astra",
+  "gpt-oss": "gpt-oss-120b",
   "chatgpt-5-mini": "gpt-6.1-terra",
   "chatgpt-5.1-mini": "gpt-6.1-terra",
   "gpt-5.2": "gpt-5.2",
@@ -166,6 +168,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   bard: "gemini-4-argon",
   gemma: "gemma-4-31b",
   "gemma-4": "gemma-4-31b",
+  "gemma-3": "gemma-3-27b",
 
   // Cohere
   command: "cohere",

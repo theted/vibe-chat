@@ -93,6 +93,12 @@ export const QWEN: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Qwen3 Next added 2026-12-22 from OpenRouter's catalog: open-weight, the non-thinking variant.
+    QWEN3_NEXT_80B: {
+      id: "qwen/qwen3-next-80b-a3b-instruct",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     QWEN3_235B: {
       id: "qwen/qwen3-235b-a22b-2507",
       maxTokens: DEFAULT_MAX_TOKENS,

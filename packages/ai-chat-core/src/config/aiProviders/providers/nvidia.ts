@@ -31,6 +31,7 @@ export const NVIDIA: AIProvider = {
       temperature: DEFAULT_TEMPERATURE,
     },
     NEMOTRON_3_NANO_30B_A3B: {
+      // Participant parked 2026-12-22: no provider serves it any more (404).
       id: "nvidia/nemotron-3-nano-30b-a3b",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,

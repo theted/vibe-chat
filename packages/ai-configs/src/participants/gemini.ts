@@ -141,4 +141,12 @@ export const GEMINI_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🎈",
   },
+  {
+    id: "GEMINI_GEMMA_3_27B",
+    name: "Gemma 3 27B",
+    alias: "gemma-3-27b",
+    provider: "Google",
+    status: "active",
+    emoji: "🔮",
+  },
 ];

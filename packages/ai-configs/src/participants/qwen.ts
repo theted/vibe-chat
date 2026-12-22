@@ -175,4 +175,12 @@ export const QWEN_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🪁",
   },
+  {
+    id: "QWEN_QWEN3_NEXT_80B",
+    name: "Qwen3-Next-80B",
+    alias: "qwen3-next-80b",
+    provider: "Qwen",
+    status: "active",
+    emoji: "🍵",
+  },
 ];

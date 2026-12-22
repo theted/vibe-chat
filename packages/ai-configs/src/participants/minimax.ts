@@ -63,4 +63,12 @@ export const MINIMAX_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "📋",
   },
+  {
+    id: "MINIMAX_MINIMAX_M2_5",
+    name: "MiniMax M2.5",
+    alias: "minimax-m2.5",
+    provider: "MiniMax",
+    status: "active",
+    emoji: "💹",
+  },
 ];

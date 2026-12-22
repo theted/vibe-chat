@@ -10,12 +10,13 @@ export const NOUS_PARTICIPANTS: AiParticipant[] = [
     status: "inactive",
     emoji: "🏛️",
   },
+  // Parked 2026-12-22: OpenRouter no longer serves it (requests 404)
   {
     id: "NOUS_HERMES_4_405B",
     name: "Hermes 4 405B",
     alias: "hermes-4-405b",
     provider: "Nous Research",
-    status: "active",
+    status: "inactive",
     emoji: "📜",
   },
   // Parked 2026-11-23: delisted from OpenRouter

@@ -109,6 +109,12 @@ export const GEMINI: AIProvider = {
       maxTokens: SHORT_RESPONSE_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Added 2026-12-22 from OpenRouter's catalog.
+    GEMMA_3_27B: {
+      id: "google/gemma-3-27b-it",
+      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
 };

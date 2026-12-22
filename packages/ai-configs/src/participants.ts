@@ -9,6 +9,7 @@ import { COHERE_PARTICIPANTS } from "./participants/cohere.js";
 import { DATABRICKS_PARTICIPANTS } from "./participants/databricks.js";
 import { DEEPSEEK_PARTICIPANTS } from "./participants/deepseek.js";
 import { GEMINI_PARTICIPANTS } from "./participants/gemini.js";
+import { GPT_OSS_PARTICIPANTS } from "./participants/gptoss.js";
 import { GROK_PARTICIPANTS } from "./participants/grok.js";
 import { HUGGINGFACE_PARTICIPANTS } from "./participants/huggingface.js";
 import { IBM_PARTICIPANTS } from "./participants/ibm.js";
@@ -135,6 +136,7 @@ export const PARTICIPANTS_BY_PROVIDER: Record<string, AiParticipant[]> = {
   POOLSIDE: POOLSIDE_PARTICIPANTS,
   PRIME_INTELLECT: PRIME_INTELLECT_PARTICIPANTS,
   SUBQUADRATIC: SUBQUADRATIC_PARTICIPANTS,
+  GPT_OSS: GPT_OSS_PARTICIPANTS,
 };
 
 const rankOf = new Map(PARTICIPANT_ORDER.map((id, index) => [id, index]));
