@@ -2,12 +2,13 @@ import type { AiParticipant } from "../types.js";
 
 export const NVIDIA_PARTICIPANTS: AiParticipant[] = [
   // NVIDIA Models - Green (brand color)
+  // Parked 2026-12-22: OpenRouter no longer serves it (requests 404)
   {
     id: "NVIDIA_NEMOTRON_3_NANO_30B_A3B",
     name: "Nemotron 3 Nano 30B A3B",
     alias: "nemotron-3-nano-30b-a3b",
     provider: "NVIDIA",
-    status: "active",
+    status: "inactive",
     emoji: "💚",
   },
   {

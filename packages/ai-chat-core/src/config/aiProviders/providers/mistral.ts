@@ -18,6 +18,16 @@ export const MISTRAL: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Mistral 5 Flash and Nano added 2026-12-22, on OpenRouter since 2026-12-17. Large 4 stays
+    // the default. OpenRouter lists no temperature support for either, so none is declared.
+    MISTRAL_5_FLASH: {
+      id: "mistralai/mistral-5-flash",
+      maxTokens: DEFAULT_MAX_TOKENS,
+    },
+    MISTRAL_5_NANO: {
+      id: "mistralai/mistral-5-nano",
+      maxTokens: DEFAULT_MAX_TOKENS,
+    },
     MISTRAL_LARGE: {
       id: "mistralai/mistral-large-2512",
       maxTokens: DEFAULT_MAX_TOKENS,

@@ -30,6 +30,12 @@ export const MINIMAX: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // M2.5 added 2026-12-22: an older open-weight model OpenRouter still serves.
+    MINIMAX_M2_5: {
+      id: "minimax/minimax-m2.5",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     MINIMAX_M2_1: {
       id: "minimax/minimax-m2.1",
       maxTokens: DEFAULT_MAX_TOKENS,

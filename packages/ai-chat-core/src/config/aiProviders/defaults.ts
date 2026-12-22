@@ -16,8 +16,8 @@ import type { AIModel, AIProvider } from "@/types/index.js";
  * callers omitting a model got `undefined`.
  */
 const EXPLICIT_DEFAULTS = new Map<AIProvider, string>([
-  // Fable 5.1 is listed first but costs 2.5x Opus 5.5, Anthropic's recommended default.
-  [AI_PROVIDERS.ANTHROPIC, "CLAUDE_OPUS_5_5"],
+  // Fable 5.2 is listed first but costs 2x Opus 5.6, Anthropic's recommended default.
+  [AI_PROVIDERS.ANTHROPIC, "CLAUDE_OPUS_5_6"],
   [AI_PROVIDERS.LLAMA, "LLAMA_4_MAVERICK"],
   [AI_PROVIDERS.AMAZON, "NOVA_PRO_V1"],
   [AI_PROVIDERS.PERPLEXITY, "SONAR_PRO"],

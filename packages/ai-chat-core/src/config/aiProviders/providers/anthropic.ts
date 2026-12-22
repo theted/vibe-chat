@@ -13,9 +13,18 @@ export const ANTHROPIC: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
     },
     // Thinking is always on and temperature is rejected, so none is declared.
-    // Not the provider default (see defaults.ts): 2.5x Opus 5.5 pricing.
+    // Not the provider default (see defaults.ts): 2.5x Opus 5.6 pricing.
     CLAUDE_FABLE_5_1: {
       id: "claude-fable-5-1",
+      maxTokens: DEFAULT_MAX_TOKENS,
+    },
+    // Opus 5.6 and Sonnet 5.6: adaptive thinking is always on, so no temperature.
+    CLAUDE_OPUS_5_6: {
+      id: "claude-opus-5-6",
+      maxTokens: DEFAULT_MAX_TOKENS,
+    },
+    CLAUDE_SONNET_5_6: {
+      id: "claude-sonnet-5-6",
       maxTokens: DEFAULT_MAX_TOKENS,
     },
     // Thinking is adaptive and always on here too, so no temperature.
@@ -81,6 +90,9 @@ export const ANTHROPIC: AIProvider = {
     // claude-haiku-5-5 added 2026-10-08: released 2026-10-07, priced from $0.10/$0.50 (prompts
     //   over 100K tokens cost 5x). Haiku 4.5 is still active, so it stays; its retirement is
     //   "not sooner than 2026-10-15", so check its status on the next pass.
+    // claude-opus-5-6 and claude-sonnet-5-6 added 2026-12-22: released 2026-12-21 at the prices of
+    //   Opus 5.5 ($4/$20) and Sonnet 5.5 ($2/$10). Opus 5.6 is Anthropic's recommended default.
+    //   The 5.5 models are legacy but still served, so they stay in the room.
     // claude-opus-4-7 / claude-opus-4-8 temperature dropped 2026-10-08: Anthropic's docs list
     //   non-default sampling values as a 400 on every model from 4.7 on.
     // claude-fable-5 is served again (legacy) but not re-added: Fable 5.1 replaces it at the same price.
