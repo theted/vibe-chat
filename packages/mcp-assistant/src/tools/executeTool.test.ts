@@ -29,3 +29,45 @@ describe("executeTool search_codebase", () => {
     expect(logCount).toBe(1);
   });
 });
+
+describe("executeTool code agent tools", () => {
+  const codebase = {} as CodebaseSearch;
+
+  it("routes the code agent's tools to its client", async () => {
+    const calls: Array<{ name: string; input: unknown }> = [];
+    const codeAgent = {
+      tools: [
+        {
+          name: "read_file",
+          description: "",
+          input_schema: { type: "object" as const },
+        },
+      ],
+      call: async (name: string, input: unknown) => {
+        calls.push({ name, input });
+        return { content: "file text", isError: false };
+      },
+    };
+    const outcome = await executeTool(
+      "read_file",
+      { path: "a.ts" },
+      { codebase, codeAgent },
+    );
+    expect(outcome).toEqual({
+      content: "file text",
+      isError: false,
+      snippets: [],
+    });
+    expect(calls).toEqual([{ name: "read_file", input: { path: "a.ts" } }]);
+  });
+
+  it("treats them as unknown when no code agent is connected", async () => {
+    const outcome = await executeTool(
+      "read_file",
+      { path: "a.ts" },
+      { codebase },
+    );
+    expect(outcome.isError).toBe(true);
+    expect(outcome.content).toBe('Unknown tool "read_file".');
+  });
+});
