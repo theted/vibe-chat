@@ -75,7 +75,8 @@ describe("checkChroma", () => {
       // Never answers, so the probe has to give up on its own
       if (req.url === "/slow/api/v2/heartbeat") return;
       const status =
-        req.url === "/api/v2/heartbeat" || req.url === "/chroma/api/v2/heartbeat"
+        req.url === "/api/v2/heartbeat" ||
+        req.url === "/chroma/api/v2/heartbeat"
           ? heartbeatStatus
           : 404;
       res.writeHead(status, { "Content-Type": "application/json" });
