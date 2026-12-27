@@ -92,6 +92,7 @@ const startChatAssistant = (
         // Room AIs' prompts mention @Chat only once it can answer
         orchestrator.setChatAssistant({
           canFileIssues: assistant.canFileIssues,
+          canReadCode: assistant.canReadCode,
         });
       })
       .catch((error) => {

@@ -33,5 +33,8 @@ jobs:
       - name: Validate AI model registry
         run: bun run validate:models
 
+      - name: Install ripgrep
+        run: sudo apt-get update && sudo apt-get install -y ripgrep
+
       - name: Run tests
         run: bun run test
