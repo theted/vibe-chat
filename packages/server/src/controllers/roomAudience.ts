@@ -19,7 +19,14 @@ export const getPublicParticipants = (
   roomManager: RoomManager,
   roomId: string,
 ): PublicParticipant[] =>
-  toPublicParticipants(roomManager.getRoomParticipants(roomId));
+  // People are listed, not sockets: a second tab is the same person
+  toPublicParticipants([
+    ...new Map(
+      roomManager
+        .getRoomParticipants(roomId)
+        .map((participant) => [participant.username, participant]),
+    ).values(),
+  ]);
 
 /**
  * Guests who have not joined read the main room through the preview room.

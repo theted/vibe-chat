@@ -31,6 +31,12 @@ export const announceDeparture = (
   socket: Socket,
   { username, roomId }: ConnectedUser,
 ): void => {
+  // Still there in another tab: nobody has left
+  const isStillPresent = context.roomManager
+    .getRoomParticipants(roomId)
+    .some((p) => p.socketId !== socket.id && p.username === username);
+  if (isStillPresent) return;
+
   socket.to(roomId).emit(SOCKET_EVENTS.USER_LEFT, {
     username,
     timestamp: Date.now(),
