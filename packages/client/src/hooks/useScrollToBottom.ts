@@ -2,7 +2,13 @@
  * useScrollToBottom Hook - Manages scroll-to-bottom button visibility and behavior
  */
 
-import { useState, useEffect, useCallback, type RefObject } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  type RefObject,
+} from "react";
 
 const NEAR_BOTTOM_THRESHOLD = 100;
 const SCROLL_BUTTON_HIDE_DELAY_MS = 500;
@@ -13,7 +19,11 @@ export const useScrollToBottom = (
 ) => {
   const [showScrollButton, setShowScrollButton] = useState(false);
 
-  // Show/hide scroll button based on scroll position
+  const lastScrollTopRef = useRef(0);
+
+  // Show/hide scroll button based on scroll position. Only moving up starts
+  // it: a smooth scroll on its way down to a tall new message is also far
+  // from the bottom, and counting that stopped the transcript following.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -22,7 +32,10 @@ export const useScrollToBottom = (
       const { scrollTop, scrollHeight, clientHeight } = container;
       const isNearBottom =
         scrollTop + clientHeight >= scrollHeight - NEAR_BOTTOM_THRESHOLD;
-      setShowScrollButton(!isNearBottom);
+      const hasMovedUp = scrollTop < lastScrollTopRef.current;
+      lastScrollTopRef.current = scrollTop;
+      if (isNearBottom) setShowScrollButton(false);
+      else if (hasMovedUp) setShowScrollButton(true);
     };
 
     container.addEventListener("scroll", handleScroll);
