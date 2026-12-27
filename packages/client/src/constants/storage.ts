@@ -1,6 +1,7 @@
 export const STORAGE_KEYS = {
   THEME: "ai-chat-theme",
   USERNAME: "ai-chat-username",
+  CHAT_TIP_DISMISSED: "ai-chat-tip-chat-assistant-dismissed",
 } as const;
 
 /**

@@ -513,6 +513,27 @@
   .new-pill-mine {
     @apply rounded-full bg-accent px-2 py-0.5 text-xs text-accent-fg;
   }
+
+  /* ── The @Chat tip, pointing down into the composer ── */
+  .chat-tip {
+    @apply relative mb-1 flex items-start gap-3 rounded-xl border bg-surface px-3 py-2.5 text-[13px] leading-6 text-fg;
+    border-color: color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+  .chat-tip::after {
+    content: "";
+    position: absolute;
+    bottom: -5px;
+    left: 1.5rem;
+    width: 8px;
+    height: 8px;
+    rotate: 45deg;
+    background: var(--surface);
+    border: solid color-mix(in oklab, var(--accent) 55%, transparent);
+    border-width: 0 1px 1px 0;
+  }
+  .chat-tip-button {
+    @apply shrink-0 self-center rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-fg;
+  }
 }
 
 @layer utilities {

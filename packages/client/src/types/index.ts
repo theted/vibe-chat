@@ -198,6 +198,8 @@ export interface RejectedDraft {
 
 // Component prop types - MessageInput
 export interface MessageInputProps {
+  /** Id of a note that describes the composer, e.g. the @Chat tip */
+  describedBy?: string;
   /** False when the message was refused before sending; the draft stays. */
   onSendMessage: (content: string) => boolean;
   /** A sent message the server refused, to put back in the composer */

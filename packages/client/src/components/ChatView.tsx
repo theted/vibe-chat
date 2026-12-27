@@ -1,6 +1,7 @@
-import { useMemo, useRef } from "react";
+import { useId, useMemo, useRef } from "react";
 import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
 import { VoiceContext } from "@/context/VoiceContext";
+import { useChatTip } from "@/hooks/useChatTip";
 import { useModal } from "@/hooks/useModal";
 import { useQuoteReply } from "@/hooks/useQuoteReply";
 import { useRoomVoices } from "@/hooks/useRoomVoices";
@@ -17,6 +18,7 @@ import {
 } from "@/utils/roomVoices";
 import AIStatusNotice from "./AIStatusNotice";
 import ChatHeader from "./ChatHeader";
+import ChatTip from "./ChatTip";
 import CircuitBackdrop from "./CircuitBackdrop";
 import GuestNotice from "./GuestNotice";
 import Icon from "./Icon";
@@ -105,10 +107,25 @@ const ChatView = ({
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
   );
+  const chatTip = useChatTip();
+  const chatTipId = useId();
   const { replyingTo, startReply, cancelReply, sendMessage } = useQuoteReply(
     messagesById,
     onSendMessage,
   );
+  const sendAndNotice = (content: string): boolean => {
+    const isSent = sendMessage(content);
+    if (isSent) chatTip.noticeMessage(content);
+    return isSent;
+  };
+  const isChatTipShown =
+    isAuthenticated && !isPrivateChat && !chatTip.isDismissed;
+  const footerRef = useRef<HTMLElement>(null);
+  // Focus goes back to the composer, not to the top of the page
+  const dismissChatTip = () => {
+    chatTip.dismiss();
+    footerRef.current?.querySelector("textarea")?.focus();
+  };
   const reader = isAuthenticated ? username : "";
   const { unread, dividerId } = useUnread(messages, showScrollButton, reader);
   const jumpToUnread = () =>
@@ -202,7 +219,10 @@ const ChatView = ({
             </div>
           </div>
 
-          <footer className="relative shrink-0 px-3 pb-3 sm:px-6 sm:pb-5">
+          <footer
+            ref={footerRef}
+            className="relative shrink-0 px-3 pb-3 sm:px-6 sm:pb-5"
+          >
             {showScrollButton && (
               <div className="absolute -top-12 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 animate-fade-in">
                 {unread.length > 0 && (
@@ -248,8 +268,13 @@ const ChatView = ({
 
               {!isAuthenticated && <GuestNotice onJoin={login.open} />}
 
+              {isChatTipShown && (
+                <ChatTip id={chatTipId} onDismiss={dismissChatTip} />
+              )}
+
               <MessageInput
-                onSendMessage={sendMessage}
+                describedBy={isChatTipShown ? chatTipId : undefined}
+                onSendMessage={sendAndNotice}
                 restoredDraft={rejectedDraft}
                 onTypingStart={onTypingStart}
                 onTypingStop={onTypingStop}
