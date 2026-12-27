@@ -2,6 +2,7 @@ import type { Socket } from "socket.io";
 import { SOCKET_EVENTS, type UserMessageAck } from "@ai-chat/ai-configs";
 
 import { getClientIp } from "@/utils/httpUtils.js";
+import { toRateLimitKey } from "@/utils/rateLimitKey.js";
 import type {
   ChatMessage,
   ConnectedUser,
@@ -110,7 +111,7 @@ const postToRoom = async (
   const ipAddress = getClientIp(socket);
   const rateLimitResult = isRateLimitExempt(user.username)
     ? EXEMPT_RESULT
-    : await context.rateLimiter.check(ipAddress);
+    : await context.rateLimiter.check(toRateLimitKey(ipAddress));
 
   if (!rateLimitResult.allowed) {
     const rateLimitError = getRateLimitError(rateLimitResult);
