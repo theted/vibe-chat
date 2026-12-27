@@ -8,7 +8,7 @@ import { useCallback, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
-import { InLinkContext } from "@/context/MarkdownContext";
+import { InFenceContext, InLinkContext } from "@/context/MarkdownContext";
 import { formatMentionsForMarkdown } from "@/utils/chatMentions";
 import MarkdownCodeBlock from "./MarkdownCodeBlock";
 import MarkdownImage from "./MarkdownImage";
@@ -22,7 +22,9 @@ const MARKDOWN_COMPONENTS_BASE = {
   h1: ({ children }: { children?: React.ReactNode }) => <h4>{children}</h4>,
   h2: ({ children }: { children?: React.ReactNode }) => <h4>{children}</h4>,
   h3: "h3" as const,
-  pre: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  pre: ({ children }: { children?: React.ReactNode }) => (
+    <InFenceContext.Provider value={true}>{children}</InFenceContext.Provider>
+  ),
   img: MarkdownImage,
   ul: ({ children }: { children?: React.ReactNode }) => (
     <ul className="markdown-list">{children}</ul>
