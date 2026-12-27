@@ -50,3 +50,6 @@ export const AI_BUDGET_WARNING_AT = 3;
 
 /** Messages kept in memory per room; older ones drop off the top. */
 export const MAX_LOADED_MESSAGES = 80;
+
+/** Answers taller than this fold, so a fold never hides just a few lines. */
+export const COLLAPSE_ABOVE_PX = 560;

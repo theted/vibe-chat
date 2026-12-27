@@ -5,9 +5,7 @@
  */
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-
-/** Folds only past this height, so a fold never hides just a few lines. */
-export const COLLAPSE_ABOVE_PX = 560;
+import { COLLAPSE_ABOVE_PX } from "@/constants/chat";
 
 interface CollapsibleBodyProps {
   children: ReactNode;

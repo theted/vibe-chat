@@ -15,7 +15,7 @@ const SYNTAX_HIGHLIGHTER_STYLE: React.CSSProperties = {
   overflowX: "auto",
 };
 const CODE_TAG_STYLE: React.CSSProperties = { fontFamily: "inherit" };
-export const COPIED_LABEL_MS = 2_000;
+const COPIED_LABEL_MS = 2_000;
 
 type CopyState = "idle" | "copied" | "failed";
 

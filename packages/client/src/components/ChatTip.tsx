@@ -27,9 +27,9 @@ const ChatTip = ({ id, onDismiss }: ChatTipProps) => {
         {CHAT_ASSISTANT_MENTION.emoji}
       </span>
       <p id={id} className="min-w-0 flex-1">
-        <strong>@{CHAT_ASSISTANT_MENTION.alias}</strong> is this room's helper.
-        Mention it to ask about this app's code, search the web or file a GitHub
-        issue.
+        <strong>@{CHAT_ASSISTANT_MENTION.alias}</strong> is this room&apos;s
+        helper. Mention it to ask about this app&apos;s code, search the web or
+        file a GitHub issue.
       </p>
       <button type="button" className="chat-tip-button" onClick={onDismiss}>
         Got it
