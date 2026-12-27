@@ -10,6 +10,7 @@ import { messageElementId } from "@/utils/messageAnchor";
 import { getMessageVoiceKey } from "@/utils/messageSender";
 import { useVoiceStyle } from "@/context/VoiceContext";
 import { useAIMetadata } from "@/hooks/useAIMetadata";
+import CollapsibleBody from "./CollapsibleBody";
 import Icon from "./Icon";
 import MessageAvatar from "./MessageAvatar";
 import MessageMarkdown from "./MessageMarkdown";
@@ -33,6 +34,9 @@ const ChatMessage = ({
   onReply,
   onJumpToMessage,
   isHighlighted = false,
+  isForReader = false,
+  isFirstUnread = false,
+  isFoldable = false,
 }: ChatMessageProps) => {
   const { senderName, senderEmoji, voiceKey } = useAIMetadata(
     message,
@@ -68,74 +72,89 @@ const ChatMessage = ({
   }
 
   const time = formatMessageTime(message.timestamp);
+  const body = (
+    <div className={BODY_CLASSES}>
+      <MessageMarkdown
+        content={message.content}
+        aiParticipants={aiParticipants}
+        participantMentions={participantMentions}
+      />
+    </div>
+  );
 
   return (
-    <article
-      id={messageElementId(message.id)}
-      // Focusable so a tap on touch screens reveals the reply button
-      tabIndex={onReply ? -1 : undefined}
-      className={`group relative flex gap-3 px-4 sm:px-6 transition-colors animate-rise-in focus:outline-none ${
-        isAI ? "hover-voice" : "hover:bg-surface/60"
-      } ${isContinuation ? "pt-1.5 pb-0.5" : "pt-5 pb-0.5"} ${
-        isHighlighted ? "message-flash" : ""
-      }`}
-      style={voice}
-    >
-      {onReply && (
-        <button
-          type="button"
-          className={REPLY_BUTTON_CLASSES}
-          onClick={handleReply}
-          aria-label={`Reply to ${senderName}`}
-          title="Reply"
-        >
-          <Icon name="reply" className="h-4 w-4" />
-        </button>
-      )}
-
-      <div className="w-9 shrink-0">
-        {isContinuation ? (
-          <time className="block pt-1 text-right text-[10px] leading-5 text-faint opacity-0 transition-opacity group-hover:opacity-100">
-            {time}
-          </time>
-        ) : (
-          <MessageAvatar isAI={isAI} emoji={senderEmoji} name={senderName} />
-        )}
-      </div>
-
-      <div className="min-w-0 max-w-[72ch] flex-1">
-        {!isContinuation && (
-          <header className="mb-0.5 flex items-baseline gap-2">
-            <span
-              className={`truncate font-display text-[15px] font-semibold ${
-                isAI ? "text-voice" : "text-fg"
-              }`}
-            >
-              {senderName}
-            </span>
-            <time className="shrink-0 text-xs text-faint">{time}</time>
-          </header>
-        )}
-
-        {message.replyToMessageId && (
-          <ReplyQuote
-            quotedMessage={quotedMessage}
-            fallbackSender={message.replyToSender}
-            fallbackExcerpt={message.replyToExcerpt}
-            voiceKey={quotedVoiceKey}
-            onJump={handleJumpToQuote}
-          />
-        )}
-
-        <div className={BODY_CLASSES}>
-          <MessageMarkdown
-            content={message.content}
-            aiParticipants={aiParticipants}
-            participantMentions={participantMentions}
-          />
+    <>
+      {isFirstUnread && (
+        <div className="unread-divider" role="separator">
+          New since you scrolled up
         </div>
-      </div>
-    </article>
+      )}
+      <article
+        id={messageElementId(message.id)}
+        // Focusable so a tap on touch screens reveals the reply button
+        tabIndex={onReply ? -1 : undefined}
+        className={`group relative flex gap-3 px-4 sm:px-6 transition-colors animate-rise-in focus:outline-none ${
+          isAI ? "hover-voice" : "hover:bg-surface/60"
+        } ${isContinuation ? "pt-1.5 pb-0.5" : "pt-5 pb-0.5"} ${
+          isHighlighted ? "message-flash" : ""
+        } ${isForReader ? "for-reader" : ""}`}
+        style={voice}
+      >
+        {onReply && (
+          <button
+            type="button"
+            className={REPLY_BUTTON_CLASSES}
+            onClick={handleReply}
+            aria-label={`Reply to ${senderName}`}
+            title="Reply"
+          >
+            <Icon name="reply" className="h-4 w-4" />
+          </button>
+        )}
+
+        <div className="w-9 shrink-0">
+          {isContinuation ? (
+            <time className="block pt-1 text-right text-[10px] leading-5 text-faint opacity-0 transition-opacity group-hover:opacity-100">
+              {time}
+            </time>
+          ) : (
+            <MessageAvatar isAI={isAI} emoji={senderEmoji} name={senderName} />
+          )}
+        </div>
+
+        <div className="min-w-0 max-w-[72ch] flex-1">
+          {isForReader && <span className="sr-only">Addressed to you. </span>}
+          {!isContinuation && (
+            <header className="mb-0.5 flex items-baseline gap-2">
+              <span
+                className={`truncate font-display text-[15px] font-semibold ${
+                  isAI ? "text-voice" : "text-fg"
+                }`}
+              >
+                {senderName}
+              </span>
+              <time className="shrink-0 text-xs text-faint">{time}</time>
+            </header>
+          )}
+
+          {message.replyToMessageId && (
+            <ReplyQuote
+              quotedMessage={quotedMessage}
+              fallbackSender={message.replyToSender}
+              fallbackExcerpt={message.replyToExcerpt}
+              voiceKey={quotedVoiceKey}
+              onJump={handleJumpToQuote}
+            />
+          )}
+
+          {isFoldable && isAI ? (
+            <CollapsibleBody>{body}</CollapsibleBody>
+          ) : (
+            body
+          )}
+        </div>
+      </article>
+    </>
   );
 };
 

@@ -229,6 +229,12 @@ export interface ChatMessageProps {
   onJumpToMessage?: (messageId: string) => void;
   /** Flashed after a jump landed on it */
   isHighlighted?: boolean;
+  /** The reader is mentioned or quoted here */
+  isForReader?: boolean;
+  /** First message to arrive while the reader was scrolled up */
+  isFirstUnread?: boolean;
+  /** Very long answers are folded */
+  isFoldable?: boolean;
 }
 
 // Component prop types - ParticipantsList

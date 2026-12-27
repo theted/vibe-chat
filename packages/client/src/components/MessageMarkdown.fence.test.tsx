@@ -1,5 +1,5 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import MessageMarkdown from "./MessageMarkdown";
 
 const renderBody = (content: string) =>
@@ -30,5 +30,19 @@ describe("MessageMarkdown fences", () => {
     expect(container.querySelector(".inline-code")).toHaveTextContent(
       "bun install",
     );
+  });
+
+  it("copies the block's code", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    renderBody("```js\nconst a = 1;\n  a();\n```");
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+
+    expect(writeText).toHaveBeenCalledWith("const a = 1;\n  a();");
+    expect(await screen.findByText("Copied")).toBeInTheDocument();
   });
 });

@@ -7,6 +7,8 @@ import { useRoomVoices } from "@/hooks/useRoomVoices";
 import { useChatAutoScroll } from "@/hooks/useChatAutoScroll";
 import { useScrollToBottom } from "@/hooks/useScrollToBottom";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
+import { useUnread } from "@/hooks/useUnread";
+import { messageElementId } from "@/utils/messageAnchor";
 import { toPanelAiParticipants } from "@/utils/participants";
 import {
   getPrivateRoomHues,
@@ -21,6 +23,7 @@ import Icon from "./Icon";
 import LoginModal from "./LoginModal";
 import MessageInput from "./MessageInput";
 import MessageList from "./MessageList";
+import NewMessagesPill from "./NewMessagesPill";
 import ParticipantsDrawer from "./ParticipantsDrawer";
 import ParticipantsList from "./ParticipantsList";
 import PrivateChatBanner from "./PrivateChatBanner";
@@ -106,6 +109,13 @@ const ChatView = ({
     messagesById,
     onSendMessage,
   );
+  const reader = isAuthenticated ? username : "";
+  const { unread, dividerId } = useUnread(messages, showScrollButton, reader);
+  const jumpToUnread = () =>
+    document
+      .getElementById(messageElementId(unread[0]?.id ?? ""))
+      // The divider above the row stays in view (scroll-margin on the row)
+      ?.scrollIntoView({ block: "start" });
   // Rejoining after a dropped connection: connected, but not back in the
   // room yet, so a message would be refused
   const isInRoom = connectionStatus.connected && !isRejoining;
@@ -184,6 +194,9 @@ const ChatView = ({
                 aiParticipants={aiParticipantList}
                 participants={participants}
                 onReply={canSend ? startReply : undefined}
+                username={reader}
+                firstUnreadId={dividerId ?? undefined}
+                isFoldable={!isPrivateChat || privateChatAis.length > 1}
               />
               <div ref={messagesEndRef} />
             </div>
@@ -191,14 +204,24 @@ const ChatView = ({
 
           <footer className="relative shrink-0 px-3 pb-3 sm:px-6 sm:pb-5">
             {showScrollButton && (
-              <button
-                type="button"
-                className="absolute -top-12 left-1/2 z-10 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-raised text-muted shadow-lg shadow-black/20 transition-colors hover:text-fg animate-fade-in"
-                onClick={scrollToBottom}
-                aria-label="Jump to latest message"
-              >
-                <Icon name="arrow-down" className="h-4 w-4" />
-              </button>
+              <div className="absolute -top-12 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 animate-fade-in">
+                {unread.length > 0 && (
+                  <NewMessagesPill
+                    unread={unread}
+                    aiParticipants={aiParticipantList}
+                    username={reader}
+                    onJump={jumpToUnread}
+                  />
+                )}
+                <button
+                  type="button"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-raised text-muted shadow-lg shadow-black/20 transition-colors hover:text-fg"
+                  onClick={scrollToBottom}
+                  aria-label="Jump to latest message"
+                >
+                  <Icon name="arrow-down" className="h-4 w-4" />
+                </button>
+              </div>
             )}
 
             <div className={`${COLUMN_CLASSES} space-y-2`}>
