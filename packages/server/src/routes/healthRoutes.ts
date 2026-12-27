@@ -28,7 +28,7 @@ export const createHealthRouter = ({
   checks = {},
 }: HealthRouteDeps = {}): Router => {
   const router = Router();
-  // Logged on change only: the canary and anyone else may poll this often
+  // Logged on change only: vitals polls this every minute
   const lastStates = new Map<string, DependencyState>();
 
   const logTransitions = (report: Record<string, DependencyStatus>) => {
