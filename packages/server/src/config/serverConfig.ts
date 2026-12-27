@@ -57,6 +57,11 @@ export const MAX_ROOM_PARTICIPANTS = 50;
 // shared between networks
 export const MAX_ROOM_SEATS_PER_ADDRESS = 10;
 
+// Events one socket may send per window. A person typing and switching rooms
+// stays far below this.
+export const SOCKET_EVENT_WINDOW_MS = 10 * 1000;
+export const SOCKET_EVENT_LIMIT = 60;
+
 // Validation limits
 export const USERNAME_MAX_LENGTH = 50;
 // Room for a private group id: the owner's name plus MAX_PRIVATE_ROOM_AIS ids

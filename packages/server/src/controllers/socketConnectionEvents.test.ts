@@ -10,6 +10,7 @@ const registeredEvents = (): string[] => {
   const events: string[] = [];
   const socket = {
     id: "socket-1",
+    use: () => socket,
     on: (event: string) => {
       events.push(event);
       return socket;
