@@ -6,6 +6,7 @@
 import { useMemo } from "react";
 import { useJumpToMessage } from "@/hooks/useJumpToMessage";
 import { useStableArray } from "@/hooks/useStableArray";
+import { isAddressedTo } from "@/utils/addressed";
 import { getMentionableUsernames } from "@/utils/mentionablePeople";
 import { isContinuation } from "@/utils/messageGrouping";
 import ChatMessage from "./ChatMessage";
@@ -19,6 +20,12 @@ interface MessageListProps {
   participants: Participant[];
   /** Starts a quote-reply; rows get no reply button without it */
   onReply?: (message: Message) => void;
+  /** The reader's name, to mark what is addressed to them */
+  username?: string;
+  /** Where the "new since you scrolled up" line goes */
+  firstUnreadId?: string;
+  /** Folds very long answers; off where there is only one voice to read */
+  isFoldable?: boolean;
 }
 
 const MessageList = ({
@@ -27,6 +34,9 @@ const MessageList = ({
   aiParticipants,
   participants,
   onReply,
+  username = "",
+  firstUnreadId,
+  isFoldable = false,
 }: MessageListProps) => {
   const { highlightedId, jumpToMessage } = useJumpToMessage();
   // Recomputed per message but rarely different: kept as the same array so
@@ -65,6 +75,9 @@ const MessageList = ({
       onReply={onReply}
       onJumpToMessage={jumpToMessage}
       isHighlighted={highlightedId === message.id}
+      isForReader={isAddressedTo(message, username)}
+      isFirstUnread={firstUnreadId === message.id}
+      isFoldable={isFoldable}
     />
   ));
 };

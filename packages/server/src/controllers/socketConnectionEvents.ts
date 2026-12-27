@@ -3,6 +3,7 @@ import { SOCKET_EVENTS, type UserMessageAck } from "@ai-chat/ai-configs";
 
 import type { MetricsService } from "@/services/MetricsService.js";
 import type { ActiveAIParticipant, UserMessagePayload } from "@/types.js";
+import { createDropNotice, createEventFloodGuard } from "./eventFloodGuard.js";
 import { registerDashboardEvents } from "./socketDashboardEvents.js";
 
 type SocketConnectionEventHandlers = {
@@ -30,6 +31,10 @@ export const registerSocketConnectionEvents = ({
   getActiveAIParticipants,
   handlers,
 }: SocketConnectionEventsOptions): void => {
+  const notifyDrop = createDropNotice((event, payload) =>
+    socket.emit(event, payload),
+  );
+  socket.use(createEventFloodGuard(Date.now, notifyDrop));
   socket.on(SOCKET_EVENTS.JOIN_ROOM, handlers.joinRoom);
   // Older clients send no ack callback, and a client can send anything
   socket.on(SOCKET_EVENTS.USER_MESSAGE, (data: UserMessagePayload, ack) =>

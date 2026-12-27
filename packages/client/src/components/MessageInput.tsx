@@ -49,6 +49,7 @@ const MessageInput = ({
   aiParticipants,
   usernames,
   restoredDraft = null,
+  describedBy,
 }: MessageInputProps) => {
   const [message, setMessage] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -183,8 +184,9 @@ const MessageInput = ({
             onChange={handleChange}
             onKeyPress={handleKeyPress}
             onKeyDown={handleKeyDown}
-            placeholder="Message the room (@ to mention, / for commands)"
+            placeholder="Message (@ to mention)"
             aria-label="Message"
+            aria-describedby={describedBy}
             disabled={disabled}
             maxLength={MESSAGE_MAX_LENGTH}
             rows={1}

@@ -339,6 +339,8 @@ describe("ChatView Component", () => {
       renderWithRouter(<ChatView {...defaultProps} />);
       expect(jumpButton()).not.toBeInTheDocument();
 
+      // From the bottom, where the transcript follows, up to the top
+      scrollTranscript(700);
       scrollTranscript(0);
 
       expect(jumpButton()).toBeInTheDocument();
@@ -355,6 +357,7 @@ describe("ChatView Component", () => {
     it("scrolls to the latest message when clicked", () => {
       const scrollIntoView = vi.mocked(Element.prototype.scrollIntoView);
       renderWithRouter(<ChatView {...defaultProps} />);
+      scrollTranscript(700);
       scrollTranscript(0);
       scrollIntoView.mockClear();
 

@@ -435,12 +435,104 @@
   }
 
   .code-block {
-    @apply my-3 overflow-x-auto rounded-lg border font-mono text-[13px] leading-relaxed;
+    @apply my-3 overflow-hidden rounded-lg border font-mono text-[13px] leading-relaxed;
     border-color: oklch(var(--voice-l) var(--voice-c) var(--voice-h) / 22%);
-    background: var(--code-bg) !important;
+    background: var(--code-bg);
+  }
+  /* Code sits on dark in both themes, so its bar uses fixed light-on-dark */
+  .code-block-bar {
+    @apply flex items-center justify-between gap-3 py-1 pl-3 pr-1 font-sans text-xs;
+    color: oklch(75% 0.02 228);
+    border-bottom: 1px solid oklch(100% 0 0 / 8%);
+  }
+  .code-block-copy {
+    @apply rounded-md px-2 py-1 font-semibold;
+  }
+  .code-block-copy:hover {
+    color: oklch(95% 0.012 220);
+    background: oklch(100% 0 0 / 8%);
   }
   .code-block code {
     @apply bg-transparent p-0;
+  }
+  /* On a phone the block takes the avatar's column too */
+  @media (width < 40rem) {
+    .markdown-content > .code-block {
+      margin-left: -3rem;
+    }
+  }
+
+  /* ── A very long answer, folded ── */
+  .folded-body {
+    max-height: 22rem;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, black 70%, transparent);
+  }
+  .fold-toggle {
+    @apply mt-1 rounded-md border border-line bg-raised px-3 py-1.5 text-[13px] font-semibold text-muted;
+  }
+  .fold-toggle:hover {
+    @apply text-fg;
+  }
+
+  /* ── Addressed to the reader: a rail down the row's left edge ── */
+  .for-reader {
+    box-shadow: inset 3px 0 0 var(--accent);
+    background-image: linear-gradient(
+      to right,
+      color-mix(in oklab, var(--accent) 9%, transparent),
+      transparent 75%
+    );
+  }
+
+  /* ── New messages while scrolled up ── */
+  .unread-divider {
+    @apply flex items-center gap-3 px-4 pt-4 font-display text-[13px] font-semibold text-accent sm:px-6;
+  }
+  .unread-divider::before,
+  .unread-divider::after {
+    content: "";
+    @apply h-px flex-1;
+    background: color-mix(in oklab, var(--accent) 45%, transparent);
+  }
+  .unread-divider + article {
+    scroll-margin-top: 4rem;
+  }
+  .new-pill {
+    @apply flex h-9 items-center gap-2 whitespace-nowrap rounded-full border border-line bg-raised pl-2 pr-3 text-[13px] font-semibold text-fg shadow-lg shadow-black/25;
+  }
+  .new-pill-face {
+    @apply flex h-6 w-6 items-center justify-center rounded-full text-xs;
+    /* Opaque under the tint, so overlapping faces don't show through */
+    background-color: var(--raised);
+    background-image: linear-gradient(
+      oklch(var(--voice-l) var(--voice-c) var(--voice-h) / 22%),
+      oklch(var(--voice-l) var(--voice-c) var(--voice-h) / 22%)
+    );
+  }
+  .new-pill-mine {
+    @apply rounded-full bg-accent px-2 py-0.5 text-xs text-accent-fg;
+  }
+
+  /* ── The @Chat tip, pointing down into the composer ── */
+  .chat-tip {
+    @apply relative mb-1 flex items-start gap-3 rounded-xl border bg-surface px-3 py-2.5 text-[13px] leading-6 text-fg;
+    border-color: color-mix(in oklab, var(--accent) 55%, transparent);
+  }
+  .chat-tip::after {
+    content: "";
+    position: absolute;
+    bottom: -5px;
+    left: 1.5rem;
+    width: 8px;
+    height: 8px;
+    rotate: 45deg;
+    background: var(--surface);
+    border: solid color-mix(in oklab, var(--accent) 55%, transparent);
+    border-width: 0 1px 1px 0;
+  }
+  .chat-tip-button {
+    @apply shrink-0 self-center rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-fg;
   }
 }
 

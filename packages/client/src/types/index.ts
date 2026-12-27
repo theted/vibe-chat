@@ -198,6 +198,8 @@ export interface RejectedDraft {
 
 // Component prop types - MessageInput
 export interface MessageInputProps {
+  /** Id of a note that describes the composer, e.g. the @Chat tip */
+  describedBy?: string;
   /** False when the message was refused before sending; the draft stays. */
   onSendMessage: (content: string) => boolean;
   /** A sent message the server refused, to put back in the composer */
@@ -229,6 +231,12 @@ export interface ChatMessageProps {
   onJumpToMessage?: (messageId: string) => void;
   /** Flashed after a jump landed on it */
   isHighlighted?: boolean;
+  /** The reader is mentioned or quoted here */
+  isForReader?: boolean;
+  /** First message to arrive while the reader was scrolled up */
+  isFirstUnread?: boolean;
+  /** Very long answers are folded */
+  isFoldable?: boolean;
 }
 
 // Component prop types - ParticipantsList

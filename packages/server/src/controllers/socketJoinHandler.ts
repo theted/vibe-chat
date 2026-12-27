@@ -5,9 +5,12 @@
  */
 
 import type { Socket } from "socket.io";
-import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
+import { JOIN_REFUSED_FOR_NOW, SOCKET_EVENTS } from "@ai-chat/ai-configs";
 
 import type { ConnectedUser } from "@/types.js";
+import { MAX_ROOM_SEATS_PER_ADDRESS } from "@/config/serverConfig.js";
+import { getClientIp } from "@/utils/httpUtils.js";
+import { toRateLimitKey } from "@/utils/rateLimitKey.js";
 import { warnSocketError } from "@/utils/socketErrors.js";
 import { buildRoomSnapshot } from "./roomSnapshot.js";
 import {
@@ -28,13 +31,21 @@ export const announceDeparture = (
   socket: Socket,
   { username, roomId }: ConnectedUser,
 ): void => {
+  // Sent even if another tab stays: this one may have been the one typing
+  context.io
+    .to(roomId)
+    .emit(SOCKET_EVENTS.USER_TYPING_STOP, { username, roomId });
+
+  // Still there in another tab: nobody has left
+  const isStillPresent = context.roomManager
+    .getRoomParticipants(roomId)
+    .some((p) => p.socketId !== socket.id && p.username === username);
+  if (isStillPresent) return;
+
   socket.to(roomId).emit(SOCKET_EVENTS.USER_LEFT, {
     username,
     timestamp: Date.now(),
   });
-  context.io
-    .to(roomId)
-    .emit(SOCKET_EVENTS.USER_TYPING_STOP, { username, roomId });
 };
 
 /**
@@ -120,6 +131,24 @@ const sendJoinHistory = (
 const isSocketIdRoom = (context: SocketHandlerContext, roomId: string) =>
   context.io.sockets.sockets.has(roomId);
 
+/** Whether this address already holds its share of the room's seats. */
+const hasTooManySeats = (
+  context: SocketHandlerContext,
+  socket: Socket,
+  roomId: string,
+): boolean => {
+  const address = toRateLimitKey(getClientIp(socket));
+  if (!address) return false;
+  const others = context.roomManager
+    .getRoomParticipants(roomId)
+    .filter(({ socketId }) => {
+      const other =
+        socketId !== socket.id && context.io.sockets.sockets.get?.(socketId);
+      return other && toRateLimitKey(getClientIp(other)) === address;
+    });
+  return others.length >= MAX_ROOM_SEATS_PER_ADDRESS;
+};
+
 export const handleJoinRoom = (
   context: SocketHandlerContext,
   socket: Socket,
@@ -143,6 +172,14 @@ export const handleJoinRoom = (
       const isAlreadyThere =
         previous?.roomId === roomId && previous.username === username;
       const userData = { username, joinedAt: Date.now() };
+
+      if (hasTooManySeats(context, socket, roomId)) {
+        socket.emit(SOCKET_EVENTS.ERROR, {
+          message: "Too many people from this network are in the room.",
+          code: JOIN_REFUSED_FOR_NOW,
+        });
+        return;
+      }
 
       const room = context.roomManager.joinRoom(socket.id, roomId, userData);
       if (!room) {

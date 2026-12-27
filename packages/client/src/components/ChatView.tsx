@@ -1,12 +1,16 @@
-import { useMemo, useRef } from "react";
+import { useId, useMemo, useRef } from "react";
 import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
+import { UnfoldContext } from "@/context/UnfoldContext";
 import { VoiceContext } from "@/context/VoiceContext";
+import { useChatTip } from "@/hooks/useChatTip";
 import { useModal } from "@/hooks/useModal";
 import { useQuoteReply } from "@/hooks/useQuoteReply";
 import { useRoomVoices } from "@/hooks/useRoomVoices";
 import { useChatAutoScroll } from "@/hooks/useChatAutoScroll";
 import { useScrollToBottom } from "@/hooks/useScrollToBottom";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
+import { useUnread } from "@/hooks/useUnread";
+import { messageElementId } from "@/utils/messageAnchor";
 import { toPanelAiParticipants } from "@/utils/participants";
 import {
   getPrivateRoomHues,
@@ -15,12 +19,14 @@ import {
 } from "@/utils/roomVoices";
 import AIStatusNotice from "./AIStatusNotice";
 import ChatHeader from "./ChatHeader";
+import ChatTip from "./ChatTip";
 import CircuitBackdrop from "./CircuitBackdrop";
 import GuestNotice from "./GuestNotice";
 import Icon from "./Icon";
 import LoginModal from "./LoginModal";
 import MessageInput from "./MessageInput";
 import MessageList from "./MessageList";
+import NewMessagesPill from "./NewMessagesPill";
 import ParticipantsDrawer from "./ParticipantsDrawer";
 import ParticipantsList from "./ParticipantsList";
 import PrivateChatBanner from "./PrivateChatBanner";
@@ -70,7 +76,7 @@ const ChatView = ({
   // and never saw a scroll, so "Jump to latest" never appeared.
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { showScrollButton, scrollToBottom } = useScrollToBottom(
+  const { showScrollButton, scrollToBottom, syncFollowing } = useScrollToBottom(
     messagesContainerRef,
     messagesEndRef,
   );
@@ -102,10 +108,32 @@ const ChatView = ({
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
   );
+  const chatTip = useChatTip();
+  const chatTipId = useId();
   const { replyingTo, startReply, cancelReply, sendMessage } = useQuoteReply(
     messagesById,
     onSendMessage,
   );
+  const sendAndNotice = (content: string): boolean => {
+    const isSent = sendMessage(content);
+    if (isSent) chatTip.noticeMessage(content);
+    return isSent;
+  };
+  const isChatTipShown =
+    isAuthenticated && !isPrivateChat && !chatTip.isDismissed;
+  const footerRef = useRef<HTMLElement>(null);
+  // Focus goes back to the composer, not to the top of the page
+  const dismissChatTip = () => {
+    chatTip.dismiss();
+    footerRef.current?.querySelector("textarea")?.focus();
+  };
+  const reader = isAuthenticated ? username : "";
+  const { unread, dividerId } = useUnread(messages, showScrollButton, reader);
+  const jumpToUnread = () =>
+    document
+      .getElementById(messageElementId(unread[0]?.id ?? ""))
+      // The divider above the row stays in view (scroll-margin on the row)
+      ?.scrollIntoView({ block: "start" });
   // Rejoining after a dropped connection: connected, but not back in the
   // room yet, so a message would be refused
   const isInRoom = connectionStatus.connected && !isRejoining;
@@ -178,27 +206,45 @@ const ChatView = ({
             ref={messagesContainerRef}
           >
             <div className={`${COLUMN_CLASSES} pb-6 pt-4`}>
-              <MessageList
-                messages={messages}
-                messagesById={messagesById}
-                aiParticipants={aiParticipantList}
-                participants={participants}
-                onReply={canSend ? startReply : undefined}
-              />
+              <UnfoldContext.Provider value={syncFollowing}>
+                <MessageList
+                  messages={messages}
+                  messagesById={messagesById}
+                  aiParticipants={aiParticipantList}
+                  participants={participants}
+                  onReply={canSend ? startReply : undefined}
+                  username={reader}
+                  firstUnreadId={dividerId ?? undefined}
+                  isFoldable={!isPrivateChat || privateChatAis.length > 1}
+                />
+              </UnfoldContext.Provider>
               <div ref={messagesEndRef} />
             </div>
           </div>
 
-          <footer className="relative shrink-0 px-3 pb-3 sm:px-6 sm:pb-5">
+          <footer
+            ref={footerRef}
+            className="relative shrink-0 px-3 pb-3 sm:px-6 sm:pb-5"
+          >
             {showScrollButton && (
-              <button
-                type="button"
-                className="absolute -top-12 left-1/2 z-10 flex h-9 w-9 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-raised text-muted shadow-lg shadow-black/20 transition-colors hover:text-fg animate-fade-in"
-                onClick={scrollToBottom}
-                aria-label="Jump to latest message"
-              >
-                <Icon name="arrow-down" className="h-4 w-4" />
-              </button>
+              <div className="absolute -top-12 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 animate-fade-in">
+                {unread.length > 0 && (
+                  <NewMessagesPill
+                    unread={unread}
+                    aiParticipants={aiParticipantList}
+                    username={reader}
+                    onJump={jumpToUnread}
+                  />
+                )}
+                <button
+                  type="button"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-raised text-muted shadow-lg shadow-black/20 transition-colors hover:text-fg"
+                  onClick={scrollToBottom}
+                  aria-label="Jump to latest message"
+                >
+                  <Icon name="arrow-down" className="h-4 w-4" />
+                </button>
+              </div>
             )}
 
             <div className={`${COLUMN_CLASSES} space-y-2`}>
@@ -225,8 +271,13 @@ const ChatView = ({
 
               {!isAuthenticated && <GuestNotice onJoin={login.open} />}
 
+              {isChatTipShown && (
+                <ChatTip id={chatTipId} onDismiss={dismissChatTip} />
+              )}
+
               <MessageInput
-                onSendMessage={sendMessage}
+                describedBy={isChatTipShown ? chatTipId : undefined}
+                onSendMessage={sendAndNotice}
                 restoredDraft={rejectedDraft}
                 onTypingStart={onTypingStart}
                 onTypingStop={onTypingStop}

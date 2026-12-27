@@ -8,8 +8,10 @@ import { useCallback, useMemo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import { InFenceContext, InLinkContext } from "@/context/MarkdownContext";
 import { formatMentionsForMarkdown } from "@/utils/chatMentions";
 import MarkdownCodeBlock from "./MarkdownCodeBlock";
+import MarkdownImage from "./MarkdownImage";
 import type { AiParticipant } from "@/config/aiParticipants";
 
 // gfm turns bare URLs into links; breaks keeps a typed newline as a new line
@@ -20,7 +22,10 @@ const MARKDOWN_COMPONENTS_BASE = {
   h1: ({ children }: { children?: React.ReactNode }) => <h4>{children}</h4>,
   h2: ({ children }: { children?: React.ReactNode }) => <h4>{children}</h4>,
   h3: "h3" as const,
-  pre: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  pre: ({ children }: { children?: React.ReactNode }) => (
+    <InFenceContext.Provider value={true}>{children}</InFenceContext.Provider>
+  ),
+  img: MarkdownImage,
   ul: ({ children }: { children?: React.ReactNode }) => (
     <ul className="markdown-list">{children}</ul>
   ),
@@ -34,7 +39,7 @@ const MARKDOWN_COMPONENTS_BASE = {
       rel="noopener noreferrer"
       className="markdown-link"
     >
-      {children}
+      <InLinkContext.Provider value={true}>{children}</InLinkContext.Provider>
     </a>
   ),
   table: ({ children }: { children?: React.ReactNode }) => (
