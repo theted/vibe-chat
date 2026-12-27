@@ -41,6 +41,12 @@ export const SOCKET_EVENTS = {
 } as const;
 
 /**
+ * `code` of an ERROR event that refuses a join which may well succeed a
+ * little later, so a client rejoining after a drop can try again.
+ */
+export const JOIN_REFUSED_FOR_NOW = "JOIN_REFUSED_FOR_NOW";
+
+/**
  * The server's answer to USER_MESSAGE, through the Socket.IO ack callback:
  * whether the message was posted. A refusal also comes with an ERROR event
  * carrying the reason the user is shown.

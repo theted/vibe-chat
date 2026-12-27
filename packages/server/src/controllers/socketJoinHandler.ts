@@ -5,7 +5,7 @@
  */
 
 import type { Socket } from "socket.io";
-import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
+import { JOIN_REFUSED_FOR_NOW, SOCKET_EVENTS } from "@ai-chat/ai-configs";
 
 import type { ConnectedUser } from "@/types.js";
 import { MAX_ROOM_SEATS_PER_ADDRESS } from "@/config/serverConfig.js";
@@ -31,6 +31,11 @@ export const announceDeparture = (
   socket: Socket,
   { username, roomId }: ConnectedUser,
 ): void => {
+  // Sent even if another tab stays: this one may have been the one typing
+  context.io
+    .to(roomId)
+    .emit(SOCKET_EVENTS.USER_TYPING_STOP, { username, roomId });
+
   // Still there in another tab: nobody has left
   const isStillPresent = context.roomManager
     .getRoomParticipants(roomId)
@@ -41,9 +46,6 @@ export const announceDeparture = (
     username,
     timestamp: Date.now(),
   });
-  context.io
-    .to(roomId)
-    .emit(SOCKET_EVENTS.USER_TYPING_STOP, { username, roomId });
 };
 
 /**
@@ -173,7 +175,8 @@ export const handleJoinRoom = (
 
       if (hasTooManySeats(context, socket, roomId)) {
         socket.emit(SOCKET_EVENTS.ERROR, {
-          message: "Too many tabs are open in this room from your network.",
+          message: "Too many people from this network are in the room.",
+          code: JOIN_REFUSED_FOR_NOW,
         });
         return;
       }

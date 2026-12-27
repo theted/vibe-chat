@@ -6,10 +6,15 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DEFAULT_ROOM_ID, SOCKET_EVENTS } from "@ai-chat/ai-configs";
+import {
+  DEFAULT_ROOM_ID,
+  JOIN_REFUSED_FOR_NOW,
+  SOCKET_EVENTS,
+} from "@ai-chat/ai-configs";
 import {
   ERROR_BANNER_DURATION_MS,
   MAX_LOADED_MESSAGES,
+  REJOIN_RETRY_DELAYS_MS,
 } from "@/constants/chat";
 import { CONNECTION_STATUS_EVENT } from "@/services/SocketService";
 import { useMessageDelivery } from "./useMessageDelivery";
@@ -119,6 +124,17 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   /** The room this client is in, or is on its way into. */
   const currentRoomIdRef = useRef<string>(DEFAULT_ROOM_ID);
   const isJoinPendingRef = useRef(false);
+  const joinRequestRef = useRef<Record<string, string>>({});
+  const retryCountRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelRetry = useCallback(() => {
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = null;
+  }, []);
+  const sendJoin = useCallback(() => {
+    isJoinPendingRef.current = true;
+    emit(SOCKET_EVENTS.JOIN_ROOM, joinRequestRef.current);
+  }, [emit]);
   // The composer clears on send, so a message that didn't post (refused,
   // or lost with the connection) is handed back from here
   const [rejectedDraft, setRejectedDraft] = useState<RejectedDraft | null>(
@@ -170,13 +186,18 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
   });
 
   useEffect(() => {
-    const connectionHandler = createConnectionStatusHandler({
+    const applyConnectionStatus = createConnectionStatusHandler({
       setConnectionStatus,
       setTypingUsers,
       setTypingAIs,
       isJoinedRef,
       setRejoining,
     });
+    // A dropped connection ends the wait: the reconnect joins afresh
+    const connectionHandler = (status: unknown) => {
+      if (!(status as ConnectionStatus).connected) cancelRetry();
+      applyConnectionStatus(status);
+    };
 
     const previewState = {
       setPreviewMessages,
@@ -304,8 +325,18 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
         // field re-sent the join that had just failed.
         // A refused rejoin leaves the user a guest, with the chat (and its
         // draft) still on screen, instead of waiting to rejoin forever.
+        const typedData = data as { message?: string; code?: string };
         if (isJoinPendingRef.current) {
           isJoinPendingRef.current = false;
+          const retryDelay =
+            isRejoiningRef.current && typedData?.code === JOIN_REFUSED_FOR_NOW
+              ? REJOIN_RETRY_DELAYS_MS[retryCountRef.current]
+              : undefined;
+          if (retryDelay !== undefined) {
+            retryCountRef.current += 1;
+            retryTimerRef.current = setTimeout(sendJoin, retryDelay);
+            return;
+          }
           setIsAuthLoading(false);
           if (isRejoiningRef.current) {
             setRejoining(false);
@@ -316,7 +347,6 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
             setHasSavedUsername(false);
           }
         }
-        const typedData = data as { message?: string; code?: string };
         if (typedData?.message) {
           showError(typedData.message);
           showToast(typedData.message, "error");
@@ -333,13 +363,17 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
         off(event, handler);
       });
       if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
+      cancelRetry();
     };
   }, [on, off]);
 
   // --- Outbound helpers ---
 
   /** Logging out ends the session, a pending rejoin with it. */
-  const cancelRejoin = useCallback(() => setRejoining(false), [setRejoining]);
+  const cancelRejoin = useCallback(() => {
+    cancelRetry();
+    setRejoining(false);
+  }, [cancelRetry, setRejoining]);
 
   /**
    * Ask to join a room. Only a first join covers the app with the loading
@@ -352,16 +386,18 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
       roomId = DEFAULT_ROOM_ID,
       { carryHistoryFrom }: JoinRoomOptions = {},
     ) => {
-      isJoinPendingRef.current = true;
+      cancelRetry();
+      retryCountRef.current = 0;
       currentRoomIdRef.current = roomId;
       if (!isJoinedRef.current) setIsAuthLoading(true);
-      emit(SOCKET_EVENTS.JOIN_ROOM, {
+      joinRequestRef.current = {
         username,
         roomId,
         ...(carryHistoryFrom ? { carryHistoryFrom } : {}),
-      });
+      };
+      sendJoin();
     },
-    [emit, isJoinedRef, setIsAuthLoading],
+    [cancelRetry, sendJoin, isJoinedRef, setIsAuthLoading],
   );
 
   const startTyping = useCallback(

@@ -4,7 +4,7 @@ import {
   SOCKET_EVENT_LIMIT,
   SOCKET_EVENT_WINDOW_MS,
 } from "@/config/serverConfig.js";
-import { createEventFloodGuard } from "./eventFloodGuard.js";
+import { createDropNotice, createEventFloodGuard } from "./eventFloodGuard.js";
 
 const send = (
   guard: ReturnType<typeof createEventFloodGuard>,
@@ -38,5 +38,23 @@ describe("createEventFloodGuard", () => {
     );
 
     expect(answers).toEqual([{ ok: false, code: "TOO_MANY_EVENTS" }]);
+  });
+
+  it("tells the sender why a message or a join was dropped", () => {
+    const told: unknown[] = [];
+    const guard = createEventFloodGuard(
+      () => 0,
+      createDropNotice((_event, payload) => told.push(payload)),
+    );
+    send(guard, SOCKET_EVENT_LIMIT + 5);
+    expect(told).toEqual([]);
+
+    guard(["user-message", { content: "hi" }], () => {});
+    guard(["join-room", { username: "Ada" }], () => {});
+
+    expect(told).toEqual([
+      { message: expect.any(String) },
+      { message: expect.any(String), code: "JOIN_REFUSED_FOR_NOW" },
+    ]);
   });
 });

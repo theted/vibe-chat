@@ -33,6 +33,10 @@ export const SERVER_URL = resolveServerUrl();
 export const AUTH_LOADING_TIMEOUT_MS = 5_000;
 // How long a server error stays above the composer (its toast goes sooner)
 export const ERROR_BANNER_DURATION_MS = 8_000;
+
+// Waits before asking again when a rejoin is refused for now. A dropped
+// connection keeps its seat until the server notices, about 45 seconds.
+export const REJOIN_RETRY_DELAYS_MS = [15_000, 35_000];
 // How long a sent message may wait for the server's ack before it counts as
 // lost; the server answers as soon as it has posted it
 export const MESSAGE_ACK_TIMEOUT_MS = 10_000;

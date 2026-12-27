@@ -221,7 +221,7 @@ describe("handleJoinRoom seats per network address", () => {
     await joinFrom(context, "someone-else", "198.51.100.1");
 
     expect(errorsOf(extra)).toEqual([
-      "Too many tabs are open in this room from your network.",
+      "Too many people from this network are in the room.",
     ]);
     expect(connectedUsers.has("one-more")).toBe(false);
     expect(connectedUsers.has("someone-else")).toBe(true);

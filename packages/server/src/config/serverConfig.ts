@@ -55,7 +55,7 @@ export const CHAT_ASSISTANT_MESSAGE_PRIORITY = 800;
 export const MAX_ROOM_PARTICIPANTS = 50;
 // Of those, the most one network address may hold, so a room's seats are
 // shared between networks
-export const MAX_ROOM_SEATS_PER_ADDRESS = 10;
+export const MAX_ROOM_SEATS_PER_ADDRESS = 25;
 
 // Events one socket may send per window. A person typing and switching rooms
 // stays far below this.

@@ -29,4 +29,18 @@ describe("one person with two tabs in a room", () => {
     await handleDisconnect(context, first);
     expect(eventsOf(first.relayed, SOCKET_EVENTS.USER_LEFT)).toHaveLength(1);
   });
+
+  it("clears the typing indicator when one of two tabs leaves", async () => {
+    const { context, broadcasts } = makeFakeContext();
+    const first = makeFakeSocket("tab-1");
+    const second = makeFakeSocket("tab-2");
+    await handleJoinRoom(context, first, { username: "Ada" });
+    await handleJoinRoom(context, second, { username: "Ada" });
+
+    await handleDisconnect(context, second);
+
+    expect(eventsOf(broadcasts, SOCKET_EVENTS.USER_TYPING_STOP)).toHaveLength(
+      1,
+    );
+  });
 });
