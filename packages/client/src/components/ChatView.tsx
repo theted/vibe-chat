@@ -1,5 +1,6 @@
 import { useId, useMemo, useRef } from "react";
 import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
+import { UnfoldContext } from "@/context/UnfoldContext";
 import { VoiceContext } from "@/context/VoiceContext";
 import { useChatTip } from "@/hooks/useChatTip";
 import { useModal } from "@/hooks/useModal";
@@ -75,7 +76,7 @@ const ChatView = ({
   // and never saw a scroll, so "Jump to latest" never appeared.
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { showScrollButton, scrollToBottom } = useScrollToBottom(
+  const { showScrollButton, scrollToBottom, syncFollowing } = useScrollToBottom(
     messagesContainerRef,
     messagesEndRef,
   );
@@ -205,16 +206,18 @@ const ChatView = ({
             ref={messagesContainerRef}
           >
             <div className={`${COLUMN_CLASSES} pb-6 pt-4`}>
-              <MessageList
-                messages={messages}
-                messagesById={messagesById}
-                aiParticipants={aiParticipantList}
-                participants={participants}
-                onReply={canSend ? startReply : undefined}
-                username={reader}
-                firstUnreadId={dividerId ?? undefined}
-                isFoldable={!isPrivateChat || privateChatAis.length > 1}
-              />
+              <UnfoldContext.Provider value={syncFollowing}>
+                <MessageList
+                  messages={messages}
+                  messagesById={messagesById}
+                  aiParticipants={aiParticipantList}
+                  participants={participants}
+                  onReply={canSend ? startReply : undefined}
+                  username={reader}
+                  firstUnreadId={dividerId ?? undefined}
+                  isFoldable={!isPrivateChat || privateChatAis.length > 1}
+                />
+              </UnfoldContext.Provider>
               <div ref={messagesEndRef} />
             </div>
           </div>

@@ -4,8 +4,16 @@
  * screen readers reach it); focusing something inside opens it.
  */
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { COLLAPSE_ABOVE_PX } from "@/constants/chat";
+import { UnfoldContext } from "@/context/UnfoldContext";
 
 interface CollapsibleBodyProps {
   children: ReactNode;
@@ -16,6 +24,12 @@ const CollapsibleBody = ({ children }: CollapsibleBodyProps) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const [isTall, setIsTall] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const onUnfold = useContext(UnfoldContext);
+
+  // After the commit, so the position is read with the answer at full height
+  useEffect(() => {
+    if (isOpen) onUnfold();
+  }, [isOpen, onUnfold]);
 
   // Watched, because fonts and code highlighting settle after first paint
   useEffect(() => {

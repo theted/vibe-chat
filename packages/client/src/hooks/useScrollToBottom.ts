@@ -13,6 +13,9 @@ import {
 const NEAR_BOTTOM_THRESHOLD = 100;
 const SCROLL_BUTTON_HIDE_DELAY_MS = 500;
 
+const isNearBottom = ({ scrollTop, scrollHeight, clientHeight }: HTMLElement) =>
+  scrollTop + clientHeight >= scrollHeight - NEAR_BOTTOM_THRESHOLD;
+
 export const useScrollToBottom = (
   containerRef: RefObject<HTMLDivElement | null>,
   messagesEndRef: RefObject<HTMLDivElement | null>,
@@ -20,6 +23,13 @@ export const useScrollToBottom = (
   const [showScrollButton, setShowScrollButton] = useState(false);
 
   const lastScrollTopRef = useRef(0);
+
+  // Content that grows under a still reader fires no scroll event, so whether
+  // they are still at the end has to be asked
+  const syncFollowing = useCallback(() => {
+    const container = containerRef.current;
+    if (container) setShowScrollButton(!isNearBottom(container));
+  }, [containerRef]);
 
   // Show/hide scroll button based on scroll position. Only moving up starts
   // it: a smooth scroll on its way down to a tall new message is also far
@@ -29,12 +39,10 @@ export const useScrollToBottom = (
     if (!container) return;
 
     const handleScroll = () => {
-      const { scrollTop, scrollHeight, clientHeight } = container;
-      const isNearBottom =
-        scrollTop + clientHeight >= scrollHeight - NEAR_BOTTOM_THRESHOLD;
+      const { scrollTop } = container;
       const hasMovedUp = scrollTop < lastScrollTopRef.current;
       lastScrollTopRef.current = scrollTop;
-      if (isNearBottom) setShowScrollButton(false);
+      if (isNearBottom(container)) setShowScrollButton(false);
       else if (hasMovedUp) setShowScrollButton(true);
     };
 
@@ -49,5 +57,5 @@ export const useScrollToBottom = (
     }
   }, [messagesEndRef]);
 
-  return { showScrollButton, scrollToBottom };
+  return { showScrollButton, scrollToBottom, syncFollowing };
 };

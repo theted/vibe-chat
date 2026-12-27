@@ -48,4 +48,16 @@ describe("useScrollToBottom", () => {
     scroll(600);
     expect(result.current.showScrollButton).toBe(false);
   });
+
+  it("stops following when content grows under a still reader", () => {
+    const { result, geometry, scroll } = setup();
+    scroll(600);
+
+    geometry.scrollHeight = 2000;
+    act(() => result.current.syncFollowing());
+
+    expect(result.current.showScrollButton).toBe(true);
+    scroll(1600);
+    expect(result.current.showScrollButton).toBe(false);
+  });
 });

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COLLAPSE_ABOVE_PX } from "@/constants/chat";
+import { UnfoldContext } from "@/context/UnfoldContext";
 import CollapsibleBody from "./CollapsibleBody";
 
 const withHeight = (height: number) =>
@@ -46,5 +47,20 @@ describe("CollapsibleBody", () => {
     render(<CollapsibleBody>text</CollapsibleBody>);
 
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says so once it has opened, not while folded", () => {
+    withHeight(COLLAPSE_ABOVE_PX + 1);
+    const onUnfold = vi.fn();
+    render(
+      <UnfoldContext.Provider value={onUnfold}>
+        <CollapsibleBody>text</CollapsibleBody>
+      </UnfoldContext.Provider>,
+    );
+    expect(onUnfold).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(onUnfold).toHaveBeenCalledOnce();
   });
 });
