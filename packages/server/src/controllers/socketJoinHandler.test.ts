@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 
-import { PREVIEW_ROOM_ID } from "@/config/serverConfig.js";
+import {
+  MAX_ROOM_SEATS_PER_ADDRESS,
+  PREVIEW_ROOM_ID,
+} from "@/config/serverConfig.js";
 import { handleDisconnect } from "./socketRoomHandlers.js";
 import { handleJoinRoom } from "./socketJoinHandler.js";
 import {
@@ -187,5 +190,43 @@ describe("handleDisconnect", () => {
     ]);
     expect(connectedUsers.size).toBe(0);
     expect(roomManager.getRoomParticipants("default")).toEqual([]);
+  });
+});
+
+describe("handleJoinRoom seats per network address", () => {
+  const joinFrom = async (
+    context: ReturnType<typeof makeFakeContext>["context"],
+    id: string,
+    address: string,
+  ) => {
+    const socket = makeFakeSocket(id);
+    socket.handshake.address = address;
+    (
+      context.io.sockets as unknown as { sockets: Map<string, unknown> }
+    ).sockets.set(id, socket);
+    await handleJoinRoom(context, socket, { username: id });
+    return socket;
+  };
+
+  it("caps the seats one address holds, and only that address", async () => {
+    const { context, connectedUsers } = makeFakeContext();
+    (context.io as unknown as { sockets: unknown }).sockets = {
+      sockets: new Map(),
+    };
+
+    for (let i = 0; i < MAX_ROOM_SEATS_PER_ADDRESS; i++) {
+      await joinFrom(context, `tab-${i}`, "203.0.113.7");
+    }
+    const extra = await joinFrom(context, "one-more", "203.0.113.7");
+    await joinFrom(context, "someone-else", "198.51.100.1");
+
+    expect(errorsOf(extra)).toEqual([
+      "Too many tabs are open in this room from your network.",
+    ]);
+    expect(connectedUsers.has("one-more")).toBe(false);
+    expect(connectedUsers.has("someone-else")).toBe(true);
+    // A tab already seated can still repeat its join
+    const again = await joinFrom(context, "tab-0", "203.0.113.7");
+    expect(errorsOf(again)).toEqual([]);
   });
 });

@@ -53,6 +53,9 @@ export const CLEAR_ROOM_COOLDOWN_MS = 30 * 1000;
 export const USER_MESSAGE_PRIORITY = 1000;
 export const CHAT_ASSISTANT_MESSAGE_PRIORITY = 800;
 export const MAX_ROOM_PARTICIPANTS = 50;
+// Of those, the most one network address may hold, so a room's seats are
+// shared between networks
+export const MAX_ROOM_SEATS_PER_ADDRESS = 10;
 
 // Validation limits
 export const USERNAME_MAX_LENGTH = 50;
