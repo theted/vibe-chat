@@ -13,9 +13,9 @@ const reconnectDelay = (retries: number) => Math.min(retries * 50, 500);
  * @param options.connectBudgetMs How long to keep trying for the first connection.
  * @returns A connected Redis client, or null when REDIS_URL is missing or unavailable.
  */
-export async function createRedisClient({
+export const createRedisClient = async ({
   connectBudgetMs = INITIAL_CONNECT_BUDGET_MS,
-}: { connectBudgetMs?: number } = {}): Promise<RedisClient | null> {
+}: { connectBudgetMs?: number } = {}): Promise<RedisClient | null> => {
   const redisUrl = process.env.REDIS_URL;
 
   if (!redisUrl) {
@@ -58,4 +58,4 @@ export async function createRedisClient({
     );
     return null;
   }
-}
+};

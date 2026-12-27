@@ -46,34 +46,34 @@ const ANSI = {
   ],
 };
 
-function hashString(str: string): number {
+const hashString = (str: string): number => {
   let h = 0;
   for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
   return Math.abs(h);
-}
+};
 
-function colorForName(name: string): string {
+const colorForName = (name: string): string => {
   const idx = hashString(name) % ANSI.colors.length;
   return ANSI.colors[idx];
-}
+};
 
-function sleep(ms: number): Promise<void> {
+const sleep = (ms: number): Promise<void> => {
   return new Promise((res) => setTimeout(res, ms));
-}
+};
 
-async function typeOut(text: string): Promise<void> {
+const typeOut = async (text: string): Promise<void> => {
   for (let i = 0; i < text.length; i++) {
     process.stdout.write(text[i]);
     await sleep(TYPING_DELAY_MS);
   }
-}
+};
 
-function fmtHeader(name: string, color: string): string {
+const fmtHeader = (name: string, color: string): string => {
   // Only the bracketed name is colored
   return `${color}[${name}]${ANSI.reset} `;
-}
+};
 
-function loadConversation(filePath: string): ConversationFile {
+const loadConversation = (filePath: string): ConversationFile => {
   const data = JSON.parse(
     fs.readFileSync(filePath, "utf8"),
   ) as Partial<ConversationFile>;
@@ -84,9 +84,9 @@ function loadConversation(filePath: string): ConversationFile {
     topic: typeof data.topic === "string" ? data.topic : undefined,
     messages: data.messages as ConversationMessage[],
   };
-}
+};
 
-async function playConversation(filePath: string) {
+const playConversation = async (filePath: string) => {
   // Load file
   const { topic, messages } = loadConversation(filePath);
 
@@ -113,9 +113,9 @@ async function playConversation(filePath: string) {
   }
 
   console.log("\nPlayback finished.\n");
-}
+};
 
-async function main(): Promise<void> {
+const main = async (): Promise<void> => {
   const fileArg = process.argv[2];
   if (!fileArg) {
     console.error("Usage: bun dist/play.js <path-to-conversation.json>");
@@ -135,6 +135,6 @@ async function main(): Promise<void> {
     console.error(`Playback error: ${message}`);
     process.exit(1);
   }
-}
+};
 
 main();
