@@ -16,9 +16,9 @@ const ANIMATION_DURATION_MS = 200;
 /**
  * Manages modal visibility with exit animation delay and Escape key dismissal.
  */
-export const useModal = (initialOpen = false): UseModalReturn => {
-  const [isOpen, setIsOpen] = useState(initialOpen);
-  const [isVisible, setIsVisible] = useState(initialOpen);
+export const useModal = (): UseModalReturn => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
 
   // Delay hiding until exit animation completes
   useEffect(() => {
