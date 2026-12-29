@@ -193,6 +193,24 @@ describe("continue", () => {
     });
   });
 
+  it("keeps a group chat's failed calls from the models", async () => {
+    const { messages } = GROUP_CHAT;
+    sandbox.writeConversation("group.json", {
+      ...GROUP_CHAT,
+      messages: [{ ...messages[0], content: "Error: overloaded" }, messages[1]],
+    });
+    const { calls, saved } = await sandbox.run(["continue", "group.json", "1"]);
+
+    expect(calls[0].messages.map(({ content }) => content).join()).not.toMatch(
+      "overloaded",
+    );
+    expect(contents(saved[0].messages)).toEqual([
+      "Error: overloaded",
+      "Spaces.",
+      "Reply 1.",
+    ]);
+  });
+
   it.each([
     ["a missing file", undefined, "Conversation file not found"],
     [

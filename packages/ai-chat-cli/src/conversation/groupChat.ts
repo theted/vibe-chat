@@ -25,6 +25,8 @@ import { printAndSave } from "./savedConversation.js";
 import { buildMessages } from "./transcript.js";
 
 const PROMPT_LABEL = "Prompt";
+/** Marks a failed call among the replies, in saved files too. */
+const FAILED_CALL_PREFIX = "Error: ";
 
 interface GroupChat {
   topic: string;
@@ -74,7 +76,10 @@ const collectReplies = async (
   );
   const prompt = createOpening(topic, replies);
   /** What the models read: the prompt, then only replies. */
-  const transcript: ConversationEntry[] = [prompt, ...replies];
+  const transcript: ConversationEntry[] = [
+    prompt,
+    ...replies.filter(({ content }) => !content.startsWith(FAILED_CALL_PREFIX)),
+  ];
 
   if (previousReplies) {
     console.log(
@@ -107,7 +112,9 @@ const collectReplies = async (
     } catch (error) {
       const message = getErrorMessage(error);
       console.error(`Error with ${next.provider.name}: ${message}`);
-      replies.push(createEntry("assistant", `Error: ${message}`, from));
+      replies.push(
+        createEntry("assistant", `${FAILED_CALL_PREFIX}${message}`, from),
+      );
     }
   }
   return replies;
