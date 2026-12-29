@@ -10,7 +10,7 @@ import { isAddressedTo } from "@/utils/addressed";
 import { getMentionableUsernames } from "@/utils/mentionablePeople";
 import { isContinuation } from "@/utils/messageGrouping";
 import ChatMessage from "./ChatMessage";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { Message, Participant } from "@/types";
 
 interface MessageListProps {

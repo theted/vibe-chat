@@ -13,7 +13,7 @@ import {
 } from "@/utils/participants";
 import Icon from "./Icon";
 import ProviderModels from "./ProviderModels";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { PrivateRoster } from "@/types";
 
 interface AIParticipantsSectionProps {

@@ -19,7 +19,7 @@ import {
   METRICS_REFRESH_INTERVAL_MS,
 } from "@/config/dashboard";
 import type { ConnectionStatus, DashboardMetrics } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 export const useDashboardMetrics = () => {
   const [metrics, setMetrics] = useState<DashboardMetrics>(INITIAL_METRICS);

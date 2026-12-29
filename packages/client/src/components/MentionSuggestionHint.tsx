@@ -9,8 +9,7 @@ import {
   getDraftMentionSuggestions,
   getMentionHandles,
 } from "@/utils/mentionSuggestions";
-import type { MentionSuggestion } from "@ai-chat/ai-configs";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant, MentionSuggestion } from "@ai-chat/ai-configs";
 
 interface MentionSuggestionHintProps {
   draft: string;

@@ -3,7 +3,7 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { BrowserRouter } from "react-router-dom";
 import ChatView from "./ChatView";
 import type { ReactNode } from "react";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 const { mockDefaultAiParticipants } = vi.hoisted(() => ({
   mockDefaultAiParticipants: Array.from({ length: 11 }, (_, index) => ({
@@ -80,7 +80,8 @@ vi.mock("./ParticipantsList", () => ({
   ),
 }));
 
-vi.mock("@/config/aiParticipants", () => ({
+vi.mock("@ai-chat/ai-configs", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   DEFAULT_AI_PARTICIPANTS: mockDefaultAiParticipants,
 }));
 

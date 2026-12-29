@@ -4,7 +4,7 @@
  */
 
 import { findMentionMatches } from "@/utils/mentions";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 // Fenced blocks and inline code spans. A mention inside one is already code
 // (an inline `@Theted` chips on its own); wrapping it again would put stray

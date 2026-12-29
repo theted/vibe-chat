@@ -22,7 +22,7 @@ import {
 } from "@/utils/messageSender";
 import { getModelVoiceKey, getVoiceHue } from "@/utils/voice";
 import type { Message } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 interface RoomSpeaker {
   voiceKey: string;

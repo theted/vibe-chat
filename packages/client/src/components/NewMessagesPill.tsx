@@ -8,7 +8,7 @@ import { useVoiceStyle } from "@/context/VoiceContext";
 import { useAIMetadata } from "@/hooks/useAIMetadata";
 import { isAddressedTo } from "@/utils/addressed";
 import { messageElementId } from "@/utils/messageAnchor";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { Message } from "@/types";
 
 const MAX_FACES = 3;

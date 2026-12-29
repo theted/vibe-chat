@@ -5,7 +5,7 @@
  */
 
 import { DEFAULT_ROOM_ID } from "@ai-chat/ai-configs";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type {
   AIStatus,
   ConnectionStatus,

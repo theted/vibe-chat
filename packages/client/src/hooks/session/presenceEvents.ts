@@ -7,7 +7,7 @@
 
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 import { normalizeAliasKey, resolveEmoji } from "@/utils/ai";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { TypingAI, TypingUser } from "@/types";
 import {
   isForAnotherRoom,

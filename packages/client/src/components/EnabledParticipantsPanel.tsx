@@ -4,7 +4,7 @@
 
 import { DASHBOARD_STYLES } from "@/config/dashboard";
 import { getModelVoiceKey, voiceStyleFor } from "@/utils/voice";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 interface EnabledParticipantsPanelProps {
   activeModels: AiParticipant[];

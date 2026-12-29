@@ -4,7 +4,7 @@
  */
 
 import { useMemo, type FormEvent } from "react";
-import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
+import { DEFAULT_AI_PARTICIPANTS } from "@ai-chat/ai-configs";
 import { UnfoldContext } from "@/context/UnfoldContext";
 import { VoiceContext } from "@/context/VoiceContext";
 import { useModal } from "@/hooks/useModal";
@@ -28,7 +28,7 @@ import SettingsModal from "./SettingsModal";
 import TypingIndicator from "./TypingIndicator";
 import { useRoomColours } from "./useRoomColours";
 import { useTranscriptScroll } from "./useTranscriptScroll";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type {
   AIStatus,
   ConnectionStatus,

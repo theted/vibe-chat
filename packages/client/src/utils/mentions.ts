@@ -5,18 +5,18 @@
  */
 import {
   AI_MENTION_MAPPINGS,
+  DEFAULT_AI_PARTICIPANTS,
   findMentionTokens,
   resolveMentionTarget,
   toMentionHandle,
 } from "@ai-chat/ai-configs";
-import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
 import {
   CHAT_ASSISTANT_MENTION,
   CHAT_ASSISTANT_MENTION_ID,
 } from "@/config/chatAssistantMention";
 import { normalizeAliasKey } from "@/utils/ai";
 import { getModelVoiceKey } from "@/utils/voice";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 // A mention ends where its handle can't go on: handles are made of letters,
 // digits, "_" and "-", so anything else (punctuation, markdown "**", an em

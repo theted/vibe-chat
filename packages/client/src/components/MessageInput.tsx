@@ -34,7 +34,7 @@ import {
   type MentionSuggestion,
 } from "@ai-chat/ai-configs";
 import type { SlashCommandName } from "@/config/slashCommands";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { Message, RejectedDraft } from "@/types";
 
 // The countdown shows for the last stretch before the server's limit

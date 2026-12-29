@@ -11,7 +11,7 @@ import {
   getVoiceKey,
 } from "@/utils/messageSender";
 import type { Message } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 export const useAIMetadata = (
   message: Message,

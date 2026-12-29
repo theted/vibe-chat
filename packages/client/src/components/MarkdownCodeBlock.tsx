@@ -9,7 +9,7 @@ import { InFenceContext } from "@/context/MarkdownContext";
 import CodeBlock from "./CodeBlock";
 import MentionChip from "./MentionChip";
 import { findMentionMatches } from "@/utils/mentions";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 const BARE_HANDLE_PATTERN = /^@[\w.-]+$/;
 

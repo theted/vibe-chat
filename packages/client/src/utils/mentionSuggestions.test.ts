@@ -4,7 +4,7 @@ import {
   getDraftMentionSuggestions,
   getMentionHandles,
 } from "./mentionSuggestions";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 const AIS: AiParticipant[] = [
   {

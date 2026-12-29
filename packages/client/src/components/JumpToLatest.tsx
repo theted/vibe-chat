@@ -5,7 +5,7 @@
 
 import Icon from "./Icon";
 import NewMessagesPill from "./NewMessagesPill";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { Message } from "@/types";
 
 interface JumpToLatestProps {

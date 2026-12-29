@@ -15,7 +15,7 @@ import {
   type SessionState,
 } from "@/hooks/session/sessionState";
 import { CONNECTION_STATUS_EVENT } from "@/services/SocketService";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { Message } from "@/types";
 
 export const PRIVATE_ROOM = "private:ada:MODEL";

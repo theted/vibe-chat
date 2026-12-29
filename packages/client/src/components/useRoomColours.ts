@@ -11,7 +11,7 @@ import {
   getRoomHues,
   roomHueStyle,
 } from "@/utils/roomVoices";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { Message } from "@/types";
 
 export const useRoomColours = (

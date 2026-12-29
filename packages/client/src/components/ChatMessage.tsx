@@ -17,7 +17,7 @@ import MessageMarkdown from "./MessageMarkdown";
 import ReplyQuote from "./ReplyQuote";
 import SystemMessage from "./SystemMessage";
 import type { Message } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 interface ChatMessageProps {
   message: Message;

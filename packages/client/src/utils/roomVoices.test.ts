@@ -8,7 +8,7 @@ import {
 } from "./roomVoices";
 import { getVoiceHue, resolveVoiceHues } from "./voice";
 import type { Message } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 let nextId = 0;
 const aiMessage = (aiId: string): Message => ({

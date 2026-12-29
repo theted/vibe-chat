@@ -17,7 +17,7 @@ import {
 } from "@ai-chat/ai-configs";
 import { normalizeAliasKey } from "@/utils/ai";
 import { PRIVATE_CONVERSATIONS_ENABLED } from "@/constants/chat";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { PrivateRoster, RoomInfo } from "@/types";
 
 interface UsePrivateConversationOptions {

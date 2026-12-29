@@ -13,7 +13,7 @@ import {
 } from "@ai-chat/ai-configs";
 import { MAX_LOADED_MESSAGES } from "@/constants/chat";
 import { CONNECTION_STATUS_EVENT } from "@/services/SocketService";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type {
   AIStatus,
   ConnectionStatus,

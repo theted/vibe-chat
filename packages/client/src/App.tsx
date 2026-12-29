@@ -7,7 +7,7 @@ import ChatView from "./components/ChatView";
 import LoadingOverlay from "./components/LoadingOverlay";
 import PromptViewerModal from "./components/PromptViewerModal";
 import ToastContainer from "./components/ToastContainer";
-import type { AiParticipant } from "./config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import { SERVER_URL } from "./constants/chat";
 import { useChatSession } from "./hooks/useChatSession";
 import { usePrivateConversation } from "./hooks/usePrivateConversation";

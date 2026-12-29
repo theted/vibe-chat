@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 import { useVoiceStyle } from "@/context/VoiceContext";
 import { resolveMentionVoiceKey } from "@/utils/mentions";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 interface MentionChipProps {
   text: string;

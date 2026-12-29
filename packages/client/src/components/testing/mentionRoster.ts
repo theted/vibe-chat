@@ -1,7 +1,6 @@
 /**
- * A tiny roster standing in for "@/config/aiParticipants", so mention tests
- * don't depend on which models are active today:
- * vi.mock("@/config/aiParticipants", () => import("./testing/mentionRoster"))
+ * A tiny roster to spread over a mock of "@ai-chat/ai-configs", so mention
+ * tests don't depend on which models are active today.
  */
 
 import type { AiParticipant } from "@ai-chat/ai-configs";

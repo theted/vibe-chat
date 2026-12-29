@@ -3,7 +3,7 @@ import type { ChatOrchestrator } from "@ai-chat/core";
 
 import { CHAT_ASSISTANT_BUSY_NOTICE } from "@/config/serverConfig.js";
 import type { ChatAssistantService } from "@/services/ChatAssistantService.js";
-import type { ChatAssistantResponseOptions } from "@/services/chatAssistantTypes.js";
+import type { ChatAssistantResponseOptions } from "@/services/chatAssistantResponse.js";
 import type { ChatMessage } from "@/types.js";
 import { ChatAssistantHandler } from "./ChatAssistantHandler.js";
 import { makeFakeIo, stub } from "./socketTestUtils.js";

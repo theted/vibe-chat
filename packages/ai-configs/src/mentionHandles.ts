@@ -14,9 +14,9 @@ import { isKnownMentionAlias, resolveMentionTarget } from "./lookups.js";
 import { findMentionTokens } from "./mentionTokens.js";
 
 /** Below this many letters/digits a token is too short to guess from. */
-export const MENTION_SUGGESTION_MIN_KEY_LENGTH = 4;
+const MENTION_SUGGESTION_MIN_KEY_LENGTH = 4;
 /** Keys at least this long may be off by two edits; shorter ones by one. */
-export const MENTION_SUGGESTION_LONG_KEY_LENGTH = 8;
+const MENTION_SUGGESTION_LONG_KEY_LENGTH = 8;
 const SHORT_KEY_MAX_EDITS = 1;
 const LONG_KEY_MAX_EDITS = 2;
 

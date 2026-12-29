@@ -7,7 +7,7 @@ import ParticipantsList, {
   type ParticipantsListProps,
 } from "./ParticipantsList";
 import { MODAL_BACKDROP_CLASSES } from "@/constants/modalStyles";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 interface ParticipantsDrawerProps extends Omit<
   ParticipantsListProps,

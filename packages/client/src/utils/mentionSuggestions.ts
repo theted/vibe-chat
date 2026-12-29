@@ -6,12 +6,12 @@
 
 import {
   findMentionSuggestions,
+  getActiveParticipants,
   replaceMentions,
   toMentionHandle,
   type MentionSuggestion,
 } from "@ai-chat/ai-configs";
-import { getActiveParticipants } from "@/config/aiParticipants";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 // A token touching the end of the draft is still being typed (the @ picker
 // is helping with it), so it isn't judged yet

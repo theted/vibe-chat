@@ -10,7 +10,7 @@ import { act, render, screen } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, vi } from "vitest";
 import type ChatView from "@/components/ChatView";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import { STORAGE_KEYS } from "@/constants/storage";
 import type { Message, Toast } from "@/types";
 

@@ -40,7 +40,10 @@ vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("@/config/aiParticipants", () => import("./testing/mentionRoster"));
+vi.mock("@ai-chat/ai-configs", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("./testing/mentionRoster")),
+}));
 
 describe("AISelectionDialog", () => {
   const defaultProps = {

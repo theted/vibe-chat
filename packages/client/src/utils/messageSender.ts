@@ -7,7 +7,7 @@
 import { normalizeAliasKey, resolveEmoji } from "@/utils/ai";
 import { getModelVoiceKey } from "@/utils/voice";
 import type { Message } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 const DEFAULT_AI_DISPLAY_NAME = "AI Assistant";
 

@@ -6,7 +6,7 @@
 import { useVoiceStyle } from "@/context/VoiceContext";
 import { getMessageVoiceKey } from "@/utils/messageSender";
 import Icon from "./Icon";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { Message } from "@/types";
 
 interface ReplyingToBarProps {

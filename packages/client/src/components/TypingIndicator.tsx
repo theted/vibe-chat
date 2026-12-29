@@ -11,7 +11,7 @@ import { findTypingAiParticipant } from "@/utils/participants";
 import { getModelVoiceKey, voiceStyle } from "@/utils/voice";
 import Spinner from "./Spinner";
 import type { TypingAI, TypingUser } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 interface TypingIndicatorProps {
   typingUsers?: TypingUser[];

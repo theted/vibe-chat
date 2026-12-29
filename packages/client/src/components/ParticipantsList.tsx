@@ -9,7 +9,7 @@ import UserParticipantsSection from "./UserParticipantsSection";
 import AIParticipantsSection from "./AIParticipantsSection";
 import CloseButton from "./CloseButton";
 import type { Participant, PrivateRoster, TypingAI, TypingUser } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 export interface ParticipantsListProps {
   participants?: Participant[];

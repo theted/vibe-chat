@@ -5,7 +5,7 @@
 import { getModelSelection } from "@/utils/privateChat";
 import { getModelVoiceKey } from "@/utils/voice";
 import ModelRow from "./ModelRow";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { PrivateRoster } from "@/types";
 import type { NormalizedAiParticipant } from "@/utils/participants";
 

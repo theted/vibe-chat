@@ -8,7 +8,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MessageInput from "./MessageInput";
 
-vi.mock("@/config/aiParticipants", () => import("./testing/mentionRoster"));
+vi.mock("@ai-chat/ai-configs", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("./testing/mentionRoster")),
+}));
 
 describe("MessageInput @mention picking", () => {
   const onSendMessage = vi.fn();

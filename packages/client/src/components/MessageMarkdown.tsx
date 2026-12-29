@@ -13,7 +13,7 @@ import { formatMentionsForMarkdown } from "@/utils/chatMentions";
 import MarkdownCodeBlock from "./MarkdownCodeBlock";
 import MarkdownImage from "./MarkdownImage";
 import MarkdownLink from "./MarkdownLink";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 // gfm turns bare URLs into links; breaks keeps a typed newline as a new line
 // instead of folding it into the paragraph, as people expect in a chat box

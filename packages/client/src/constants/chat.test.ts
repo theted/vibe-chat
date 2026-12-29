@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { AI_EMOJI_LOOKUP, AI_MENTION_MAPPINGS } from "@ai-chat/ai-configs";
-import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
+import {
+  AI_EMOJI_LOOKUP,
+  AI_MENTION_MAPPINGS,
+  DEFAULT_AI_PARTICIPANTS,
+} from "@ai-chat/ai-configs";
 import { SERVER_URL } from "./chat.ts";
 
 const resolveParticipantEmoji = (alias: string): string => {
