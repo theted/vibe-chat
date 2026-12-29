@@ -76,6 +76,50 @@ const makeContext = (
   return { context, created, comments };
 };
 
+describe("hourly limits across questions", () => {
+  const lastSlot = () => new IssueLimiter([{ windowMs: HOUR_MS, maxCount: 1 }]);
+
+  test("two questions filing at once can't overshoot", async () => {
+    const limiter = lastSlot();
+    const first = makeContext({ limiter });
+    const second = makeContext({ limiter });
+
+    const results = await Promise.all([
+      runCreateIssue(input, first.context),
+      runCreateIssue(input, second.context),
+    ]);
+
+    expect(results.map(({ isError }) => isError)).toEqual([false, true]);
+    expect(first.created.length + second.created.length).toBe(1);
+  });
+
+  test("two questions commenting at once can't overshoot", async () => {
+    const commentLimiter = lastSlot();
+    const first = makeContext({ commentLimiter });
+    const second = makeContext({ commentLimiter });
+    const comment = { issue_number: 42, comment: "More detail." };
+
+    await Promise.all([
+      runAddIssueComment(comment, first.context),
+      runAddIssueComment(comment, second.context),
+    ]);
+
+    expect(first.comments.length + second.comments.length).toBe(1);
+  });
+
+  test("a refused comment gives its slot back", async () => {
+    const commentLimiter = lastSlot();
+    const { context } = makeContext(
+      { commentLimiter },
+      { ...chatIssue, state: "closed" },
+    );
+
+    await runAddIssueComment({ issue_number: 42, comment: "x" }, context);
+
+    expect(commentLimiter.check()).toBeNull();
+  });
+});
+
 describe("create_github_issue", () => {
   test("files with the app's labels and reports the link", async () => {
     const { context, created } = makeContext();

@@ -42,4 +42,17 @@ export class IssueLimiter {
       now,
     ];
   }
+
+  /**
+   * Takes a slot before the request goes out, so another question can't pass
+   * check() while it is in flight. Returns how to give it back if nothing got
+   * posted.
+   */
+  reserve(now = Date.now()): () => void {
+    this.record(now);
+    return () => {
+      const index = this.filedAt.lastIndexOf(now);
+      this.filedAt = this.filedAt.filter((_, position) => position !== index);
+    };
+  }
 }

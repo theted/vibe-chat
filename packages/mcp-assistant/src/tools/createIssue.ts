@@ -116,12 +116,17 @@ export const createIssueTool = ({
     const spec = readIssueSpec(input);
     if (typeof spec === "string") return fail(spec);
 
-    const issue = await client.create({
-      title: spec.title,
-      body: formatIssueBody(spec, { ...origin, filedAt: new Date() }),
-      labels: [FROM_CHAT_LABEL, ISSUE_KIND_LABELS[spec.kind]],
-    });
-    limiter.record();
+    const release = limiter.reserve();
+    const issue = await client
+      .create({
+        title: spec.title,
+        body: formatIssueBody(spec, { ...origin, filedAt: new Date() }),
+        labels: [FROM_CHAT_LABEL, ISSUE_KIND_LABELS[spec.kind]],
+      })
+      .catch((error: unknown) => {
+        release();
+        throw error;
+      });
     filed.push(issue);
     console.info(
       `[ChatAgent] Filed issue #${issue.number} "${issue.title}" for ${origin.requesterType} "${origin.requestedBy}"`,

@@ -2,7 +2,7 @@ import {
   FROM_CHAT_LABEL,
   MAX_COMMENTS_PER_QUESTION,
 } from "../github/constants.js";
-import type { IssueDetails } from "../github/githubIssues.js";
+import type { IssueDetails, PostedComment } from "../github/githubIssues.js";
 import { formatCommentBody } from "../github/issueFormat.js";
 import {
   type AgentTool,
@@ -81,14 +81,23 @@ export const addIssueCommentTool = ({
     if (!issueNumber) return fail("`issue_number` must be a positive integer.");
     if (!text) return fail("A comment needs non-empty `comment` text.");
 
-    const refusal = commentRefusal(await client.get(issueNumber));
-    if (refusal) return fail(refusal);
-
-    const posted = await client.comment(
-      issueNumber,
-      formatCommentBody(text, { ...origin, filedAt: new Date() }),
-    );
-    commentLimiter.record();
+    // Reserved before the first await, released if nothing gets posted
+    const release = commentLimiter.reserve();
+    let posted: PostedComment;
+    try {
+      const refusal = commentRefusal(await client.get(issueNumber));
+      if (refusal) {
+        release();
+        return fail(refusal);
+      }
+      posted = await client.comment(
+        issueNumber,
+        formatCommentBody(text, { ...origin, filedAt: new Date() }),
+      );
+    } catch (error) {
+      release();
+      throw error;
+    }
     commented.push(posted);
     console.info(
       `[ChatAgent] Commented on issue #${issueNumber} for ${origin.requesterType} "${origin.requestedBy}"`,
