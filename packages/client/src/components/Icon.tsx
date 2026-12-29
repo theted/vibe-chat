@@ -1,5 +1,5 @@
 /**
- * Icon - one of the outline glyphs in config/iconPaths, in the text colour
+ * Icon - one of the line-drawn glyphs in config/iconPaths, in the text colour
  * and sized by its class.
  */
 

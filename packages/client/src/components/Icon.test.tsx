@@ -15,7 +15,7 @@ describe("Icon", () => {
     expect(drawn.length).toBeGreaterThan(0);
   });
 
-  it("is an outline in the text colour", () => {
+  it("is line-drawn in the text colour", () => {
     const { container } = render(<Icon name="chat" />);
 
     const svg = container.querySelector("svg");
