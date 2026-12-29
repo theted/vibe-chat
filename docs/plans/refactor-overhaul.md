@@ -110,12 +110,42 @@ tests were deleted).
   - 11: `OPENAI_MODEL_ALLOWLIST` is removed.
   - 12: `participants/<provider>.ts` plus `participants/order.ts`.
   - 13: the localStorage transcript cache is removed (UI-15).
-- **Next:** the rest of phases 8 and 9: `strategyUtils.ts`, the client
-  session reducer, the `constants.ts` prompt copy, and an audit of the CLI
-  adapter and tooling. Open owner items that the table does not cover:
-  DATA-2 (`ZAI_ZAI_DEFAULT` duplicates GLM 5.2), DATA-3 (lookups that point
-  at parked models), DATA-6 (Grok's provider label), ORCH-13 and SRV-20
-  (design).
+- **Next:** see the 2026-12-29 round below. Open owner items that the table
+  does not cover: DATA-2 (`ZAI_ZAI_DEFAULT` duplicates GLM 5.2), DATA-3
+  (lookups that point at parked models), DATA-6 (Grok's provider label),
+  ORCH-13 and SRV-20 (design).
+
+## Round of 2026-12-29 (branch `oc/modernize`)
+
+Finishes phases 8 and 9: `strategyUtils.ts` and `stringUtils.ts` are gone,
+the client session is one store with pure reducers, prompt copy moved to
+`prompts.ts`, and the CLI, code-agent and tooling are audited and
+simplified. TypeScript is strict in every package, and `bun run typecheck`
+covers tests and scripts.
+
+Found and left, most useful first:
+
+- `start.sh` runs `down --volumes` on every start, production mode included,
+  which wipes Redis, Chroma and the code-agent clone. It also refuses a
+  `.env` that only has an OpenRouter key.
+- `setup.sh` runs compose without the base file and fails.
+- `RedisClient` logs `REDIS_URL` with any password in it.
+- code-agent `workspace.ts`: a failed fetch fails every read tool, and one at
+  startup exits the service. It could serve the copy it has.
+- `socketMessageHandlers.ts`: a resend is acknowledged while the original
+  still waits on its rate limit, and may then be refused.
+- `MessageHistoryService.ts`: two tabs that carry history into the same room
+  can duplicate the transcript, and history without Redis loses `replyTo`.
+- `MessageBroker`'s 10 ms delay can post a reply right after `/clear`.
+- `ChatOrchestrator` emits streak and unanswered events unguarded: a listener
+  that throws would lose a message or crash. None throws today.
+- mcp-assistant `chunkContent.ts`: `endLine` is one too high when a chunk ends on a
+  newline. Fixing it needs an `INDEX_FORMAT_VERSION` bump, a paid re-index.
+- code-agent `listFiles.ts`: a file given as the folder returns a blank entry,
+  and lists over 300 are cut without saying so. mcp-assistant `browse.ts`: a
+  body timeout reads as "failed unexpectedly".
+- CLI: flags after positional arguments end up in the topic, and resuming a
+  saved conversation picks the wrong next speaker after a skipped reply.
 
 ## Where things stand
 
@@ -133,7 +163,7 @@ tests were deleted).
     other branches. The main checkout lints clean.
 - **Audited:** core orchestrator, core services and provider config,
   `ai-configs`, server, client.
-- **Not audited:** `ai-chat-cli`, `mcp-assistant`, `code-agent`, and repo
+- **Not audited then:** `ai-chat-cli`, `mcp-assistant`, `code-agent`, and repo
   tooling. See [Not yet audited](#not-yet-audited).
 - **Line numbers** in this document refer to `9d507d5`. Re-locate by symbol
   name once files start changing.
@@ -983,6 +1013,8 @@ second hook listening to the same event silently replaces the first; and
 ---
 
 ## Not yet audited
+
+Done in the round of 2026-12-29; kept for what the audit was asked to look at.
 
 `packages/ai-chat-cli`, `packages/mcp-assistant`, `packages/code-agent` (check
 `git ls-files packages/code-agent` first; it may hold no tracked source), and
