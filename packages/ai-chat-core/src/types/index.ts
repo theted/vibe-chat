@@ -36,10 +36,6 @@ export interface ServiceInitOptions {
   validateOnInit?: boolean;
 }
 
-export interface ChatFormattingOptions {
-  includeSystem?: boolean;
-}
-
 /** A message in the OpenAI format. */
 export interface OpenAIMessage {
   role: "user" | "assistant" | "system";

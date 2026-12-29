@@ -150,30 +150,3 @@ export type ActiveAIParticipant = {
   provider?: string;
   status: "active" | "inactive";
 };
-
-// Socket event payload types
-
-type ChatAssistantOrigin = {
-  type?: "user" | "ai" | string;
-  sender?: string;
-  username?: string;
-  aiId?: string;
-  isInternalResponder?: boolean;
-};
-
-export type TriggerChatAssistantPayload = {
-  roomId: string;
-  content: string;
-  origin?: ChatAssistantOrigin;
-};
-
-export type UserMessagePayload = {
-  content?: string;
-  /** The message this one quote-replies to. */
-  replyToMessageId?: string;
-  /**
-   * The client's id for this message, the same on a resend, so a resend of
-   * one already posted is dropped. Optional: older clients send none.
-   */
-  clientMessageId?: string;
-};

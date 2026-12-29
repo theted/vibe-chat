@@ -14,14 +14,6 @@ interface ConversationData {
 }
 
 /**
- * Ensure the conversations directory exists
- * @param dirPath - The directory path
- */
-export const ensureDirectoryExists = (dirPath: string): void => {
-  if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
-};
-
-/**
  * Save a conversation to a file
  * @param conversationHistory - The conversation history
  * @param topic - The conversation topic or initial message
