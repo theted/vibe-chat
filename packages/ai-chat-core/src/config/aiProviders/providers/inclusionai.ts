@@ -9,17 +9,19 @@ import type { AIProvider } from "@/types/index.js";
 export const INCLUSIONAI: AIProvider = {
   name: "InclusionAI",
   models: {
-    LING_3_2_FLASH: {
-      id: "inclusionai/ling-3.2-flash",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    // Listed first so it is the default since 2026-12-29, when 3.2 Flash was parked.
     LING_3_2_AIR: {
       id: "inclusionai/ling-3.2-air",
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
-    // Released 2026-10-02 and currently free on OpenRouter; listed first so it is the default.
+    // Participant parked 2026-12-29: OpenRouter retires it on 2027-01-04.
+    LING_3_2_FLASH: {
+      id: "inclusionai/ling-3.2-flash",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
+    // Released 2026-10-02.
     LING_3_1_FLASH: {
       id: "inclusionai/ling-3.1-flash",
       maxTokens: DEFAULT_MAX_TOKENS,
@@ -31,6 +33,7 @@ export const INCLUSIONAI: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Participant parked 2026-12-29: OpenRouter no longer serves it (404).
     LING_3_0_FLASH: {
       id: "inclusionai/ling-3.0-flash",
       maxTokens: DEFAULT_MAX_TOKENS,

@@ -52,6 +52,10 @@ import { POOLSIDE } from "./providers/poolside.js";
 import { GPT_OSS } from "./providers/gptoss.js";
 import { PRIME_INTELLECT } from "./providers/primeintellect.js";
 import { SUBQUADRATIC } from "./providers/subquadratic.js";
+import { REFLECTION } from "./providers/reflection.js";
+import { KT } from "./providers/kt.js";
+import { MOTIF } from "./providers/motif.js";
+import { RICURSIVE } from "./providers/ricursive.js";
 
 export const AI_PROVIDERS = {
   COHERE,
@@ -100,6 +104,10 @@ export const AI_PROVIDERS = {
   PRIME_INTELLECT,
   SUBQUADRATIC,
   GPT_OSS,
+  REFLECTION,
+  KT,
+  MOTIF,
+  RICURSIVE,
 } as const;
 
 export type ProviderKey = keyof typeof AI_PROVIDERS;

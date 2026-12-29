@@ -1,12 +1,13 @@
 import type { AiParticipant } from "../types.js";
 
 export const THINKING_MACHINES_PARTICIPANTS: AiParticipant[] = [
+  // Parked 2026-12-29: OpenRouter no longer serves it (requests 404)
   {
     id: "THINKING_MACHINES_INKLING_SMALL",
     name: "Inkling Small",
     alias: "inkling-small",
     provider: "Thinking Machines",
-    status: "active",
+    status: "inactive",
     emoji: "🆕",
   },
   {

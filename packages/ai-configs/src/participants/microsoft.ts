@@ -11,12 +11,13 @@ export const MICROSOFT_PARTICIPANTS: AiParticipant[] = [
     status: "inactive",
     emoji: "🧙‍♂️",
   },
+  // Parked 2026-12-29: OpenRouter retires it on 2026-12-31
   {
     id: "MICROSOFT_PHI_4",
     name: "Phi-4",
     alias: "phi-4",
     provider: "Microsoft AI",
-    status: "active",
+    status: "inactive",
     emoji: "🧝‍♂️",
   },
 ];

@@ -26,6 +26,18 @@ runs) and OpenRouter's live catalog.
 us-east-1 also has Palmyra X4 and Kimi K2 Thinking, which OpenRouter lacks.
 Their retirement dates are not checked.
 
+### Rechecked 2026-12-29
+
+Listed again in eu-west-1, eu-north-1 and us-east-1. The verdict stands: no
+model on Bedrock is worth a new integration.
+
+- Nemotron 3 Nano 30B is now a Bedrock-only model too: OpenRouter dropped it on
+  2026-12-22, and Bedrock still lists it.
+- Palmyra X4 is Legacy and ends 2027-03-09. The Llama 3 and 4 models and
+  DeepSeek R1 end 2027-03-30.
+- Kimi K2 Thinking and Mistral Large 3 (us-east-1) are older than the Kimi and
+  Mistral models already in the chat.
+
 ## Phase 1 (done): open-weight models through OpenRouter
 
 Added gpt-oss 120B, Qwen3 Next 80B, MiniMax M2.5 and Gemma 3 27B. The rest of

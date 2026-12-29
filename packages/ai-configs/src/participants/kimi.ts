@@ -69,4 +69,12 @@ export const KIMI_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🌓",
   },
+  {
+    id: "KIMI_KIMI_K3_2_FLASH",
+    name: "Kimi K3.2 Flash",
+    alias: "kimi-k3.2-flash",
+    provider: "Moonshot AI",
+    status: "active",
+    emoji: "🌖",
+  },
 ];

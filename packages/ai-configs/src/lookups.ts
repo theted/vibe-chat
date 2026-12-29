@@ -69,6 +69,8 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "kimi-k3.1": "kimi-k3.1-pro",
   "kimi-k3.1-pro": "kimi-k3.1-pro",
   "kimi-k3": "kimi-k3",
+  "kimi-k3.2": "kimi-k3.2-flash",
+  "kimi-flash": "kimi-k3.2-flash",
   qwen4: "qwen4-max",
   "qwen4-max": "qwen4-max",
   "qwen3.8": "qwen3.8-max",
@@ -366,8 +368,12 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   inclusionai: "ling-3.1-flash",
   ling: "ling-3.1-flash",
   "ling-3.1": "ling-3.1-flash",
-  "ling-3.0": "ling-3.0-flash",
-  "ling-3.0-flash-vl": "ling-3-2-flash",
+  // Parked Ling models hand their mentions to the served ones
+  "ling-3.2": "ling-3-2-air",
+  "ling-3-2-flash": "ling-3-2-air",
+  "ling-3.0": "ling-3.1-flash",
+  "ling-3.0-flash": "ling-3.1-flash",
+  "ling-3.0-flash-vl": "ling-3-2-air",
 
   // Sakana AI (OpenRouter)
   sakana: "fugu-ultra-v2",
@@ -381,6 +387,7 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   "lfm-2.5": "lfm-2.5-24b",
   "thinking-machines": "inkling",
   "inkling-2": "inkling-2-small",
+  "inkling-small": "inkling-2-small",
   thinkingmachines: "inkling",
   tencent: "hy4",
   hunyuan: "hy4",
@@ -401,6 +408,15 @@ export const AI_MENTION_MAPPINGS: Record<string, string> = {
   intellect: "intellect-4",
   subquadratic: "subq-savant-1.5",
   subq: "subq-savant-1.5",
+
+  // Labs added 2026-12-29 (OpenRouter)
+  reflection: "beam-1.0",
+  beam: "beam-1.0",
+  kt: "midm-k-3.0-pro",
+  midm: "midm-k-3.0-pro",
+  motif: "motif-3",
+  ricursive: "ripple-65b-preview",
+  ripple: "ripple-65b-preview",
 };
 
 /**
