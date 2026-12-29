@@ -56,7 +56,7 @@ bun run cli --participant openai --participant grok:GROK_4_7 --topic "Tabs or sp
 | `--participant`      | `provider[:MODEL]`, once per participant (default: `openai` and `anthropic`) |
 | `--topic`            | What to talk about                                                           |
 | `--maxTurns`         | 1-100 (default: 10)                                                          |
-| `--singlePromptMode` | Make it a group chat; without it, any number of participants take turns      |
+| `--singlePromptMode` | Make it a group chat; without it, two or more participants take turns        |
 
 ### Continue a saved conversation
 
