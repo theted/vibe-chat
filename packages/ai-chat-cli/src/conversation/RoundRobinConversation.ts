@@ -10,7 +10,13 @@ import type {
   Participant,
 } from "@/types/cli.js";
 import { getErrorMessage } from "@/utils/errors.js";
-import { createEntry, postEntry, requestReply } from "./replies.js";
+import {
+  createEntry,
+  createOpening,
+  postEntry,
+  requestReply,
+} from "./replies.js";
+import { buildMessages } from "./transcript.js";
 import { buildTurnPrompt } from "./turnPrompt.js";
 
 const MIN_PARTICIPANTS = 2;
@@ -53,7 +59,7 @@ export class RoundRobinConversation {
     const entries = savedEntries.map((entry) => this.withSpeaker(entry));
     const previousTurns = entries.filter(({ speaker }) => speaker).length;
     if (previousTurns === entries.length) {
-      this.entries.push(createEntry("user", topic));
+      this.entries.push(createOpening(topic, entries));
     }
     this.entries.push(...entries);
 
@@ -102,10 +108,10 @@ export class RoundRobinConversation {
       turn,
       maxTurns,
     });
-    const reply = await requestReply(speaker, [
-      { role: "system", content: systemPrompt },
-      ...this.entries.map(({ role, content }) => ({ role, content })),
-    ]);
+    const reply = await requestReply(
+      speaker,
+      buildMessages(systemPrompt, speaker, this.participants, this.entries),
+    );
 
     if (!reply.trim()) {
       console.log(

@@ -46,6 +46,12 @@ export {
 export { createEnhancedSystemPrompt } from "./utils/orchestrator/promptBuilder.js";
 export type { OrchestratorAIService } from "./utils/orchestrator/aiLookup.js";
 export type { ContextMessage } from "./types/orchestrator.js";
+export {
+  buildTranscript,
+  stripOwnSpeakerLabel,
+} from "./utils/orchestrator/transcript.js";
+export { extractReplyRef } from "./utils/orchestrator/quoteReplies.js";
+export { TRANSCRIPT } from "./utils/orchestrator/prompts.js";
 export { replaceLongDashes } from "./utils/orchestrator/dashes.js";
 
 // Orchestrator components

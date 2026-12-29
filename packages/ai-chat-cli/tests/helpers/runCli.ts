@@ -11,6 +11,9 @@ import type { Message } from "@ai-chat/core";
 const PACKAGE_DIR = path.resolve(import.meta.dir, "..", "..");
 const FAKE_SERVICES = path.join(import.meta.dir, "fakeServices.ts");
 
+/** "[#2 Claude, 2026-11-27 20:03]": the time, with the date when shown */
+const TIME_IN_LABEL_REGEX = /^(\[#[^\]]*?), (?:[\d-]+ )?\d\d:\d\d\]/;
+
 interface FakeCall {
   model: string;
   messages: Message[];
@@ -27,6 +30,21 @@ export interface SavedConversation {
   }>;
   metadata?: Record<string, unknown>;
 }
+
+/**
+ * What a model was shown of the conversation, one "role: message" per
+ * message, without the send times and the closing note.
+ */
+export const readTurns = (messages: Message[]): string[] =>
+  messages
+    .filter(({ role }) => role !== "system")
+    .flatMap(({ role, content }) =>
+      content
+        .split(/(?:^|\n\n)---\n/)[0]
+        .split("\n\n")
+        .filter(Boolean)
+        .map((text) => `${role}: ${text.replace(TIME_IN_LABEL_REGEX, "$1]")}`),
+    );
 
 interface RunOptions {
   /** Replies in call order, see fakeServices.ts */

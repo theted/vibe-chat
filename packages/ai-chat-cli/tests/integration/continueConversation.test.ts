@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { CliSandbox } from "../helpers/runCli.js";
+import { CliSandbox, readTurns } from "../helpers/runCli.js";
 import {
   CLAUDE,
   GPT,
@@ -40,9 +40,12 @@ describe("continue", () => {
         "[user]: Tabs or spaces?",
       ].join("\n"),
     );
-    expect(contents(calls[0].messages.slice(1))).toEqual(
-      contents(NAMED_CONVERSATION.messages),
-    );
+    expect(readTurns(calls[0].messages)).toEqual([
+      "user: [#1 User (human)] Tabs or spaces?",
+      `user: [#2 ${GPT}] Tabs.`,
+      "assistant: Spaces.",
+      `user: [#4 ${GPT}] Why?`,
+    ]);
     expect(saved[0].messages).toMatchObject([
       { role: "user", content: "Tabs or spaces?" },
       { role: "assistant", content: "Tabs." },
@@ -91,9 +94,12 @@ describe("continue", () => {
       "1",
     ]);
     expect(stderr).toContain('could not match participant for "Assistant"');
-    expect(contents(calls[0].messages.slice(1))).toEqual(
-      contents(NAMELESS_CONVERSATION.messages),
-    );
+    expect(readTurns(calls[0].messages)).toEqual([
+      "user: [#1 User (human)] Tabs or spaces?",
+      "user: [#2 Assistant] Tabs.",
+      "user: [#3 Assistant] Spaces.",
+      "user: [#4 Assistant] Why?",
+    ]);
     expect(saved[0].messages.map(({ role }) => role)).toEqual([
       "user",
       "assistant",
@@ -131,10 +137,13 @@ describe("continue", () => {
       messages: NAMED_CONVERSATION.messages.slice(1),
     });
     const { calls } = await sandbox.run(["continue", "old.json", "1"]);
-    expect(calls[0].messages[1]).toEqual({
-      role: "user",
-      content: "Tabs or spaces?",
-    });
+    expect(readTurns(calls[0].messages)[0]).toBe(
+      "user: [#1 User (human)] Tabs or spaces?",
+    );
+    // Dated like the replies it opened, not as if it was said just now
+    expect(calls[0].messages[1].content).toStartWith(
+      "[#1 User (human), 2025-09-10 17:44]",
+    );
   });
 
   it("uses the participants given on the command line instead", async () => {
@@ -162,11 +171,12 @@ describe("continue", () => {
     expect(stdout).toContain(
       "[Prompt]: Tabs or spaces? (continuing conversation with 3 prior responses)",
     );
-    expect(contents(calls[0].messages.slice(1))).toEqual([
-      "Tabs or spaces?",
-      "Tabs.",
-      "Spaces.",
-      "Why?",
+    const isGpt = calls[0].model === "gpt-4o";
+    expect(readTurns(calls[0].messages)).toEqual([
+      "user: [#1 User (human)] Tabs or spaces?",
+      isGpt ? "assistant: Tabs." : `user: [#2 ${GPT}] Tabs.`,
+      isGpt ? `user: [#3 ${CLAUDE}] Spaces.` : "assistant: Spaces.",
+      isGpt ? "assistant: Why?" : `user: [#4 ${GPT}] Why?`,
     ]);
     expect(contents(saved[0].messages)).toEqual([
       "Tabs.",

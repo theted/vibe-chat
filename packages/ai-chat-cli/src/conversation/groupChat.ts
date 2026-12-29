@@ -3,7 +3,6 @@
  * same one twice in a row. A failed call is noted and the chat goes on.
  */
 
-import type { Message } from "@ai-chat/core";
 import type {
   ConversationEntry,
   Participant,
@@ -16,8 +15,14 @@ import {
   resolveParticipants,
   toParticipantMetadata,
 } from "@/utils/participants.js";
-import { createEntry, postEntry, requestReply } from "./replies.js";
+import {
+  createEntry,
+  createOpening,
+  postEntry,
+  requestReply,
+} from "./replies.js";
 import { printAndSave } from "./savedConversation.js";
+import { buildMessages } from "./transcript.js";
 
 const PROMPT_LABEL = "Prompt";
 
@@ -32,6 +37,7 @@ const buildSystemPrompt = (topic: string, isEarlyPhase: boolean): string =>
   [
     `You are participating in a group chat about "${topic}".`,
     "Keep your response concise (1-3 sentences).",
+    "Each message from someone else starts with its number, their name and the time in square brackets; your own earlier messages are your previous turns.",
     "Be conversational, reference recent remarks, and avoid repeating earlier wording.",
     isEarlyPhase
       ? "Because the chat is just beginning, greet the group once and add a distinct insight."
@@ -57,38 +63,45 @@ const collectReplies = async (
   participants: Participant[],
   { topic, maxTurns, previousReplies }: GroupChat,
 ): Promise<ConversationEntry[]> => {
-  const replies = [...(previousReplies ?? [])];
-  const transcript: Message[] = [
-    { role: "user", content: topic },
-    ...replies.map(({ role, content }) => ({ role, content })),
-  ];
+  // Saved replies carry a name only; link each to the participant it names
+  const replies = (previousReplies ?? []).map(
+    (reply): ConversationEntry => ({
+      ...reply,
+      speaker: participants.find(
+        (ai) => describeParticipant(ai) === reply.from,
+      ),
+    }),
+  );
+  const prompt = createOpening(topic, replies);
+  /** What the models read: the prompt, then only replies. */
+  const transcript: ConversationEntry[] = [prompt, ...replies];
 
   if (previousReplies) {
     console.log(
       `[${PROMPT_LABEL}]: ${topic} (continuing conversation with ${replies.length} prior responses)`,
     );
   } else {
-    await postEntry(createEntry("user", topic), PROMPT_LABEL);
+    await postEntry(prompt, PROMPT_LABEL);
   }
 
   let speaker: Participant | undefined;
   for (let turn = 0; turn < maxTurns; turn++) {
     const next = pickNext(participants, speaker);
     const from = describeParticipant(next);
-    // The transcript holds the prompt and then only replies
     const isEarlyPhase = transcript.length - 1 < participants.length;
 
     try {
-      const content = await requestReply(next, [
-        { role: "system", content: buildSystemPrompt(topic, isEarlyPhase) },
-        ...transcript,
-      ]);
+      const systemPrompt = buildSystemPrompt(topic, isEarlyPhase);
+      const content = await requestReply(
+        next,
+        buildMessages(systemPrompt, next, participants, transcript),
+      );
       const reply = {
         ...createEntry("assistant", content, from),
         speaker: next,
       };
       await postEntry(reply);
-      transcript.push({ role: "assistant", content });
+      transcript.push(reply);
       replies.push(reply);
       speaker = next;
     } catch (error) {
