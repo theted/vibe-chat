@@ -4,15 +4,9 @@
     "module": "ESNext",
     "moduleResolution": "Node",
     "esModuleInterop": true,
-    "allowSyntheticDefaultImports": true,
     "strict": true,
-    "noUnusedLocals": false,
-    "noUnusedParameters": false,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "noEmit": false,
-    "noEmitOnError": false,
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
@@ -24,12 +18,8 @@
     },
     "types": ["node"],
     "lib": ["ES2022", "DOM"],
-    "allowJs": true,
-    "checkJs": false,
-    "isolatedModules": true,
-    "preserveConstEnums": true,
-    "removeComments": false
+    "isolatedModules": true
   },
   "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.spec.ts"]
+  "exclude": ["**/*.test.ts", "**/*.spec.ts"]
 }

@@ -9,19 +9,6 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     css: true,
-    coverage: {
-      provider: "v8",
-      reporter: ["text", "json", "html"],
-      exclude: [
-        "node_modules/",
-        "src/test/",
-        "**/*.spec.js",
-        "**/*.spec.ts",
-        "**/*.test.js",
-        "**/*.test.ts",
-        "**/*.config.js",
-      ],
-    },
   },
   resolve: {
     alias: {
