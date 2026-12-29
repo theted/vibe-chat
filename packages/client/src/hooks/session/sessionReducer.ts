@@ -4,6 +4,7 @@
  * every transition can be tested without a socket or a component.
  */
 
+import { DEFAULT_ROOM_ID } from "@ai-chat/ai-configs";
 import { PRESENCE_EVENT_REDUCERS } from "./presenceEvents";
 import { ROOM_EVENT_REDUCERS } from "./roomEvents";
 import { INITIAL_ROOM_INFO, type SessionState } from "./sessionState";
@@ -59,6 +60,21 @@ const joinRequested = (
 });
 
 /**
+ * No longer in a room. A guest reads the main room, so nothing of the room
+ * they were in stays: not its name, not its private-chat cast.
+ */
+const asGuest = (state: SessionState): SessionState => ({
+  ...state,
+  ...NO_TYPING,
+  hasSavedUsername: false,
+  isAuthLoading: false,
+  isJoined: false,
+  isRejoining: false,
+  currentRoomId: DEFAULT_ROOM_ID,
+  roomInfo: INITIAL_ROOM_INFO,
+});
+
+/**
  * A refused join ends the wait for it. Without a room to show, the saved
  * name stops auto-joining: otherwise every change to the name field re-sent
  * the join that had just failed. A refused rejoin leaves the user a guest,
@@ -68,12 +84,9 @@ const joinRequested = (
 const joinRefused = (state: SessionState): SessionState => {
   const isStillJoined = state.isJoined && !state.isRejoining;
   return {
-    ...state,
+    ...(isStillJoined ? state : asGuest(state)),
     isJoinPending: false,
     isAuthLoading: false,
-    isRejoining: false,
-    isJoined: isStillJoined,
-    hasSavedUsername: isStillJoined && state.hasSavedUsername,
   };
 };
 
@@ -115,17 +128,7 @@ export const sessionReducer = (
     case "joinRefused":
       return joinRefused(state);
     case "loggedOut":
-      return {
-        ...state,
-        ...NO_TYPING,
-        username: "",
-        hasSavedUsername: false,
-        isAuthLoading: false,
-        isJoined: false,
-        isRejoining: false,
-        roomInfo: INITIAL_ROOM_INFO,
-        error: null,
-      };
+      return { ...asGuest(state), username: "", error: null };
     case "errorShown":
       return { ...state, error: action.message };
     case "errorExpired":

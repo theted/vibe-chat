@@ -210,6 +210,31 @@ describe("a dropped connection", () => {
     expect(joinEmits()).toHaveLength(joinsSoFar);
   });
 
+  it("shows the main room, not the private chat, when the rejoin is refused", async () => {
+    await joinAs("ada", PRIVATE_ROOM_JOINED);
+    await receive(
+      "new-message",
+      message("private words", { roomId: PRIVATE_ROOM }),
+    );
+
+    await connect(false);
+    await connect(true);
+    // What the server sends a socket that connects, before it joins a room
+    await receive("recent-messages", { messages: [message("main room talk")] });
+    await receive("error", { message: "Failed to join room" });
+    await receive("preview-message", {
+      roomId: "default",
+      message: message("more main room talk"),
+    });
+
+    expect(transcript()).toEqual(["main room talk", "more main room talk"]);
+    expect(view()).toMatchObject({
+      isAuthenticated: false,
+      isPrivateChat: false,
+      roomInfo: { topic: "General discussion" },
+    });
+  });
+
   describe("when the rejoin is refused for now", () => {
     const refuseForNow = () =>
       receive("error", { message: "full", code: JOIN_REFUSED_FOR_NOW });

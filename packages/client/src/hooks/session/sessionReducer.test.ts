@@ -241,7 +241,9 @@ describe("a refused join", () => {
       isJoined: false,
       isRejoining: false,
       hasSavedUsername: false,
+      roomInfo: { topic: "General discussion" },
     });
+    expect(refused.roomInfo.roomId).toBeUndefined();
     expect(shown(refused)).toEqual(["main talk", "more main talk"]);
   });
 
