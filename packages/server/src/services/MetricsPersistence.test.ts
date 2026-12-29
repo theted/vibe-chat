@@ -167,4 +167,20 @@ describe("MetricsService persistence", () => {
     ]);
     expect(redis.read(KEYS.errorLogs)).toMatchObject([{ message: "boom" }]);
   });
+
+  // Redis answers LOADING while it reads its dump after a restart
+  it("leaves the stored totals alone when they could not be loaded", async () => {
+    const { client, read } = makeRedis({
+      [KEYS.metrics]: { totalUserMessages: 500 },
+    });
+    client.get = async () => {
+      throw new Error("LOADING Redis is loading the dataset in memory");
+    };
+    const metrics = await start(client);
+
+    metrics.recordUserMessage("default", "Ada", {});
+    await metrics.flushPersistence();
+
+    expect(read(KEYS.metrics)).toEqual({ totalUserMessages: 500 });
+  });
 });
