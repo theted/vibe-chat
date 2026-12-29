@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { CliSandbox } from "../helpers/runCli.js";
-import { NAMED_CONVERSATION } from "../helpers/savedConversations.js";
+import {
+  NAMED_CONVERSATION,
+  NAMELESS_CONVERSATION,
+} from "../helpers/savedConversations.js";
 
 const FAST = { PLAY_TYPING_DELAY_MS: "0", PLAY_BETWEEN_MESSAGES_MS: "0" };
 const ANSI_COLOR = new RegExp(`${String.fromCharCode(27)}\\[\\d+m`, "g");
@@ -35,6 +38,15 @@ describe("play", () => {
         "",
         "",
       ].join("\n"),
+    );
+  });
+
+  it("replays a file without names", async () => {
+    sandbox.writeConversation("old.json", NAMELESS_CONVERSATION);
+    const { stdout, exitCode } = await play("conversations/old.json");
+    expect(exitCode).toBe(0);
+    expect(stdout.replace(ANSI_COLOR, "")).toContain(
+      "[User] Tabs or spaces?\n[Assistant] Tabs.\n",
     );
   });
 

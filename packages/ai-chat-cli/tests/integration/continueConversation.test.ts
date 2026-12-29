@@ -4,6 +4,7 @@ import {
   CLAUDE,
   GPT,
   GROUP_CHAT,
+  NAMELESS_CONVERSATION,
   NAMED_CONVERSATION,
 } from "../helpers/savedConversations.js";
 
@@ -58,6 +59,60 @@ describe("continue", () => {
       additionalTurns: 2,
       totalTurns: 5,
     });
+  });
+
+  it("can continue what it saved itself", async () => {
+    sandbox.writeConversation("old.json", NAMED_CONVERSATION);
+    const first = await sandbox.run(["continue", "old.json", "1"]);
+    expect(first.saved[0].messages.map(({ from }) => from)).toEqual([
+      "User",
+      GPT,
+      CLAUDE,
+      GPT,
+      CLAUDE,
+    ]);
+    expect(first.saved[0].messages[0].timestamp).toBe(
+      Date.parse("2025-09-10T17:44:19.366Z"),
+    );
+
+    sandbox.writeConversation("new.json", first.saved[0]);
+    const second = await sandbox.run(["continue", "new.json", "1"]);
+    expect(second.stderr).not.toContain("could not match participant");
+    expect(second.stdout).toContain("Loaded 4 previous turns.");
+    expect(second.calls.map(({ model }) => model)).toEqual(["gpt-4o"]);
+    expect(second.saved[0].messages).toHaveLength(6);
+  });
+
+  it("still loads files without names, keeping replies as replies", async () => {
+    sandbox.writeConversation("old.json", NAMELESS_CONVERSATION);
+    const { stderr, calls, saved } = await sandbox.run([
+      "continue",
+      "old.json",
+      "1",
+    ]);
+    expect(stderr).toContain('could not match participant for "Assistant"');
+    expect(contents(calls[0].messages.slice(1))).toEqual(
+      contents(NAMELESS_CONVERSATION.messages),
+    );
+    expect(saved[0].messages.map(({ role }) => role)).toEqual([
+      "user",
+      "assistant",
+      "assistant",
+      "assistant",
+      "assistant",
+    ]);
+  });
+
+  it("loads a message with an unreadable time", async () => {
+    sandbox.writeConversation("old.json", {
+      ...NAMED_CONVERSATION,
+      messages: NAMED_CONVERSATION.messages.map((message) => ({
+        ...message,
+        timestamp: "yesterday",
+      })),
+    });
+    const { saved } = await sandbox.run(["continue", "old.json", "1"]);
+    expect(saved[0].messages[0].timestamp).toBeNumber();
   });
 
   it("finds the file by path as well", async () => {

@@ -13,6 +13,10 @@
 import fs from "fs";
 import path from "path";
 import { setTimeout as sleep } from "timers/promises";
+import {
+  getSpeakerName,
+  type SavedMessage,
+} from "@/conversation/savedMessage.js";
 import { getErrorMessage } from "@/utils/errors.js";
 
 // Typing and pacing configuration
@@ -21,7 +25,7 @@ const BETWEEN_MESSAGES_MS = Number(process.env.PLAY_BETWEEN_MESSAGES_MS || 500);
 
 interface PlayableConversation {
   topic?: string;
-  messages: Array<{ from: string; content?: string }>;
+  messages: SavedMessage[];
 }
 
 const ANSI_RESET = "\x1b[0m";
@@ -72,9 +76,10 @@ const playConversation = async (filePath: string): Promise<void> => {
   if (topic) console.log(`Topic: ${topic}`);
   console.log("");
 
-  for (const { from, content } of messages) {
-    process.stdout.write(`${colorForName(from)}[${from}]${ANSI_RESET} `);
-    await typeOut(content || "");
+  for (const message of messages) {
+    const speaker = getSpeakerName(message);
+    process.stdout.write(`${colorForName(speaker)}[${speaker}]${ANSI_RESET} `);
+    await typeOut(message.content || "");
     process.stdout.write("\n");
     await sleep(BETWEEN_MESSAGES_MS);
   }

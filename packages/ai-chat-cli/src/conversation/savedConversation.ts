@@ -12,20 +12,7 @@ import {
 } from "@ai-chat/core";
 import { USER_NAME } from "@/config/constants.js";
 import type { ConversationEntry } from "@/types/cli.js";
-
-/** Speaker of a saved reply that doesn't say whose it was. */
-const UNNAMED_SPEAKER = "Assistant";
-
-/**
- * A message as found on disk. Files from 2025 have `from` and an ISO
- * `timestamp` but no `role`; some from 2026 have nothing but `role`.
- */
-interface SavedMessage {
-  role?: string;
-  from?: string;
-  content: string;
-  timestamp?: string | number;
-}
+import { getSpeakerName, type SavedMessage } from "./savedMessage.js";
 
 interface SavedConversation {
   filePath: string;
@@ -43,18 +30,19 @@ const resolveConversationPath = (file: string): string => {
     : asGiven;
 };
 
-const toEntry = ({
-  role,
-  from,
-  content,
-  timestamp,
-}: SavedMessage): ConversationEntry => {
-  const isUser = from === USER_NAME || role?.toLowerCase() === "user";
+/** An unreadable time must not keep a conversation from loading. */
+const toIsoTime = (timestamp: SavedMessage["timestamp"]): string => {
+  const time = new Date(timestamp || Date.now());
+  return (Number.isNaN(time.getTime()) ? new Date() : time).toISOString();
+};
+
+const toEntry = (message: SavedMessage): ConversationEntry => {
+  const from = getSpeakerName(message);
   return {
-    from: isUser ? USER_NAME : from || UNNAMED_SPEAKER,
-    role: isUser ? "user" : "assistant",
-    content,
-    timestamp: new Date(timestamp || Date.now()).toISOString(),
+    from,
+    role: from === USER_NAME ? "user" : "assistant",
+    content: message.content,
+    timestamp: toIsoTime(message.timestamp),
   };
 };
 
@@ -82,7 +70,13 @@ export const printAndSave = (
   entries: ConversationEntry[],
   metadata: Record<string, unknown>,
 ): void => {
-  const messages = entries.map(({ role, content }) => ({ role, content }));
+  // play.ts and `continue` go by `from`; without it a reply is nobody's
+  const messages = entries.map(({ from, role, content, timestamp }) => ({
+    from,
+    role,
+    content,
+    timestamp: Date.parse(timestamp),
+  }));
   console.log(`\n${heading}:`);
   console.log(formatConversation(messages));
   saveConversationToFile(messages, topic, metadata);
