@@ -59,7 +59,6 @@ export class ChatAssistantService {
     const autoIndex = parseBooleanFlag(process.env.CHAT_ASSISTANT_AUTO_INDEX);
 
     this.server = createLocalCodeMcpServer({
-      rootDir,
       chromaUrl,
       collectionName,
     });

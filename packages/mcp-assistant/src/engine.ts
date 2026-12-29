@@ -41,11 +41,6 @@ const CHAT_HISTORY_LIMIT = 5;
 // Per API request, not per question: one question can take several rounds
 const ANTHROPIC_REQUEST_TIMEOUT_MS = 120_000;
 
-export type ChatAssistantEngineOptions = CodeIndexLocation & {
-  /** Accepted for existing callers; only the indexer reads the workspace */
-  rootDir?: string;
-};
-
 type ChatHistoryMessage = {
   sender?: string;
   displayName?: string;
@@ -140,7 +135,7 @@ export class ChatAssistantEngine {
   private readonly index: CodeIndexStore;
   private readonly codebase: CodebaseSearch;
 
-  constructor({ chromaUrl, collectionName }: ChatAssistantEngineOptions = {}) {
+  constructor({ chromaUrl, collectionName }: CodeIndexLocation = {}) {
     this.index = new CodeIndexStore({ chromaUrl, collectionName });
     this.codebase = new CodebaseSearch(this.index, createEmbedder());
   }
