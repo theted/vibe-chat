@@ -168,6 +168,20 @@ describe("MetricsService persistence", () => {
     expect(redis.read(KEYS.errorLogs)).toMatchObject([{ message: "boom" }]);
   });
 
+  it("keeps saving when one stored part is corrupt", async () => {
+    const { client, read } = makeRedis({
+      [KEYS.metrics]: { totalUserMessages: 500, totalMessages: 500 },
+    });
+    await client.set(KEYS.errorLogs, "[{");
+    const metrics = await start(client);
+
+    metrics.recordUserMessage("default", "Ada", {});
+    await metrics.flushPersistence();
+
+    expect(read(KEYS.metrics)).toMatchObject({ totalUserMessages: 501 });
+    expect(read(KEYS.errorLogs)).toEqual([]);
+  });
+
   // Redis answers LOADING while it reads its dump after a restart
   it("leaves the stored totals alone when they could not be loaded", async () => {
     const { client, read } = makeRedis({

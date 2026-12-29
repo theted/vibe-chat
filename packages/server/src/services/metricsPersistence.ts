@@ -21,12 +21,26 @@ const REDIS_KEYS = {
   errorLogs: "metrics-service:error-logs",
 } as const;
 
+/**
+ * One stored part; null when it was never stored or can't be read, so a
+ * corrupt value is replaced by the next save instead of blocking them all.
+ */
+const parsePart = (json: string | null): unknown => {
+  if (!json) return null;
+  try {
+    return JSON.parse(json);
+  } catch (error) {
+    console.error("⚠️  Ignoring a corrupt metrics value in Redis:", error);
+    return null;
+  }
+};
+
 /** The valid entries of a stored JSON array; anything else is dropped. */
 const parseList = <T>(
   json: string | null,
   isValid: (entry: Partial<T>) => boolean,
 ): T[] => {
-  const parsed: unknown = json ? JSON.parse(json) : [];
+  const parsed = parsePart(json);
   if (!Array.isArray(parsed)) return [];
   return parsed.filter(
     (entry): entry is T => Boolean(entry) && isValid(entry as Partial<T>),
@@ -58,7 +72,7 @@ const toProviderStats = (json: string | null): Map<string, ProviderTotals> =>
     ]),
   );
 
-/** Read the stored metrics; parts that were never stored start empty. */
+/** Read the stored metrics; parts never stored or corrupt start empty. */
 export const loadMetricsState = async (
   redis: RedisClient,
 ): Promise<MetricsState> => {
@@ -73,7 +87,7 @@ export const loadMetricsState = async (
   return {
     metrics: {
       ...createEmptyMetrics(),
-      ...(metricsJson ? JSON.parse(metricsJson) : {}),
+      ...(parsePart(metricsJson) as Partial<MetricsState["metrics"]> | null),
       // Nobody is connected to a server that is only now starting
       activeUsers: 0,
       activeRooms: 0,
