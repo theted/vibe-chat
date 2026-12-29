@@ -112,7 +112,7 @@ describe("describeScopeProblem", () => {
     [
       [],
       ["X"],
-      "That model is available right now, so this room behaves like the main room.",
+      "That model isn't available right now, so this room behaves like the main room.",
     ],
     [
       [],
