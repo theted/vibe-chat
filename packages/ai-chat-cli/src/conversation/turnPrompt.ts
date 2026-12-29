@@ -33,7 +33,8 @@ const buildGroupPrompt = ({
     id: idOf(participant),
     name: participant.name,
     displayName: participant.name,
-    alias: `@${normalizeAliasKey(participant.name)}`,
+    // Without the "@", which the prompt puts in front itself
+    alias: normalizeAliasKey(participant.name),
   });
   const context: PromptContext = entries
     .slice(-ACTIVE_WINDOW)

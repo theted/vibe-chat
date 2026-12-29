@@ -82,6 +82,8 @@ describe("a conversation between two models", () => {
     expect(first[0].role).toBe("system");
     expect(first[0].content).toStartWith(`You are ${GPT_4O} (`);
     expect(first[0].content).toContain("haven't posted yet");
+    expect(first[0].content).toContain("(@openaigpt4o)");
+    expect(first[0].content).toContain(`${CLAUDE} (@anthropicclaudeopus56)`);
     expect(first[0].content).not.toContain("@Chat");
     expect(first[0].content).toContain(
       `- This is turn #1 of 4\n- Other participants: ${CLAUDE}`,
