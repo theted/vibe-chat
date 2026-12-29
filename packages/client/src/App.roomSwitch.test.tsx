@@ -61,6 +61,19 @@ describe("switching rooms", () => {
     expect(transcript()).toEqual(["main room talk"]);
   });
 
+  it("shows the room's transcript again when the switch is refused", async () => {
+    await joinAs("ada", { aiParticipants: [AI] });
+    await receive("new-message", message("before the switch"));
+
+    await user(() => view().onModelSelect?.(AI));
+    // Still in the main room as far as the server knows, so it keeps talking
+    await receive("new-message", message("during the switch"));
+    expect(transcript()).toEqual([]);
+    await receive("error", { message: "You're sending too fast." });
+
+    expect(transcript()).toEqual(["before the switch", "during the switch"]);
+  });
+
   it("moves to the new cast's room, taking the transcript along", async () => {
     const other = { ...AI, id: "OTHER", alias: "other", name: "Other" };
     await joinAs("ada", {

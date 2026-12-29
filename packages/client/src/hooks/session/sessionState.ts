@@ -47,6 +47,12 @@ export interface SessionState {
   roomInfo: RoomInfo;
   /** The joined room. */
   room: RoomView;
+  /**
+   * The transcript of the room being left, while a switch to another waits
+   * for its answer; null otherwise. Kept because a refused switch leaves the
+   * user in that room.
+   */
+  messagesBeforeSwitch: Message[] | null;
   /** The main room as guests see it; no other room feeds it. */
   preview: RoomView;
   /**
@@ -86,6 +92,7 @@ export const createInitialSession = (isConnected: boolean): SessionState => ({
   currentRoomId: DEFAULT_ROOM_ID,
   roomInfo: INITIAL_ROOM_INFO,
   room: EMPTY_ROOM,
+  messagesBeforeSwitch: null,
   preview: EMPTY_ROOM,
   aiParticipants: null,
   typingUsers: [],
@@ -116,6 +123,14 @@ export const isForAnotherRoom = (
   const roomId = (payload as { roomId?: unknown } | null)?.roomId;
   return typeof roomId === "string" && roomId !== state.currentRoomId;
 };
+
+/** Whether a room is the one a switch under way is leaving. */
+export const isRoomBeingLeft = (
+  state: SessionState,
+  roomId: string | undefined,
+): boolean =>
+  state.messagesBeforeSwitch !== null &&
+  roomId === (state.roomInfo.roomId ?? DEFAULT_ROOM_ID);
 
 /**
  * Whether a history is the current room's. Stricter than isForAnotherRoom:
