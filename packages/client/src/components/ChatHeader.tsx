@@ -3,6 +3,7 @@
  * (join as guest, participants drawer below lg, settings).
  */
 
+import { ACCENT_BUTTON_CLASSES } from "./buttonStyles";
 import Icon from "./Icon";
 import LogoMark from "./LogoMark";
 
@@ -63,7 +64,7 @@ const ChatHeader = ({
         <button
           type="button"
           onClick={onLoginOpen}
-          className="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg transition-opacity hover:opacity-90"
+          className={`${ACCENT_BUTTON_CLASSES} flex h-9 items-center gap-1.5 px-3`}
           aria-label="Log in to chat"
         >
           <Icon name="login" className="h-4 w-4" />
