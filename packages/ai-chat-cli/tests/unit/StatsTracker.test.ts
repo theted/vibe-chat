@@ -51,6 +51,7 @@ describe("StatsTracker", () => {
       model: "model-a",
     });
 
+    expect(tracker.isEnabled()).toBe(true);
     expect(fakeClient.connect.mock.calls.length).toBe(1);
     expect(fakeClient.multi.mock.calls.length).toBe(1);
 
@@ -87,6 +88,6 @@ describe("StatsTracker", () => {
       model: "model",
     });
 
-    expect(tracker.getStatus().enabled).toBe(false);
+    expect(tracker.isEnabled()).toBe(false);
   });
 });

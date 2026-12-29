@@ -12,39 +12,33 @@
 
 import fs from "fs";
 import path from "path";
+import { setTimeout as sleep } from "timers/promises";
+import { getErrorMessage } from "@/utils/errors.js";
 
 // Typing and pacing configuration
 const TYPING_DELAY_MS = Number(process.env.PLAY_TYPING_DELAY_MS || 8); // per char
 const BETWEEN_MESSAGES_MS = Number(process.env.PLAY_BETWEEN_MESSAGES_MS || 500);
 
-type ConversationMessage = {
-  from: string;
-  content: string;
-};
-
-type ConversationFile = {
+interface PlayableConversation {
   topic?: string;
-  messages: ConversationMessage[];
-};
+  messages: Array<{ from: string; content?: string }>;
+}
 
-// ANSI color helpers
-const ANSI = {
-  reset: "\x1b[0m",
-  colors: [
-    "\x1b[36m", // cyan
-    "\x1b[35m", // magenta
-    "\x1b[34m", // blue
-    "\x1b[32m", // green
-    "\x1b[33m", // yellow
-    "\x1b[31m", // red
-    "\x1b[96m", // bright cyan
-    "\x1b[95m", // bright magenta
-    "\x1b[94m", // bright blue
-    "\x1b[92m", // bright green
-    "\x1b[93m", // bright yellow
-    "\x1b[91m", // bright red
-  ],
-};
+const ANSI_RESET = "\x1b[0m";
+const ANSI_COLORS = [
+  "\x1b[36m", // cyan
+  "\x1b[35m", // magenta
+  "\x1b[34m", // blue
+  "\x1b[32m", // green
+  "\x1b[33m", // yellow
+  "\x1b[31m", // red
+  "\x1b[96m", // bright cyan
+  "\x1b[95m", // bright magenta
+  "\x1b[94m", // bright blue
+  "\x1b[92m", // bright green
+  "\x1b[93m", // bright yellow
+  "\x1b[91m", // bright red
+];
 
 const hashString = (str: string): number => {
   let h = 0;
@@ -52,14 +46,8 @@ const hashString = (str: string): number => {
   return Math.abs(h);
 };
 
-const colorForName = (name: string): string => {
-  const idx = hashString(name) % ANSI.colors.length;
-  return ANSI.colors[idx];
-};
-
-const sleep = (ms: number): Promise<void> => {
-  return new Promise((res) => setTimeout(res, ms));
-};
+const colorForName = (name: string): string =>
+  ANSI_COLORS[hashString(name) % ANSI_COLORS.length];
 
 const typeOut = async (text: string): Promise<void> => {
   for (let i = 0; i < text.length; i++) {
@@ -68,44 +56,25 @@ const typeOut = async (text: string): Promise<void> => {
   }
 };
 
-const fmtHeader = (name: string, color: string): string => {
-  // Only the bracketed name is colored
-  return `${color}[${name}]${ANSI.reset} `;
-};
-
-const loadConversation = (filePath: string): ConversationFile => {
-  const data = JSON.parse(
+const loadConversation = (filePath: string): PlayableConversation => {
+  const { topic, messages } = JSON.parse(
     fs.readFileSync(filePath, "utf8"),
-  ) as Partial<ConversationFile>;
-  if (!Array.isArray(data.messages)) {
+  ) as Partial<PlayableConversation>;
+  if (!Array.isArray(messages)) {
     throw new Error("Invalid conversation file: missing messages array.");
   }
-  return {
-    topic: typeof data.topic === "string" ? data.topic : undefined,
-    messages: data.messages as ConversationMessage[],
-  };
+  return { topic, messages };
 };
 
-const playConversation = async (filePath: string) => {
-  // Load file
+const playConversation = async (filePath: string): Promise<void> => {
   const { topic, messages } = loadConversation(filePath);
-
-  // Print header
-  const title = path.basename(filePath);
-  console.log(`\nPlaying conversation: ${title}`);
+  console.log(`\nPlaying conversation: ${path.basename(filePath)}`);
   if (topic) console.log(`Topic: ${topic}`);
   console.log("");
 
-  // Build color map per speaker
-  const uniqueNames = [...new Set(messages.map((m) => m.from))];
-  const nameColors = new Map(uniqueNames.map((n) => [n, colorForName(n)]));
-
-  // Stream messages
-  for (const m of messages) {
-    const color = nameColors.get(m.from) || ANSI.colors[0];
-    const header = fmtHeader(m.from, color);
-    process.stdout.write(header);
-    await typeOut(m.content || "");
+  for (const { from, content } of messages) {
+    process.stdout.write(`${colorForName(from)}[${from}]${ANSI_RESET} `);
+    await typeOut(content || "");
     process.stdout.write("\n");
     await sleep(BETWEEN_MESSAGES_MS);
   }
@@ -129,8 +98,7 @@ const main = async (): Promise<void> => {
   try {
     await playConversation(resolved);
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error(`Playback error: ${message}`);
+    console.error(`Playback error: ${getErrorMessage(err)}`);
     process.exit(1);
   }
 };

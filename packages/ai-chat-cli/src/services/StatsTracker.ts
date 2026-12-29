@@ -6,7 +6,6 @@
  * is unavailable or the dependency is not installed.
  */
 
-import dotenv from "dotenv";
 import type { RedisClientType } from "redis";
 
 import {
@@ -17,157 +16,106 @@ import {
   STATS_TOTAL_MESSAGES_KEY,
   STATS_TOTAL_USER_MESSAGES_KEY,
 } from "@/config/statsConstants.js";
+import type { ConversationEntry } from "@/types/cli.js";
+import { getErrorMessage } from "@/utils/errors.js";
 
-dotenv.config();
+type ClientFactory = () => Promise<RedisClientType | null>;
 
-interface StatsTrackerOptions {
-  clientFactory?: () => Promise<RedisClientType | null>;
+interface MessageStats extends Pick<ConversationEntry, "role" | "content"> {
+  provider: string;
+  model?: string;
 }
 
-interface MessageStats {
-  role: string;
-  content: string;
-  provider?: string | null;
-  model?: string | null;
-}
+const TOTAL_KEY_BY_ROLE: Record<MessageStats["role"], string> = {
+  assistant: STATS_TOTAL_AI_MESSAGES_KEY,
+  user: STATS_TOTAL_USER_MESSAGES_KEY,
+};
 
-interface StoredMessage {
-  timestamp: string;
-  role: string;
-  provider: string | null;
-  model: string | null;
-  content: string;
-}
-
-export class StatsTracker {
-  private enabled: boolean;
-  private clientPromise: Promise<RedisClientType | null> | null = null;
-  private initialized = false;
-  private clientFactory: (() => Promise<RedisClientType | null>) | null;
-
-  constructor(options: StatsTrackerOptions = {}) {
-    this.enabled =
-      !!process.env.REDIS_URL ||
-      !!process.env.REDIS_HOST ||
-      !!process.env.REDIS_PORT;
-    this.clientFactory = options.clientFactory || null;
-  }
-
-  async getClient(): Promise<RedisClientType | null> {
-    if (!this.enabled) return null;
-    if (this.clientPromise) return this.clientPromise;
-
-    this.clientPromise = this.createClient();
-    return this.clientPromise;
-  }
-
-  private async createClient(): Promise<RedisClientType | null> {
-    try {
-      if (this.clientFactory) {
-        const client = await this.clientFactory();
-        if (!client) {
-          this.enabled = false;
-          return null;
-        }
-        this.initialized = true;
-        return client;
-      }
-
-      const { createClient } = await import("redis");
-
-      const url = process.env.REDIS_URL;
-      const client = url
-        ? createClient({ url })
-        : createClient({
-            socket: {
-              host: process.env.REDIS_HOST || "127.0.0.1",
-              port: parseInt(process.env.REDIS_PORT || "6379", 10),
-            },
-            password: process.env.REDIS_PASSWORD,
-          });
-
-      client.on("error", (err: Error) => {
-        console.warn(`Redis stats client error: ${err.message}`);
+const connectToRedis: ClientFactory = async () => {
+  const { createClient } = await import("redis");
+  const { REDIS_URL, REDIS_HOST, REDIS_PORT, REDIS_PASSWORD } = process.env;
+  const client: RedisClientType = REDIS_URL
+    ? createClient({ url: REDIS_URL })
+    : createClient({
+        socket: {
+          host: REDIS_HOST || "127.0.0.1",
+          port: Number(REDIS_PORT || 6379),
+        },
+        password: REDIS_PASSWORD,
       });
 
-      await client.connect();
-      this.initialized = true;
-      console.log("Redis stats tracker connected");
-      return client as RedisClientType;
-    } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : "Unknown error";
-      console.warn(`Redis stats tracker disabled: ${errorMessage}`);
-      this.enabled = false;
-      return null;
-    }
+  client.on("error", (error: Error) => {
+    console.warn(`Redis stats client error: ${error.message}`);
+  });
+
+  await client.connect();
+  console.log("Redis stats tracker connected");
+  return client;
+};
+
+export class StatsTracker {
+  private enabled = Boolean(
+    process.env.REDIS_URL || process.env.REDIS_HOST || process.env.REDIS_PORT,
+  );
+  private clientPromise: Promise<RedisClientType | null> | null = null;
+  private readonly clientFactory: ClientFactory;
+
+  constructor({
+    clientFactory = connectToRedis,
+  }: { clientFactory?: ClientFactory } = {}) {
+    this.clientFactory = clientFactory;
   }
 
+  /** Whether messages are being recorded. */
+  isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  /** Counts a message. Never rejects: stats must not break a conversation. */
   async recordMessage({
     role,
     content,
     provider,
     model,
   }: MessageStats): Promise<void> {
+    if (!this.enabled) return;
     try {
-      const client = await this.getClient();
+      this.clientPromise ??= this.connect();
+      const client = await this.clientPromise;
       if (!client) return;
 
-      const trimmedContent =
-        typeof content === "string"
-          ? content.slice(0, STATS_MAX_CONTENT_LENGTH)
-          : "";
-
-      const storedMessage: StoredMessage = {
+      const storedMessage = JSON.stringify({
         timestamp: new Date().toISOString(),
         role,
-        provider: provider || null,
-        model: model || null,
-        content: trimmedContent,
-      };
-
-      const payload = JSON.stringify(storedMessage);
+        provider,
+        model: model ?? null,
+        content: content.slice(0, STATS_MAX_CONTENT_LENGTH),
+      });
 
       const pipeline = client.multi();
       pipeline.incr(STATS_TOTAL_MESSAGES_KEY);
-
-      if (role === "assistant") {
-        pipeline.incr(STATS_TOTAL_AI_MESSAGES_KEY);
-      } else if (role === "user") {
-        pipeline.incr(STATS_TOTAL_USER_MESSAGES_KEY);
-      }
-
-      pipeline.lPush(STATS_LATEST_MESSAGES_KEY, payload);
+      pipeline.incr(TOTAL_KEY_BY_ROLE[role]);
+      pipeline.lPush(STATS_LATEST_MESSAGES_KEY, storedMessage);
       pipeline.lTrim(
         STATS_LATEST_MESSAGES_KEY,
         0,
         STATS_MAX_LATEST_MESSAGES - 1,
       );
-
       await pipeline.exec();
     } catch (error) {
-      // Swallow errors to avoid affecting the main app flow.
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      console.warn(`Failed to record stats: ${errorMessage}`);
+      console.warn(`Failed to record stats: ${getErrorMessage(error)}`);
     }
   }
 
-  /**
-   * Get stats tracker status
-   */
-  getStatus(): { enabled: boolean; initialized: boolean } {
-    return {
-      enabled: this.enabled,
-      initialized: this.initialized,
-    };
-  }
-
-  /**
-   * Disable the stats tracker
-   */
-  disable(): void {
-    this.enabled = false;
+  private async connect(): Promise<RedisClientType | null> {
+    let client: RedisClientType | null = null;
+    try {
+      client = await this.clientFactory();
+    } catch (error) {
+      console.warn(`Redis stats tracker disabled: ${getErrorMessage(error)}`);
+    }
+    this.enabled = client !== null;
+    return client;
   }
 }
 

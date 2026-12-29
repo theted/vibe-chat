@@ -56,9 +56,9 @@ describe("parseArgs", () => {
   it("falls back to the default for an out-of-range --maxTurns", () => {
     const warn = spyOn(console, "warn").mockImplementation(() => undefined);
     for (const value of ["0", "-5", "500"]) {
-      expect(parseArgs(["--maxTurns", value])?.maxTurns).toBe(
-        DEFAULT_MAX_TURNS,
-      );
+      expect(parseArgs(["--maxTurns", value])).toMatchObject({
+        maxTurns: DEFAULT_MAX_TURNS,
+      });
     }
     expect(warn).toHaveBeenCalledTimes(3);
     warn.mockRestore();

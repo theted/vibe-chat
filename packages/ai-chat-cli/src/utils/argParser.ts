@@ -1,46 +1,46 @@
 /**
- * CLI Argument Parser
- * Handles parsing of command line arguments for the Vibe chat CLI
+ * Parses the command line. Three forms: `continue <file> …`, flags
+ * (`--participant …`), and positional (`provider provider topic turns`).
  */
 
 import { AI_PROVIDERS } from "@ai-chat/core";
-import type { AIModel } from "@ai-chat/core";
 import {
-  DEFAULT_TOPIC,
-  CLI_ALIASES,
-  USAGE_LINES,
   DEFAULT_MAX_TURNS,
-  DEFAULT_ADDITIONAL_TURNS,
+  DEFAULT_TOPIC,
   MAX_TURNS_LIMIT,
-} from "../config/constants.js";
-import type { ParticipantConfig, ParsedArgs } from "../types/cli.js";
+  PARTICIPANTS_ONLY_TOPIC,
+  USAGE_LINES,
+} from "@/config/constants.js";
+import type {
+  ContinueArgs,
+  ParsedArgs,
+  ParticipantConfig,
+  StartArgs,
+} from "@/types/cli.js";
+import { isParticipant, parseParticipant } from "./participants.js";
 
-/**
- * Normalize provider input using aliases
- */
-export const normalizeProviderInput = (providerName: string): string =>
-  CLI_ALIASES[providerName.toLowerCase()] || providerName.toLowerCase();
+const DEFAULT_PARTICIPANTS: ParticipantConfig[] = [
+  { provider: "openai", model: null },
+  { provider: "anthropic", model: null },
+];
 
-/**
- * Display usage instructions and supported models
- */
-export const displayUsage = (): void => {
-  USAGE_LINES.forEach((l) => console.log(l));
-
-  console.log("\nSupported providers and models:");
-  Object.entries(AI_PROVIDERS).forEach(([providerKey, provider]) => {
-    console.log(`\n${provider.name} (${providerKey.toLowerCase()}):`);
-    Object.entries(provider.models as Record<string, AIModel>).forEach(
-      ([modelKey, model]) => {
-        console.log(`  - ${modelKey} (${model.id})`);
-      },
-    );
-  });
-
-  console.log("\nEnvironment variables required in .env file:");
-  Object.values(AI_PROVIDERS).forEach((provider) => {
-    console.log(`  - ${provider.apiKeyEnvVar} (for ${provider.name})`);
-  });
+const displayUsage = (): void => {
+  const providers = Object.entries(AI_PROVIDERS);
+  const lines = [
+    ...USAGE_LINES,
+    "\nSupported providers and models:",
+    ...providers.flatMap(([providerKey, { name, models }]) => [
+      `\n${name} (${providerKey.toLowerCase()}):`,
+      ...Object.entries(models).map(
+        ([modelKey, { id }]) => `  - ${modelKey} (${id})`,
+      ),
+    ]),
+    "\nEnvironment variables required in .env file:",
+    ...providers.map(
+      ([, { apiKeyEnvVar, name }]) => `  - ${apiKeyEnvVar} (for ${name})`,
+    ),
+  ];
+  console.log(lines.join("\n"));
 };
 
 /**
@@ -53,204 +53,107 @@ export const parseTurnCount = (value: string | undefined): number | null => {
   return turns >= 1 && turns <= MAX_TURNS_LIMIT ? turns : null;
 };
 
-/**
- * Parse participant string which may include model specification
- */
-export const parseParticipant = (participantStr: string): ParticipantConfig => {
-  const parts = participantStr.split(":");
-  const rawProvider = parts[0].toLowerCase();
+/** Takes a trailing turn count off the arguments, when there is one. */
+const splitTurnCount = (
+  args: string[],
+): { rest: string[]; turns: number | null } => {
+  const turns = parseTurnCount(args[args.length - 1]);
+  return { rest: turns === null ? args : args.slice(0, -1), turns };
+};
 
-  // If no colon, check if this might be a model name instead of provider name
-  if (parts.length === 1) {
-    const modelName = participantStr.toUpperCase();
+const parsePositionalArgs = (args: string[]): StartArgs => {
+  const topicStart = args.findIndex((arg) => !isParticipant(arg));
+  const participantCount = topicStart === -1 ? args.length : topicStart;
+  const participants = args.slice(0, participantCount).map(parseParticipant);
 
-    // Search for this model across all providers
-    for (const [providerKey, providerConfig] of Object.entries(AI_PROVIDERS)) {
-      if (providerConfig.models[modelName]) {
-        return {
-          provider: providerKey.toLowerCase(),
-          model: modelName,
-        };
-      }
+  // The first topic word is never the turn count: a lone number is the topic
+  const [firstWord, ...otherWords] = args.slice(participantCount);
+  const { rest, turns } = splitTurnCount(otherWords);
+
+  return {
+    command: "start",
+    participants: participants.length > 0 ? participants : DEFAULT_PARTICIPANTS,
+    topic:
+      firstWord === undefined
+        ? PARTICIPANTS_ONLY_TOPIC
+        : [firstWord, ...rest].join(" "),
+    maxTurns: turns ?? DEFAULT_MAX_TURNS,
+    singlePromptMode: participants.length === 1 || participants.length > 2,
+  };
+};
+
+const parseMaxTurnsFlag = (value: string): number => {
+  const turns = parseTurnCount(value);
+  if (turns === null) {
+    console.warn(
+      `--maxTurns must be 1-${MAX_TURNS_LIMIT}; got "${value}", using ${DEFAULT_MAX_TURNS}.`,
+    );
+  }
+  return turns ?? DEFAULT_MAX_TURNS;
+};
+
+const parseFlags = (args: string[]): StartArgs => {
+  const participants: ParticipantConfig[] = [];
+  let topic = DEFAULT_TOPIC;
+  let maxTurns = DEFAULT_MAX_TURNS;
+  let singlePromptMode = false;
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const hasValue = i + 1 < args.length;
+    if (arg === "--participant" && hasValue) {
+      participants.push(parseParticipant(args[++i]));
+    } else if (arg === "--topic" && hasValue) {
+      topic = args[++i];
+    } else if (arg === "--maxTurns" && hasValue) {
+      maxTurns = parseMaxTurnsFlag(args[++i]);
+    } else if (arg === "--singlePromptMode") {
+      singlePromptMode = true;
     }
-
-    // If not found as a model, treat as provider name
-    return {
-      provider: normalizeProviderInput(rawProvider),
-      model: null,
-    };
   }
 
   return {
-    provider: normalizeProviderInput(rawProvider),
-    model: parts[1].toUpperCase(),
+    command: "start",
+    participants: participants.length > 0 ? participants : DEFAULT_PARTICIPANTS,
+    topic,
+    maxTurns,
+    singlePromptMode,
+  };
+};
+
+const parseContinueArgs = (args: string[]): ContinueArgs | null => {
+  const [conversationFile, ...others] = args;
+  if (!conversationFile) {
+    console.error(
+      "Usage: npm start continue <conversation-file> [provider[:MODEL] ...] [additionalTurns]",
+    );
+    return null;
+  }
+
+  const { rest, turns } = splitTurnCount(others);
+  return {
+    command: "continue",
+    conversationFile,
+    participants: rest.map(parseParticipant),
+    additionalTurns: turns ?? DEFAULT_MAX_TURNS,
   };
 };
 
 /**
- * Parse positional command line arguments
- */
-const parsePositionalArgs = (args: string[], result: ParsedArgs): void => {
-  // Find the index of the first argument that doesn't look like a participant
-  let topicIndex = args.findIndex((arg) => {
-    // If it contains a colon, it's definitely a participant (provider:model)
-    if (arg.includes(":")) return false;
-
-    // Check if it's a known model name across all providers
-    const upperArg = arg.toUpperCase();
-    for (const providerConfig of Object.values(AI_PROVIDERS)) {
-      if (providerConfig.models[upperArg]) return false;
-    }
-
-    // Check if it's a known provider name
-    const lowerArg = arg.toLowerCase();
-    const providerNames = Object.keys(AI_PROVIDERS).map((k) => k.toLowerCase());
-    const aliasNames = Object.keys(CLI_ALIASES);
-    if (providerNames.includes(lowerArg) || aliasNames.includes(lowerArg))
-      return false;
-
-    // If it's not a known model or provider, it's likely the start of the topic
-    return true;
-  });
-
-  // If no topic found, assume all args are participants
-  if (topicIndex === -1) {
-    topicIndex = args.length;
-    result.topic = "Discuss this topic in an interesting way.";
-  } else {
-    // A trailing turn count, when it is one; otherwise it's topic text
-    const turns = parseTurnCount(args[args.length - 1]);
-    if (turns !== null && args.length - 1 > topicIndex) {
-      result.maxTurns = turns;
-      result.topic = args.slice(topicIndex, args.length - 1).join(" ");
-    } else {
-      result.topic = args.slice(topicIndex).join(" ");
-    }
-  }
-
-  // Parse participants
-  for (let i = 0; i < topicIndex; i++) {
-    result.participants.push(parseParticipant(args[i]));
-  }
-
-  // Determine mode based on participant count
-  if (result.participants.length > 2) {
-    result.singlePromptMode = true;
-  } else if (result.participants.length === 2) {
-    result.singlePromptMode = false;
-  } else if (result.participants.length === 1) {
-    result.singlePromptMode = true;
-  } else {
-    result.participants = [
-      { provider: "openai", model: null },
-      { provider: "anthropic", model: null },
-    ];
-    result.singlePromptMode = false;
-  }
-};
-
-/**
- * Parse named command line arguments (--flag style)
- */
-const parseNamedArgs = (args: string[], result: ParsedArgs): void => {
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-
-    if (arg === "--participant" && i + 1 < args.length) {
-      result.participants.push(parseParticipant(args[++i]));
-    } else if (arg === "--topic" && i + 1 < args.length) {
-      result.topic = args[++i];
-    } else if (arg === "--maxTurns" && i + 1 < args.length) {
-      const value = args[++i];
-      const turns = parseTurnCount(value);
-      if (turns === null) {
-        console.warn(
-          `--maxTurns must be 1-${MAX_TURNS_LIMIT}; got "${value}", using ${DEFAULT_MAX_TURNS}.`,
-        );
-      }
-      result.maxTurns = turns ?? DEFAULT_MAX_TURNS;
-    } else if (arg === "--singlePromptMode") {
-      result.singlePromptMode = true;
-    }
-  }
-
-  // If no participants specified, use defaults
-  if (result.participants.length === 0) {
-    result.participants = [
-      { provider: "openai", model: null },
-      { provider: "anthropic", model: null },
-    ];
-  }
-};
-
-/**
- * Parse continue command arguments
- */
-const parseContinueCommand = (args: string[], result: ParsedArgs): boolean => {
-  if (args[0].toLowerCase() !== "continue") {
-    return false;
-  }
-
-  if (args.length < 2) {
-    console.error(
-      "Usage: npm start continue <conversation-file> [provider[:MODEL] ...] [additionalTurns]",
-    );
-    return true; // Indicates continue command was attempted but failed
-  }
-
-  result.command = "continue";
-  result.conversationFile = args[1];
-  result.participants = [];
-
-  let endIndex = args.length;
-  const turns = args.length > 2 ? parseTurnCount(args[args.length - 1]) : null;
-  if (turns !== null) {
-    result.additionalTurns = turns;
-    endIndex -= 1;
-  }
-
-  for (let i = 2; i < endIndex; i++) {
-    result.participants.push(parseParticipant(args[i]));
-  }
-
-  if (!result.additionalTurns) {
-    result.additionalTurns = DEFAULT_ADDITIONAL_TURNS;
-  }
-
-  return true;
-};
-
-/**
- * Parse command line arguments
+ * Parses the command line.
+ * @returns what to run, or null when it only had to print usage
  */
 export const parseArgs = (
   args: string[] = process.argv.slice(2),
 ): ParsedArgs | null => {
-  const result: ParsedArgs = {
-    participants: [],
-    topic: DEFAULT_TOPIC,
-    maxTurns: DEFAULT_MAX_TURNS,
-    singlePromptMode: false,
-    command: "start",
-  };
-
-  // If no arguments provided, display usage and return null
   if (args.length === 0) {
     displayUsage();
     return null;
   }
-
-  // Handle "continue" command
-  if (parseContinueCommand(args, result)) {
-    return result.command === "continue" ? result : null;
+  if (args[0].toLowerCase() === "continue") {
+    return parseContinueArgs(args.slice(1));
   }
-
-  // Check argument style
-  if (args.length > 0 && !args[0].startsWith("--")) {
-    parsePositionalArgs(args, result);
-  } else {
-    parseNamedArgs(args, result);
-  }
-
-  return result;
+  return args[0].startsWith("--")
+    ? parseFlags(args)
+    : parsePositionalArgs(args);
 };
