@@ -2,20 +2,21 @@ import type { Server } from "socket.io";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 
 import { DASHBOARD_ROOM_ID } from "@/config/serverConfig.js";
-import type { MetricsHistoryEntry, MetricsSnapshot } from "@/types.js";
-import type { RedisClient } from "./RedisClient.js";
-import type { MetricsBucket } from "./metricsUtils.js";
+import type {
+  DetailedMetricsReport,
+  MetricsHistoryEntry,
+  MetricsReport,
+} from "@/types.js";
+import { loadMetricsState, persistMetricsState } from "./metricsPersistence.js";
 import {
-  loadMetricsState,
-  persistMetricsState,
-  type MetricsRedisKeys,
-} from "./metricsPersistence.js";
-import { MetricsStateStore } from "./MetricsStateStore.js";
+  MetricsStateStore,
+  type AIErrorSample,
+  type AIResponseSample,
+} from "./MetricsStateStore.js";
+import type { RedisClient } from "./RedisClient.js";
 
 type MetricsServiceOptions = {
   redisClient?: RedisClient | null;
-  metricsKey?: string;
-  historyKey?: string;
 };
 
 const BROADCAST_THROTTLE_MS = 2000;
@@ -30,106 +31,48 @@ const MIN_PERSIST_DELAY_MS = 50;
 export class MetricsService {
   private io: Server;
   private redis: RedisClient | null;
-  private redisKeys: MetricsRedisKeys;
-  private store: MetricsStateStore;
-  private lastBroadcast: number;
-  private broadcastInterval: number;
-  private persistenceThrottleMs: number;
-  private lastPersist: number;
-  private pendingPersistTimeout: NodeJS.Timeout | null;
-  private broadcastTimer: NodeJS.Timeout | null = null;
+  private store = new MetricsStateStore();
+  private lastBroadcast = Date.now();
+  private lastPersist = 0;
+  private pendingPersistTimeout: NodeJS.Timeout | null = null;
+  private broadcastTimer: NodeJS.Timeout | null;
 
-  constructor(io: Server, options: MetricsServiceOptions = {}) {
+  constructor(io: Server, { redisClient = null }: MetricsServiceOptions = {}) {
     this.io = io;
-    this.redis = options.redisClient ?? null;
-    this.redisKeys = {
-      metrics: options.metricsKey || "metrics-service:metrics",
-      history: options.historyKey || "metrics-service:history",
-      providerStats: "metrics-service:provider-stats",
-      errorLogs: "metrics-service:error-logs",
-    };
-    this.store = new MetricsStateStore();
-    this.lastBroadcast = Date.now();
-    this.broadcastInterval = BROADCAST_THROTTLE_MS;
-    this.persistenceThrottleMs = PERSISTENCE_THROTTLE_MS;
-    this.lastPersist = 0;
-    this.pendingPersistTimeout = null;
-
-    this.startMetricsBroadcast();
+    this.redis = redisClient;
+    this.broadcastTimer = setInterval(
+      () => this.broadcastMetrics(),
+      BROADCAST_HEARTBEAT_MS,
+    );
+    // Never the reason the process stays alive
+    this.broadcastTimer.unref?.();
   }
 
+  /** Restore what an earlier run persisted. */
   async initialize(): Promise<void> {
-    if (!this.redis) {
-      return;
-    }
+    if (!this.redis) return;
 
     try {
-      const state = await loadMetricsState(
-        this.redis,
-        this.redisKeys,
-        this.store.currentMetrics,
-        this.store.maxErrorLogs,
-      );
-      this.store.hydrate(state);
+      this.store.hydrate(await loadMetricsState(this.redis));
       this.lastPersist = Date.now();
     } catch (error) {
       console.error("⚠️  Failed to load metrics from Redis:", error);
     }
   }
 
-  markDirty(): void {
-    if (!this.redis) {
-      return;
-    }
+  /** Save now, cancelling any scheduled save. Never rejects. */
+  async flushPersistence(): Promise<void> {
+    if (!this.redis) return;
 
-    const now = Date.now();
-    const elapsed = now - this.lastPersist;
-
-    if (elapsed >= this.persistenceThrottleMs) {
-      this.flushPersistence();
-      return;
-    }
-
-    if (this.pendingPersistTimeout) {
-      return;
-    }
-
-    const delay = Math.max(
-      this.persistenceThrottleMs - elapsed,
-      MIN_PERSIST_DELAY_MS,
-    );
-    this.pendingPersistTimeout = setTimeout(() => {
-      this.pendingPersistTimeout = null;
-      this.flushPersistence();
-    }, delay);
-  }
-
-  flushPersistence(): Promise<void> | undefined {
-    if (!this.redis) {
-      return;
-    }
-
-    if (this.pendingPersistTimeout) {
-      clearTimeout(this.pendingPersistTimeout);
-      this.pendingPersistTimeout = null;
-    }
-
+    this.cancelPendingPersist();
     this.lastPersist = Date.now();
 
-    return persistMetricsState(
-      this.redis,
-      this.redisKeys,
-      this.store.getPersistenceState(),
-    ).catch((error) => {
+    try {
+      await persistMetricsState(this.redis, this.store.getPersistenceState());
+    } catch (error) {
       console.error("⚠️  Failed to persist metrics to Redis:", error);
       this.lastPersist = 0;
-    });
-  }
-
-  /** A change to the store: schedule a save and tell the dashboard. */
-  private commit(): void {
-    this.markDirty();
-    this.broadcastMetrics();
+    }
   }
 
   // The store aggregates globally; the identifiers stay in the signature so
@@ -139,31 +82,22 @@ export class MetricsService {
     this.commit();
   }
 
-  recordAIResponse(params: {
-    providerKey?: string;
-    modelKey?: string;
-    responseTimeMs?: number;
-  }): void {
-    this.store.recordAIResponse(params);
-    this.commit();
-  }
-
-  recordAIError(params: {
-    providerKey?: string;
-    modelKey?: string;
-    responseTimeMs?: number;
-    errorMessage?: string;
-  }): void {
-    this.store.recordAIError(params);
-    this.commit();
-  }
-
   recordUserMessage(
     _roomId: string,
     _username: string,
     _message: unknown,
   ): void {
     this.store.recordUserMessage();
+    this.commit();
+  }
+
+  recordAIResponse(sample: AIResponseSample): void {
+    this.store.recordAIResponse(sample);
+    this.commit();
+  }
+
+  recordAIError(sample: AIErrorSample): void {
+    this.store.recordAIError(sample);
     this.commit();
   }
 
@@ -177,47 +111,16 @@ export class MetricsService {
     this.commit();
   }
 
-  getMetrics(): MetricsSnapshot & {
-    timestamp: number;
-    uptime: number;
-    deployedAt: number | null;
-  } {
+  getMetrics(): MetricsReport {
     return this.store.getMetrics();
   }
 
-  getDetailedMetrics(): MetricsSnapshot & {
-    timestamp: number;
-    uptime: number;
-    deployedAt: number | null;
-    hourly: MetricsBucket;
-  } {
+  getDetailedMetrics(): DetailedMetricsReport {
     return this.store.getDetailedMetrics();
   }
 
-  /**
-   * Push the current metrics to the dashboard, at most once per throttle
-   * window. Only the dashboard room hears it: chat sockets have no use for
-   * it. Error logs in it carry a kind, never raw provider text.
-   */
-  broadcastMetrics(): void {
-    const now = Date.now();
-    if (now - this.lastBroadcast < this.broadcastInterval) {
-      return;
-    }
-
-    this.lastBroadcast = now;
-    this.io
-      .to(DASHBOARD_ROOM_ID)
-      .emit(SOCKET_EVENTS.METRICS_UPDATE, this.getMetrics());
-  }
-
-  startMetricsBroadcast(): void {
-    if (this.broadcastTimer) return;
-    this.broadcastTimer = setInterval(() => {
-      this.broadcastMetrics();
-    }, BROADCAST_HEARTBEAT_MS);
-    // Never the reason the process stays alive
-    this.broadcastTimer.unref?.();
+  getMetricsHistory(duration?: number): MetricsHistoryEntry[] {
+    return this.store.getMetricsHistory(duration);
   }
 
   /** Stop the heartbeat and any pending save (shutdown, tests). */
@@ -226,13 +129,52 @@ export class MetricsService {
       clearInterval(this.broadcastTimer);
       this.broadcastTimer = null;
     }
-    if (this.pendingPersistTimeout) {
-      clearTimeout(this.pendingPersistTimeout);
-      this.pendingPersistTimeout = null;
-    }
+    this.cancelPendingPersist();
   }
 
-  getMetricsHistory(duration?: number): MetricsHistoryEntry[] {
-    return this.store.getMetricsHistory(duration);
+  /** A change to the store: schedule a save and tell the dashboard. */
+  private commit(): void {
+    this.schedulePersist();
+    this.broadcastMetrics();
+  }
+
+  /** Save at once, or at the end of the current throttle window. */
+  private schedulePersist(): void {
+    if (!this.redis) return;
+
+    const elapsed = Date.now() - this.lastPersist;
+    if (elapsed >= PERSISTENCE_THROTTLE_MS) {
+      void this.flushPersistence();
+      return;
+    }
+
+    this.pendingPersistTimeout ??= setTimeout(
+      () => {
+        this.pendingPersistTimeout = null;
+        void this.flushPersistence();
+      },
+      Math.max(PERSISTENCE_THROTTLE_MS - elapsed, MIN_PERSIST_DELAY_MS),
+    );
+  }
+
+  private cancelPendingPersist(): void {
+    if (!this.pendingPersistTimeout) return;
+    clearTimeout(this.pendingPersistTimeout);
+    this.pendingPersistTimeout = null;
+  }
+
+  /**
+   * Push the current metrics to the dashboard, at most once per throttle
+   * window. Only the dashboard room hears it: chat sockets have no use for
+   * it. Error logs in it carry a kind, never raw provider text.
+   */
+  private broadcastMetrics(): void {
+    const now = Date.now();
+    if (now - this.lastBroadcast < BROADCAST_THROTTLE_MS) return;
+
+    this.lastBroadcast = now;
+    this.io
+      .to(DASHBOARD_ROOM_ID)
+      .emit(SOCKET_EVENTS.METRICS_UPDATE, this.getMetrics());
   }
 }

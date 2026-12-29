@@ -1,232 +1,161 @@
-import express from "express";
+import express, { type Router } from "express";
 import { describe, it, expect } from "bun:test";
 import type { AddressInfo } from "node:net";
-import {
-  createHealthRouter,
-  createMetricsRouter,
-  createRoomsRouter,
-  createStatsRouter,
-} from "./index.js";
+import { createApiRouter, createHealthRouter } from "./index.js";
 import type { SocketController } from "@/controllers/SocketController.js";
 import type { MetricsService } from "@/services/MetricsService.js";
 
-const createTestApp = () => {
-  const app = express();
-  app.use(express.json());
-  return app;
-};
-
-const withServer = async <T>(
-  app: express.Express,
-  action: (baseUrl: string) => Promise<T>,
-): Promise<T> => {
+/** GET `path` from a throwaway server running just this router. */
+const get = async (router: Router, path: string) => {
+  const app = express().use(router);
   const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
     const instance = app.listen(0, () => resolve(instance));
   });
-  const address = server.address() as AddressInfo;
-  const baseUrl = `http://127.0.0.1:${address.port}`;
+  const { port } = server.address() as AddressInfo;
   try {
-    return await action(baseUrl);
+    const response = await fetch(`http://127.0.0.1:${port}${path}`);
+    return { status: response.status, body: await response.json() };
   } finally {
-    await new Promise<void>((resolve, reject) => {
-      server.close((error) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        resolve();
-      });
-    });
+    await new Promise((resolve) => server.close(resolve));
   }
 };
 
-describe("server routes integration", () => {
+const apiRouter = (
+  socketController?: object,
+  metricsService?: object,
+): Router =>
+  createApiRouter({
+    getSocketController: () => socketController as SocketController | undefined,
+    getMetricsService: () => metricsService as MetricsService | undefined,
+  });
+
+describe("health routes", () => {
   it("serves health checks", async () => {
-    const app = createTestApp();
-    app.use(createHealthRouter());
+    const { status, body } = await get(createHealthRouter(), "/health");
 
-    await withServer(app, async (baseUrl) => {
-      const response = await fetch(`${baseUrl}/health`);
-      const body = await response.json();
-
-      expect(response.status).toBe(200);
-      expect(body.status).toBe("ok");
-      expect(typeof body.timestamp).toBe("number");
-      expect(typeof body.uptime).toBe("number");
-    });
+    expect(status).toBe(200);
+    expect(body.status).toBe("ok");
+    expect(typeof body.timestamp).toBe("number");
+    expect(typeof body.uptime).toBe("number");
   });
 
   it("reports ok on detailed health when no dependency is down", async () => {
-    const app = createTestApp();
-    app.use(
-      createHealthRouter({
-        checks: {
-          redis: async () => ({ status: "up", latencyMs: 1 }),
-          chroma: async () => ({ status: "disabled" }),
-        },
-      }),
-    );
+    const router = createHealthRouter({
+      checks: {
+        redis: async () => ({ status: "up", latencyMs: 1 }),
+        chroma: async () => ({ status: "disabled" }),
+      },
+    });
 
-    await withServer(app, async (baseUrl) => {
-      const response = await fetch(`${baseUrl}/health/detailed`);
-      const body = await response.json();
+    const { status, body } = await get(router, "/health/detailed");
 
-      expect(response.status).toBe(200);
-      expect(body.status).toBe("ok");
-      expect(body.checks).toEqual({
-        redis: { status: "up", latencyMs: 1 },
-        chroma: { status: "disabled" },
-      });
+    expect(status).toBe(200);
+    expect(body.status).toBe("ok");
+    expect(body.checks).toEqual({
+      redis: { status: "up", latencyMs: 1 },
+      chroma: { status: "disabled" },
     });
   });
 
   it("answers 503 on detailed health when a dependency is down", async () => {
-    const app = createTestApp();
-    app.use(
-      createHealthRouter({
-        checks: {
-          redis: async () => ({ status: "up", latencyMs: 1 }),
-          chroma: async () => ({ status: "down", error: "unreachable" }),
-        },
-      }),
-    );
+    const router = createHealthRouter({
+      checks: {
+        redis: async () => ({ status: "up", latencyMs: 1 }),
+        chroma: async () => ({ status: "down", error: "unreachable" }),
+      },
+    });
 
-    await withServer(app, async (baseUrl) => {
-      const response = await fetch(`${baseUrl}/health/detailed`);
-      const body = await response.json();
+    const { status, body } = await get(router, "/health/detailed");
 
-      expect(response.status).toBe(503);
-      expect(body.status).toBe("unhealthy");
-      expect(body.checks.chroma).toEqual({
-        status: "down",
-        error: "unreachable",
-      });
+    expect(status).toBe(503);
+    expect(body.status).toBe("unhealthy");
+    expect(body.checks.chroma).toEqual({
+      status: "down",
+      error: "unreachable",
     });
   });
 
   it("counts a check that throws as down", async () => {
-    const app = createTestApp();
-    app.use(
-      createHealthRouter({
-        checks: {
-          redis: async () => {
-            throw new Error("boom");
-          },
+    const router = createHealthRouter({
+      checks: {
+        redis: async () => {
+          throw new Error("boom");
         },
-      }),
-    );
+      },
+    });
 
-    await withServer(app, async (baseUrl) => {
-      const response = await fetch(`${baseUrl}/health/detailed`);
-      const body = await response.json();
+    const { status, body } = await get(router, "/health/detailed");
 
-      expect(response.status).toBe(503);
-      expect(body.checks.redis).toEqual({
-        status: "down",
-        error: "check failed",
-      });
+    expect(status).toBe(503);
+    expect(body.checks.redis).toEqual({
+      status: "down",
+      error: "check failed",
     });
   });
+});
 
-  it("returns stats when socket controller is ready", async () => {
-    const app = createTestApp();
-    const statsPayload = { activeRooms: 2, activeUsers: 4 };
-    app.use(
-      createStatsRouter({
-        getSocketController: () =>
-          ({
-            getStats: () => statsPayload,
-          }) as unknown as SocketController,
-      }),
-    );
-
-    await withServer(app, async (baseUrl) => {
-      const response = await fetch(`${baseUrl}/api/stats`);
-      const body = await response.json();
-
-      expect(response.status).toBe(200);
-      expect(body).toEqual(statsPayload);
+describe("API routes", () => {
+  it("returns stats and rooms from the socket controller", async () => {
+    const stats = { activeRooms: 2, activeUsers: 4 };
+    const rooms = [{ id: "lobby", name: "Lobby" }];
+    const router = apiRouter({
+      getStats: () => stats,
+      roomManager: { getRoomList: () => rooms },
     });
-  });
 
-  it("returns 503 for stats when socket controller is missing", async () => {
-    const app = createTestApp();
-    app.use(createStatsRouter({ getSocketController: () => undefined }));
-
-    await withServer(app, async (baseUrl) => {
-      const response = await fetch(`${baseUrl}/api/stats`);
-      const body = await response.json();
-
-      expect(response.status).toBe(503);
-      expect(body).toEqual({ error: "Socket controller not ready" });
+    expect(await get(router, "/api/stats")).toEqual({
+      status: 200,
+      body: stats,
     });
-  });
-
-  it("returns rooms from the socket controller", async () => {
-    const app = createTestApp();
-    const roomsPayload = [{ id: "lobby", name: "Lobby" }];
-    app.use(
-      createRoomsRouter({
-        getSocketController: () =>
-          ({
-            roomManager: {
-              getRoomList: () => roomsPayload,
-            },
-          }) as unknown as SocketController,
-      }),
-    );
-
-    await withServer(app, async (baseUrl) => {
-      const response = await fetch(`${baseUrl}/api/rooms`);
-      const body = await response.json();
-
-      expect(response.status).toBe(200);
-      expect(body).toEqual(roomsPayload);
+    expect(await get(router, "/api/rooms")).toEqual({
+      status: 200,
+      body: rooms,
     });
   });
 
   it("returns metrics and history from the metrics service", async () => {
-    const app = createTestApp();
-    const metricsPayload = { activeConnections: 1 };
-    const historyPayload = [{ timestamp: 1, activeConnections: 2 }];
-    app.use(
-      createMetricsRouter({
-        getMetricsService: () =>
-          ({
-            getDetailedMetrics: () => metricsPayload,
-            getMetricsHistory: (duration?: number) => {
-              expect(duration).toBe(60);
-              return historyPayload;
-            },
-          }) as unknown as MetricsService,
-      }),
-    );
+    const metrics = { activeConnections: 1 };
+    const history = [{ timestamp: 1, activeConnections: 2 }];
+    const router = apiRouter(undefined, {
+      getDetailedMetrics: () => metrics,
+      getMetricsHistory: (duration?: number) => {
+        expect(duration).toBe(60);
+        return history;
+      },
+    });
 
-    await withServer(app, async (baseUrl) => {
-      const metricsResponse = await fetch(`${baseUrl}/api/metrics`);
-      const metricsBody = await metricsResponse.json();
-      const historyResponse = await fetch(
-        `${baseUrl}/api/metrics/history?duration=60`,
-      );
-      const historyBody = await historyResponse.json();
-
-      expect(metricsResponse.status).toBe(200);
-      expect(metricsBody).toEqual(metricsPayload);
-      expect(historyResponse.status).toBe(200);
-      expect(historyBody).toEqual(historyPayload);
+    expect(await get(router, "/api/metrics")).toEqual({
+      status: 200,
+      body: metrics,
+    });
+    expect(await get(router, "/api/metrics/history?duration=60")).toEqual({
+      status: 200,
+      body: history,
     });
   });
 
-  it("returns 503 for metrics when service is missing", async () => {
-    const app = createTestApp();
-    app.use(createMetricsRouter({ getMetricsService: () => undefined }));
+  it.each([
+    ["/api/stats", "Socket controller not ready"],
+    ["/api/rooms", "Socket controller not ready"],
+    ["/api/metrics", "Metrics service not ready"],
+    ["/api/metrics/history", "Metrics service not ready"],
+  ])("answers 503 on %s before startup finishes", async (path, error) => {
+    expect(await get(apiRouter(), path)).toEqual({
+      status: 503,
+      body: { error },
+    });
+  });
 
-    await withServer(app, async (baseUrl) => {
-      const response = await fetch(`${baseUrl}/api/metrics`);
-      const body = await response.json();
-
-      expect(response.status).toBe(503);
-      expect(body).toEqual({ error: "Metrics service not ready" });
+  it.each([
+    ["/api/stats", "Failed to get stats"],
+    ["/api/rooms", "Failed to get rooms"],
+    ["/api/metrics", "Failed to get metrics"],
+    ["/api/metrics/history", "Failed to get metrics history"],
+  ])("answers 500 on %s when reading throws", async (path, error) => {
+    // Empty services: every read calls a method that isn't there
+    expect(await get(apiRouter({}, {}), path)).toEqual({
+      status: 500,
+      body: { error },
     });
   });
 });

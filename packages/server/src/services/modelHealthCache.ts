@@ -17,7 +17,7 @@ import path from "path";
 const CACHE_FILE_NAME = "model-health.json";
 const LOG_PREFIX = "[model-health]";
 
-export const DEFAULT_HEALTH_TTL_MS = 24 * 60 * 60 * 1000; // 24h
+const DEFAULT_HEALTH_TTL_MS = 24 * 60 * 60 * 1000; // 24h
 
 export type HealthCacheEntry = {
   /** Provider model id string at the time of the check (e.g. "gpt-5.5"). */
@@ -70,7 +70,7 @@ const writeHealthCache = (cache: ModelHealthCache): void => {
 
 // ── Trust decision (pure) ─────────────────────────────────────────────────────
 
-export type ClassifyOptions = {
+type ClassifyOptions = {
   ttlMs: number;
   /** Epoch ms; defaults to Date.now(). */
   now?: number;
