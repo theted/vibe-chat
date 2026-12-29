@@ -49,7 +49,11 @@ const useRejectedDraft = () => {
     );
   }, []);
 
-  return [rejectedDraft, handBack] as const;
+  // A composer that mounts again takes the draft back again, so one that has
+  // been dealt with must not linger
+  const clearDraft = useCallback(() => setRejectedDraft(null), []);
+
+  return [rejectedDraft, handBack, clearDraft] as const;
 };
 
 export const useMessageDelivery = ({
@@ -57,7 +61,7 @@ export const useMessageDelivery = ({
   store,
   showToast,
 }: UseMessageDeliveryOptions) => {
-  const [rejectedDraft, handBackDraft] = useRejectedDraft();
+  const [rejectedDraft, handBackDraft, clearDraft] = useRejectedDraft();
   const [delivery] = useState(() =>
     createMessageDelivery({
       emitWithAck: socket.emitWithAck,
@@ -96,8 +100,23 @@ export const useMessageDelivery = ({
     };
   }, [socket, store, delivery]);
 
+  const sendMessage = useCallback(
+    (content: string, replyToMessageId?: string) => {
+      clearDraft();
+      delivery.send(content, replyToMessageId);
+    },
+    [clearDraft, delivery],
+  );
+
+  /** On logout: nothing of this user's reaches the next one's composer. */
+  const forgetMessages = useCallback(() => {
+    clearDraft();
+    delivery.forget();
+  }, [clearDraft, delivery]);
+
   return {
-    sendMessage: delivery.send,
+    sendMessage,
+    forgetMessages,
     rejectedDraft,
     handBackUnconfirmed: delivery.handBackUnconfirmed,
   };
