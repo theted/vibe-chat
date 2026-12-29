@@ -3,11 +3,12 @@
  * Express + Socket.IO server for real-time Vibe chat
  */
 
+// First: other modules read the environment while they load
+import "dotenv/config";
 import express from "express";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import cors from "cors";
-import dotenv from "dotenv";
 import { ChatOrchestrator } from "@ai-chat/core";
 import { SocketController } from "./controllers/SocketController.js";
 import { MetricsService } from "./services/MetricsService.js";
@@ -26,8 +27,6 @@ import {
 } from "./utils/serverLifecycle.js";
 import { describeError } from "./utils/socketErrors.js";
 import { allowedOrigins, clientUrl, port } from "./config/serverConfig.js";
-
-dotenv.config();
 
 const app = express();
 const server = createServer(app);

@@ -32,6 +32,9 @@ export const createRedisClient = async ({
   let connected = false;
   const client = createClient({
     url: redisUrl,
+    // Held commands would stall every message until Redis came back: history
+    // writes and rate-limit checks are awaited, and both cope with a failure
+    disableOfflineQueue: true,
     socket: {
       reconnectStrategy: (retries) =>
         connected || Date.now() < giveUpAt

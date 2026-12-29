@@ -56,7 +56,12 @@ export class MetricsService {
       this.store.hydrate(await loadMetricsState(this.redis));
       this.lastPersist = Date.now();
     } catch (error) {
-      console.error("⚠️  Failed to load metrics from Redis:", error);
+      // Saving now would replace the stored totals with this run's zeros
+      this.redis = null;
+      console.error(
+        "⚠️  Failed to load metrics from Redis, not saving any until restart:",
+        error,
+      );
     }
   }
 
