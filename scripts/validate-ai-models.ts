@@ -20,18 +20,19 @@
  *                                              # ids still exist in the live catalog
  */
 
-import { AI_PROVIDERS } from "../packages/ai-chat-core/src/config/aiProviders/index.js";
+import { OPENROUTER_API_KEY_ENV_VAR } from "../packages/ai-chat-core/src/config/aiProviders/constants.js";
 import { DEFAULT_MODELS } from "../packages/ai-chat-core/src/config/aiProviders/defaults.js";
-import { DEFAULT_AI_PARTICIPANTS } from "../packages/ai-configs/src/participants.js";
+import { AI_PROVIDERS } from "../packages/ai-chat-core/src/config/aiProviders/index.js";
+import {
+  DEFAULT_AI_PARTICIPANTS,
+  getActiveParticipants,
+} from "../packages/ai-configs/src/participants.js";
 
 const OPENROUTER_CATALOG_URL = "https://openrouter.ai/api/v1/models";
-const OPENROUTER_ENV_VAR = "OPENROUTER_API_KEY";
+const CATALOG_TIMEOUT_SECONDS = "60";
 
-type Problem = { severity: "error" | "warn"; message: string };
-
-const problems: Problem[] = [];
-const err = (message: string) => problems.push({ severity: "error", message });
-const warn = (message: string) => problems.push({ severity: "warn", message });
+const errors: string[] = [];
+const warnings: string[] = [];
 
 // The server enables every active participant minus the DISABLED_AI_MODELS
 // env var (aiModels.ts imports the built @ai-chat/core, so it is mirrored
@@ -42,41 +43,51 @@ const disabledIds = new Set(
     .map((entry) => entry.trim())
     .filter(Boolean),
 );
-const ENABLED_AI_MODELS = DEFAULT_AI_PARTICIPANTS.filter(
-  (p) => p.status === "active" && !disabledIds.has(p.id),
-).map((p) => p.id);
-
-const enabledSet = new Set(ENABLED_AI_MODELS);
-const participantsById = new Map(DEFAULT_AI_PARTICIPANTS.map((p) => [p.id, p]));
+const activeParticipants = getActiveParticipants();
+const enabledIds = activeParticipants
+  .map((p) => p.id)
+  .filter((id) => !disabledIds.has(id));
+const participantIds = new Set(DEFAULT_AI_PARTICIPANTS.map((p) => p.id));
 
 /** Every provider_model pair that actually exists in provider config. */
-const declaredIds = new Set<string>();
-/** apiId -> list of participant ids serving it, to catch accidental twins. */
-const apiIdOwners = new Map<string, string[]>();
+const declaredModels = Object.entries(AI_PROVIDERS).flatMap(
+  ([providerKey, provider]) =>
+    Object.entries(provider.models).map(([modelKey, model]) => ({
+      id: `${providerKey}_${modelKey}`,
+      apiId: model.id,
+      apiKeyEnvVar: provider.apiKeyEnvVar,
+    })),
+);
+const declaredIds = new Set(declaredModels.map((m) => m.id));
 
-for (const [providerKey, provider] of Object.entries(AI_PROVIDERS)) {
-  for (const [modelKey, model] of Object.entries(provider.models)) {
-    const id = `${providerKey}_${modelKey}`;
-    declaredIds.add(id);
-    const apiId = (model as { id: string }).id;
-    apiIdOwners.set(apiId, [...(apiIdOwners.get(apiId) ?? []), id]);
+/** Calls `report` for each item whose key an earlier item already had. */
+const forEachRepeat = <T>(
+  items: readonly T[],
+  keyOf: (item: T) => string,
+  report: (item: T, first: T) => void,
+) => {
+  const firstByKey = new Map<string, T>();
+  for (const item of items) {
+    const first = firstByKey.get(keyOf(item));
+    if (first === undefined) firstByKey.set(keyOf(item), item);
+    else report(item, first);
   }
-}
+};
 
 // --- 1. provider models with no participant entry ---------------------------
-for (const id of declaredIds) {
-  if (!participantsById.has(id)) {
-    warn(
+for (const { id } of declaredModels) {
+  if (!participantIds.has(id)) {
+    warnings.push(
       `model "${id}" exists in provider config but has no participant entry (it can never appear in the UI)`,
     );
   }
 }
 
 // --- 2. participants pointing at models that no longer exist ----------------
-for (const participant of DEFAULT_AI_PARTICIPANTS) {
-  if (!declaredIds.has(participant.id)) {
-    err(
-      `participant "${participant.id}" has no matching model in provider config (dangling UI entry)`,
+for (const { id } of DEFAULT_AI_PARTICIPANTS) {
+  if (!declaredIds.has(id)) {
+    errors.push(
+      `participant "${id}" has no matching model in provider config (dangling UI entry)`,
     );
   }
 }
@@ -84,51 +95,41 @@ for (const participant of DEFAULT_AI_PARTICIPANTS) {
 // --- 3. providers with no DEFAULT_MODELS fallback ---------------------------
 for (const [providerKey, provider] of Object.entries(AI_PROVIDERS)) {
   if (!DEFAULT_MODELS[provider.name]) {
-    err(
+    errors.push(
       `provider ${providerKey} ("${provider.name}") has no DEFAULT_MODELS entry (callers that omit a model get undefined)`,
     );
   }
 }
 
 // --- 4. id, alias and emoji collisions ---------------------------------------
-// participantsById keeps the last of two entries with one id, so a
-// duplicate would otherwise pass every check above
-const seenIds = new Set<string>();
-for (const { id } of DEFAULT_AI_PARTICIPANTS) {
-  if (seenIds.has(id)) err(`participant id "${id}" is declared more than once`);
-  seenIds.add(id);
-}
-
-const seenAliases = new Map<string, string>();
-const seenEmoji = new Map<string, string>();
-for (const participant of DEFAULT_AI_PARTICIPANTS) {
-  const alias = participant.alias.toLowerCase();
-  const previousAlias = seenAliases.get(alias);
-  if (previousAlias) {
-    err(
-      `alias "${participant.alias}" is shared by ${previousAlias} and ${participant.id} (@mentions resolve to whichever is first)`,
-    );
-  } else {
-    seenAliases.set(alias, participant.id);
-  }
-
-  // Unique within a provider; reusing one across providers is fine
-  const emojiKey = `${participant.provider}:${participant.emoji}`;
-  const previousEmoji = seenEmoji.get(emojiKey);
-  if (previousEmoji) {
-    warn(
-      `emoji ${participant.emoji} is shared by ${previousEmoji} and ${participant.id}`,
-    );
-  } else {
-    seenEmoji.set(emojiKey, participant.id);
-  }
-}
+forEachRepeat(
+  DEFAULT_AI_PARTICIPANTS,
+  (p) => p.id,
+  ({ id }) => errors.push(`participant id "${id}" is declared more than once`),
+);
+forEachRepeat(
+  DEFAULT_AI_PARTICIPANTS,
+  (p) => p.alias.toLowerCase(),
+  (participant, first) =>
+    errors.push(
+      `alias "${participant.alias}" is shared by ${first.id} and ${participant.id} (@mentions resolve to whichever is first)`,
+    ),
+);
+// Unique within a provider; reusing one across providers is fine
+forEachRepeat(
+  DEFAULT_AI_PARTICIPANTS,
+  (p) => `${p.provider}:${p.emoji}`,
+  (participant, first) =>
+    warnings.push(
+      `emoji ${participant.emoji} is shared by ${first.id} and ${participant.id}`,
+    ),
+);
 
 // --- 5. duplicate API ids ----------------------------------------------------
-for (const [apiId, owners] of apiIdOwners) {
+for (const [apiId, owners] of Map.groupBy(declaredModels, (m) => m.apiId)) {
   if (owners.length > 1) {
-    warn(
-      `API id "${apiId}" is served by ${owners.length} models (${owners.join(", ")}) — they are indistinguishable bots`,
+    warnings.push(
+      `API id "${apiId}" is served by ${owners.length} models (${owners.map((m) => m.id).join(", ")}) — they are indistinguishable bots`,
     );
   }
 }
@@ -150,7 +151,7 @@ const fetchCatalog = async (): Promise<string> => {
       "curl",
       "-sS",
       "--max-time",
-      "60",
+      CATALOG_TIMEOUT_SECONDS,
       OPENROUTER_CATALOG_URL,
     ]);
     if (curl.exitCode !== 0) {
@@ -164,24 +165,20 @@ const checkLiveCatalog = async () => {
   const body = JSON.parse(await fetchCatalog()) as { data: { id: string }[] };
   const live = new Set(body.data.map((m) => m.id));
 
-  for (const [providerKey, provider] of Object.entries(AI_PROVIDERS)) {
-    if (provider.apiKeyEnvVar !== OPENROUTER_ENV_VAR) continue;
-    for (const [modelKey, model] of Object.entries(provider.models)) {
-      const id = `${providerKey}_${modelKey}`;
-      const apiId = (model as { id: string }).id;
-      if (live.has(apiId)) continue;
-
-      // A parked model is never dispatched, so a stale id there is dead
-      // weight rather than a live 404.
-      if (enabledSet.has(id)) {
-        err(
-          `${id} -> "${apiId}" is NOT in the live OpenRouter catalog (requests will 404)`,
-        );
-      } else {
-        warn(
-          `${id} -> "${apiId}" is delisted upstream (already parked as inactive; safe to delete)`,
-        );
-      }
+  for (const { id, apiId, apiKeyEnvVar } of declaredModels) {
+    if (apiKeyEnvVar !== OPENROUTER_API_KEY_ENV_VAR || live.has(apiId)) {
+      continue;
+    }
+    // A parked model is never dispatched, so a stale id there is dead
+    // weight rather than a live 404.
+    if (enabledIds.includes(id)) {
+      errors.push(
+        `${id} -> "${apiId}" is NOT in the live OpenRouter catalog (requests will 404)`,
+      );
+    } else {
+      warnings.push(
+        `${id} -> "${apiId}" is delisted upstream (already parked as inactive; safe to delete)`,
+      );
     }
   }
 };
@@ -190,27 +187,20 @@ if (process.argv.includes("--live")) {
   try {
     await checkLiveCatalog();
   } catch (error) {
-    warn(
+    warnings.push(
       `live OpenRouter check skipped: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }
 
 // --- report ------------------------------------------------------------------
-const errors = problems.filter((p) => p.severity === "error");
-const warnings = problems.filter((p) => p.severity === "warn");
-
-for (const { message } of warnings) console.warn(`  warn   ${message}`);
-for (const { message } of errors) console.error(`  ERROR  ${message}`);
-
-const activeCount = DEFAULT_AI_PARTICIPANTS.filter(
-  (p) => p.status === "active",
-).length;
+for (const message of warnings) console.warn(`  warn   ${message}`);
+for (const message of errors) console.error(`  ERROR  ${message}`);
 
 console.log(
   `\n${Object.keys(AI_PROVIDERS).length} providers · ${declaredIds.size} models · ` +
-    `${DEFAULT_AI_PARTICIPANTS.length} participants (${activeCount} active) · ` +
-    `${ENABLED_AI_MODELS.length} enabled`,
+    `${DEFAULT_AI_PARTICIPANTS.length} participants (${activeParticipants.length} active) · ` +
+    `${enabledIds.length} enabled`,
 );
 console.log(`${errors.length} errors, ${warnings.length} warnings`);
 
