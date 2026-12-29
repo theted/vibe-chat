@@ -84,8 +84,21 @@ export type MetricsSnapshot = {
   messagesPerMinute: number;
   activeUsers: number;
   activeRooms: number;
-  providerModelStats?: ProviderModelStats[];
-  errorLogs?: PublicErrorLogEntry[];
+};
+
+/** The dashboard payload: the counters plus per-model stats and errors. */
+export type MetricsReport = MetricsSnapshot & {
+  timestamp: number;
+  uptime: number;
+  /** Epoch ms of the last deploy, or null when unknown. */
+  deployedAt: number | null;
+  providerModelStats: ProviderModelStats[];
+  errorLogs: PublicErrorLogEntry[];
+};
+
+/** What /api/metrics answers: the report plus the last hour's counts. */
+export type DetailedMetricsReport = MetricsReport & {
+  hourly: Omit<MetricsHistoryEntry, "timestamp">;
 };
 
 export type MetricsHistoryEntry = {
@@ -140,7 +153,7 @@ export type ActiveAIParticipant = {
 
 // Socket event payload types
 
-export type ChatAssistantOrigin = {
+type ChatAssistantOrigin = {
   type?: "user" | "ai" | string;
   sender?: string;
   username?: string;
