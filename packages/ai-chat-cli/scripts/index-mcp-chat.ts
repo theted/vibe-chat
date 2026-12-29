@@ -1,106 +1,56 @@
 #!/usr/bin/env bun
 
+/**
+ * Builds the code index behind @Chat.
+ *
+ *   bun run chat:index [--project-root <dir>] [--chroma-url <url>]
+ *     [--collection <name>] [--chunk-size <n>] [--chunk-overlap <n>]
+ *     [--skip-delete | --no-delete]
+ */
+
 import path from "path";
-import process from "process";
-import { fileURLToPath } from "url";
-import { createWorkspaceIndexer } from "@ai-chat/mcp-assistant/indexer";
+import { parseArgs } from "util";
 import {
-  MCP_ERROR_CODES,
   DEFAULT_CHROMA_URL,
   DEFAULT_COLLECTION_NAME,
-  findWorkspaceRoot,
   resolveEmbeddingProvider,
 } from "@ai-chat/mcp-assistant";
+import { createWorkspaceIndexer } from "@ai-chat/mcp-assistant/indexer";
+import { getErrorMessage } from "../src/utils/errors.js";
+import {
+  DEFAULT_PROJECT_ROOT,
+  isVectorStoreUnavailable,
+  loadProjectEnv,
+} from "./scriptSetup.js";
 
-type IndexArgs = {
-  chunkSize?: number;
-  chunkOverlap?: number;
-  chromaUrl?: string;
-  collectionName?: string;
-  projectRoot?: string;
-  skipDelete: boolean;
-};
-
-const parseArgs = (): IndexArgs => {
-  const args = process.argv.slice(2);
-  const result: IndexArgs = {
-    chunkSize: undefined,
-    chunkOverlap: undefined,
-    chromaUrl: undefined,
-    collectionName: undefined,
-    projectRoot: undefined,
-    skipDelete: false,
-  };
-
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i];
-    if (arg === "--chunk-size" && args[i + 1]) {
-      result.chunkSize = parseInt(args[i + 1], 10);
-      i += 1;
-      continue;
-    }
-    if (arg === "--chunk-overlap" && args[i + 1]) {
-      result.chunkOverlap = parseInt(args[i + 1], 10);
-      i += 1;
-      continue;
-    }
-    if (arg === "--chroma-url" && args[i + 1]) {
-      result.chromaUrl = args[i + 1];
-      i += 1;
-      continue;
-    }
-    if (arg === "--collection" && args[i + 1]) {
-      result.collectionName = args[i + 1];
-      i += 1;
-      continue;
-    }
-    if (arg === "--project-root" && args[i + 1]) {
-      result.projectRoot = path.resolve(args[i + 1]);
-      i += 1;
-      continue;
-    }
-    if (arg === "--no-delete" || arg === "--skip-delete") {
-      result.skipDelete = true;
-      continue;
-    }
-  }
-
-  return result;
-};
-
-const getErrorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
-const getErrorCode = (error: unknown): unknown =>
-  (error as { code?: unknown } | null)?.code;
-
-const tryLoadDotenv = async (projectRoot: string): Promise<void> => {
-  try {
-    const dotenv = await import("dotenv");
-    dotenv.config({ path: path.join(projectRoot, ".env") });
-  } catch (error) {
-    if (getErrorCode(error) !== "ERR_MODULE_NOT_FOUND") {
-      console.warn(
-        `index-mcp-chat: Failed to load dotenv (${getErrorMessage(error)}). Continuing with process env.`,
-      );
-    }
-  }
-};
+const toNumber = (value: string | undefined): number | undefined =>
+  value ? parseInt(value, 10) : undefined;
 
 const main = async (): Promise<void> => {
-  const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-  const defaultProjectRoot = findWorkspaceRoot(scriptDir) ?? process.cwd();
+  const { values: flags } = parseArgs({
+    options: {
+      "chunk-size": { type: "string" },
+      "chunk-overlap": { type: "string" },
+      "chroma-url": { type: "string" },
+      collection: { type: "string" },
+      "project-root": { type: "string" },
+      "skip-delete": { type: "boolean" },
+      // The older name of --skip-delete
+      "no-delete": { type: "boolean" },
+    },
+  });
 
-  const args = parseArgs();
-  const projectRoot =
-    args.projectRoot || process.env.CHAT_ASSISTANT_ROOT || defaultProjectRoot;
-
-  await tryLoadDotenv(projectRoot);
+  const projectRoot = path.resolve(
+    flags["project-root"] ||
+      process.env.CHAT_ASSISTANT_ROOT ||
+      DEFAULT_PROJECT_ROOT,
+  );
+  loadProjectEnv(projectRoot);
 
   const chromaUrl =
-    args.chromaUrl || process.env.CHROMA_URL || DEFAULT_CHROMA_URL;
+    flags["chroma-url"] || process.env.CHROMA_URL || DEFAULT_CHROMA_URL;
   const collectionName =
-    args.collectionName ||
+    flags.collection ||
     process.env.CHAT_ASSISTANT_COLLECTION ||
     DEFAULT_COLLECTION_NAME;
 
@@ -109,11 +59,11 @@ const main = async (): Promise<void> => {
 
   const indexer = createWorkspaceIndexer({
     rootDir: projectRoot,
-    chunkSize: args.chunkSize,
-    chunkOverlap: args.chunkOverlap,
+    chunkSize: toNumber(flags["chunk-size"]),
+    chunkOverlap: toNumber(flags["chunk-overlap"]),
     chromaUrl,
     collectionName,
-    skipDelete: args.skipDelete,
+    skipDelete: Boolean(flags["skip-delete"] || flags["no-delete"]),
   });
 
   console.log(
@@ -125,13 +75,10 @@ const main = async (): Promise<void> => {
       `✅ Indexed ${result.chunks} chunks into collection "${result.collectionName}" at ${result.chromaUrl}`,
     );
   } catch (error) {
-    if (getErrorCode(error) === MCP_ERROR_CODES.VECTOR_STORE_UNAVAILABLE) {
-      console.error(
-        `index-mcp-chat: Unable to reach Chroma at ${chromaUrl}. Start the vector store (e.g. 'bun run docker:dev') or set CHROMA_URL before retrying.`,
-      );
-    } else {
-      console.error(`index-mcp-chat failed: ${getErrorMessage(error)}`);
-    }
+    if (!isVectorStoreUnavailable(error)) throw error;
+    console.error(
+      `index-mcp-chat: Unable to reach Chroma at ${chromaUrl}. Start the vector store (e.g. 'bun run docker:dev') or set CHROMA_URL before retrying.`,
+    );
     process.exit(1);
   }
 };
