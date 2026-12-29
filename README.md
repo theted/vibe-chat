@@ -75,7 +75,7 @@ The registry lives in code. See [AGENTS.md](AGENTS.md) for the full rules.
 
 - **Provider and model IDs**: `packages/ai-chat-core/src/config/aiProviders/providers/<provider>.ts`
 - **Which models are active**: participant `status` in `packages/ai-configs/src/participants/<provider>.ts`
-- **Mention aliases** (`@gemini`, `@claude`, …): `packages/ai-configs/src/lookups.ts`
+- **Mention aliases** (`@gemini`, `@claude`, …): `packages/ai-configs/src/mentionMappings.ts`
 - **Server-only disable**: `DISABLED_AI_MODELS=ID1,ID2` in `.env`
 
 On startup every active model loads immediately and is health-checked in the background; failures drop out live and results are cached in `model-health.json` for 24 hours (`./start.sh --recheck-availability` ignores the cache).

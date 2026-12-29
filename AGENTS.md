@@ -60,9 +60,9 @@ The server's `ENABLED_AI_MODELS` (`packages/server/src/config/aiModels.ts`) is *
 
 ### Adding a new model
 
-1. Add the model definition in the provider config file (with `id`, `maxTokens`, and `temperature` where the API accepts one). Use the exact API `id` from the provider's docs. Models get no prompt of their own: every model speaks as itself under the orchestrator's shared system prompt (per-model `systemPrompt` strings were never sent in chat, removed 2026-12-03).
+1. Add the model definition in the provider config file as `KEY: model("api-id")` (`config/aiProviders/model.ts`; pass `{ temperature: null }` if the API rejects one). Use the exact API `id` from the provider's docs. Models get no prompt of their own: every model speaks as itself under the orchestrator's shared system prompt (per-model `systemPrompt` strings were never sent in chat, removed 2026-12-03).
 2. Add a participant entry in `participants/<provider>.ts` (named like the provider config file) with `status: "active"` and a unique emoji. A new provider's file also goes into `PARTICIPANTS_BY_PROVIDER` in `participants.ts`.
-3. Add mention mappings in `lookups.ts` (alias -> canonical name) if it needs a shorthand or should claim a bare provider alias.
+3. Add mention mappings in `mentionMappings.ts` (alias -> canonical name) if it needs a shorthand or should claim a bare provider alias.
 4. Update `defaults.ts` if the new model should become the provider default.
 5. **Do not** edit `displayInfo.ts` (auto-derives from participants) or `ENABLED_AI_MODELS` (auto-derives from active participants).
 
@@ -73,7 +73,7 @@ A model that is retired or pulled by the provider (e.g. `claude-fable-5`, suspen
 1. Remove the participant entry from `participants/<provider>.ts`, and its id from `participants/order.ts` (or set `status: "inactive"` to keep it for reference). This alone removes it from `ENABLED_AI_MODELS`.
 2. Keep — or remove — the provider-config definition; leave a dated `//` comment noting why it went away.
 3. Update `defaults.ts` if the model was the provider default (point it at the most capable generally-available model).
-4. Update `lookups.ts` if any generic/bare alias (e.g., `claude`, `opus`, `kimi`) resolved to it.
+4. Update `mentionMappings.ts` if any generic/bare alias (e.g., `claude`, `opus`, `kimi`) resolved to it.
 
 ### Conventions
 
