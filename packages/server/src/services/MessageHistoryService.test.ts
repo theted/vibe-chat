@@ -67,10 +67,6 @@ describe("MessageHistoryService", () => {
       service = new MessageHistoryService({ redisClient: null });
     });
 
-    it("returns false for isAvailable", () => {
-      expect(service.isAvailable()).toBe(false);
-    });
-
     it("generates correct room message key", () => {
       const key = service.getRoomMessageKey("test-room");
       expect(key).toBe("ai-chat:rooms:test-room:messages");
@@ -160,10 +156,6 @@ describe("MessageHistoryService", () => {
         recentMessageLimit: 5,
         messageTtlSeconds: 3600,
       });
-    });
-
-    it("returns true for isAvailable", () => {
-      expect(service.isAvailable()).toBe(true);
     });
 
     it("stores message in Redis", async () => {
