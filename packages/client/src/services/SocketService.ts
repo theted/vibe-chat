@@ -145,12 +145,15 @@ export type ChatSocket = Pick<
  * Made for effects: `useEffect(() => listen(socket, {...}), [socket])`.
  */
 export const listen = (
-  { on, off }: Pick<ChatSocket, "on" | "off">,
+  socket: Pick<ChatSocket, "on" | "off">,
   handlers: Record<string, (payload: unknown) => void>,
 ): (() => void) => {
   const entries = Object.entries(handlers);
-  entries.forEach(([event, handler]) => on(event, handler));
-  return () => entries.forEach(([event, handler]) => off(event, handler));
+  // Called on the socket, not pulled off it: the service itself is a
+  // ChatSocket too, and its methods need their `this`
+  entries.forEach(([event, handler]) => socket.on(event, handler));
+  return () =>
+    entries.forEach(([event, handler]) => socket.off(event, handler));
 };
 
 // Singleton instance
