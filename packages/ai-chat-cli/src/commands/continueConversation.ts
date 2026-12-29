@@ -60,7 +60,7 @@ const continueSavedConversation = async ({
     return;
   }
 
-  const participants = resolveParticipants(configs, "Loaded");
+  const participants = await resolveParticipants(configs, "Loaded");
   const conversation = new RoundRobinConversation(
     participants,
     await createInternalResponders(),

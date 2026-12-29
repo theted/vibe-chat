@@ -115,7 +115,7 @@ export const runGroupChat = async (
   console.log(`Prompt: "${topic}"`);
   console.log(`Models: ${configs.map(formatParticipant).join(", ")}`);
 
-  const participants = resolveParticipants(configs);
+  const participants = await resolveParticipants(configs);
   const replies = await collectReplies(participants, chat);
 
   printAndSave("Group Chat Summary", topic, replies, {

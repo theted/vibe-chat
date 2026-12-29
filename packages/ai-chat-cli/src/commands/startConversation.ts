@@ -12,6 +12,9 @@ import {
   toParticipantMetadata,
 } from "@/utils/participants.js";
 
+/** "API key …", or the name of the variable: OPENAI_API_KEY */
+const MISSING_KEY_REGEX = /API[ _]KEY/i;
+
 const startRoundRobin = async ({
   participants: configs,
   topic,
@@ -22,7 +25,7 @@ const startRoundRobin = async ({
   console.log(`Participants: ${configs.map(formatParticipant).join(", ")}`);
   console.log(`Max turns: ${maxTurns}`);
 
-  const participants = resolveParticipants(configs, "Added");
+  const participants = await resolveParticipants(configs, "Added");
   const conversation = new RoundRobinConversation(
     participants,
     await createInternalResponders(),
@@ -45,7 +48,7 @@ export const startConversation = async (args: StartArgs): Promise<void> => {
   } catch (error) {
     const message = getErrorMessage(error);
     console.error(`Error: ${message}`);
-    if (message.includes("API key")) {
+    if (MISSING_KEY_REGEX.test(message)) {
       console.log(
         "\nMake sure you've set up your .env file with the required API keys.",
       );

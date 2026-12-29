@@ -63,7 +63,9 @@ const findDefaultModelKey = ({ name, models }: AIProvider): string => {
   return modelKey;
 };
 
-const resolveParticipant = (config: ParticipantConfig): Participant => {
+const resolveParticipant = async (
+  config: ParticipantConfig,
+): Promise<Participant> => {
   const match = findProvider(config.provider);
   if (!match) throw new Error(`Unsupported provider: ${config.provider}`);
 
@@ -77,6 +79,8 @@ const resolveParticipant = (config: ParticipantConfig): Participant => {
   }
 
   const service = AIServiceFactory.createService({ provider, model });
+  // Reads the API key; validating would cost a model call
+  await service.initialize({ validateOnInit: false });
   const name = `${service.getName()} (${service.getModel()})`;
   return { providerKey, provider, modelKey, model, service, name };
 };
@@ -86,23 +90,26 @@ export const describeParticipant = ({ provider, model }: Participant): string =>
   `${provider.name} (${model.id})`;
 
 /**
- * Looks up every participant.
+ * Looks up every participant and gets it ready to be asked.
  * @param verb - logs each one under this verb ("Added participant 1: …")
- * @throws for a provider or model that doesn't exist
+ * @throws for a provider or model that doesn't exist, or a missing API key
  */
-export const resolveParticipants = (
+export const resolveParticipants = async (
   configs: ParticipantConfig[],
   verb?: string,
-): Participant[] =>
-  configs.map((config, index) => {
-    const participant = resolveParticipant(config);
+): Promise<Participant[]> => {
+  const participants: Participant[] = [];
+  for (const config of configs) {
+    const participant = await resolveParticipant(config);
+    participants.push(participant);
     if (verb) {
       console.log(
-        `${verb} participant ${index + 1}: ${describeParticipant(participant)}`,
+        `${verb} participant ${participants.length}: ${describeParticipant(participant)}`,
       );
     }
-    return participant;
-  });
+  }
+  return participants;
+};
 
 export const toParticipantMetadata = ({
   providerKey,

@@ -151,6 +151,15 @@ describe("a conversation between two models", () => {
     expect(calls.length).toBeLessThan(50);
   });
 
+  it("points at the .env file when an API key is missing", async () => {
+    const { stdout, stderr, calls } = await sandbox.run([...PAIR, "Hi"], {
+      env: { FAKE_AI_MISSING_KEY: "ANTHROPIC_API_KEY" },
+    });
+    expect(stderr).toContain("ANTHROPIC_API_KEY environment variable");
+    expect(stdout).toContain("set up your .env file");
+    expect(calls).toEqual([]);
+  });
+
   it.each([
     ["nope:MODEL", "Unsupported provider: nope"],
     ["openai:NOPE", "Model NOPE not found for provider OpenAI"],

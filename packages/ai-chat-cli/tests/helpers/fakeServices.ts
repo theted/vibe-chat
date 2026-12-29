@@ -5,6 +5,7 @@
  * FAKE_AI_REPLIES  JSON array of replies in call order ("throw:<message>"
  *                  fails that call); later calls answer "Reply <n>."
  * FAKE_AI_CALLS    file that gets one JSON line per call
+ * FAKE_AI_MISSING_KEY  API key variable to treat as not set
  */
 
 import fs from "fs";
@@ -22,14 +23,33 @@ let callCount = 0;
 
 class FakeAIService implements IAIService {
   readonly name: string;
+  private isReady = false;
 
   constructor(readonly config: AIServiceConfig) {
     this.name = config.provider.name;
   }
 
-  async initialize(): Promise<void> {}
+  async initialize(
+    ...[options]: Parameters<IAIService["initialize"]>
+  ): Promise<void> {
+    if (process.env.FAKE_AI_MISSING_KEY === this.config.provider.apiKeyEnvVar) {
+      throw new Error(
+        `Failed to initialize ${this.name}: ${this.config.provider.apiKeyEnvVar} environment variable is not set`,
+      );
+    }
+    if (options?.validateOnInit !== false) {
+      throw new Error("The CLI must not pay for a health check");
+    }
+    this.isReady = true;
+  }
 
   async generateResponse(messages: Message[]): Promise<{ content: string }> {
+    // As the real services do
+    if (!this.isReady) {
+      throw new Error(
+        `Service ${this.name} is not initialized. Call initialize() first.`,
+      );
+    }
     const reply = replies[callCount] ?? `Reply ${callCount + 1}.`;
     callCount += 1;
     fs.appendFileSync(
