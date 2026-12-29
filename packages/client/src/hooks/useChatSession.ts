@@ -14,6 +14,7 @@ import {
 import {
   AUTH_LOADING_TIMEOUT_MS,
   ERROR_BANNER_DURATION_MS,
+  ROOM_SWITCH_OFFLINE_NOTICE,
 } from "@/constants/chat";
 import { LEGACY_TRANSCRIPT_KEY, STORAGE_KEYS } from "@/constants/storage";
 import {
@@ -180,11 +181,17 @@ export const useChatSession = ({
    */
   const switchRoom = useCallback(
     (roomId: string, carryHistoryFrom?: string) => {
-      const name = store.getState().username.trim();
-      if (!name) return;
+      const { username: name, isJoined, isRejoining } = store.getState();
+      if (!isJoined) return;
+      // The rejoin goes to the room they were in, so it would undo a switch
+      // sent before it
+      if (isRejoining) {
+        showToast(ROOM_SWITCH_OFFLINE_NOTICE, "warning");
+        return;
+      }
       joiner.join(name, roomId, { carryHistoryFrom, isRoomSwitch: true });
     },
-    [joiner, store],
+    [joiner, showToast, store],
   );
 
   const startTyping = useCallback(

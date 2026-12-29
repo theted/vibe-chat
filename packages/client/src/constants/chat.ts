@@ -32,6 +32,9 @@ export const AUTH_LOADING_TIMEOUT_MS = 5_000;
 // How long a server error stays above the composer (its toast goes sooner)
 export const ERROR_BANNER_DURATION_MS = 8_000;
 
+export const ROOM_SWITCH_OFFLINE_NOTICE =
+  "Reconnecting. Pick a room again in a moment.";
+
 // Waits before asking again when a rejoin is refused for now. A dropped
 // connection keeps its seat until the server notices, about 45 seconds.
 export const REJOIN_RETRY_DELAYS_MS = [15_000, 35_000];

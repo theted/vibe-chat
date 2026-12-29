@@ -10,6 +10,7 @@ import {
   message,
   receive,
   renderApp,
+  toasts,
   transcript,
   user,
   view,
@@ -116,6 +117,31 @@ describe("switching rooms", () => {
     renderApp();
     await connect();
     await receive("recent-messages", { aiParticipants: [AI] });
+
+    await user(() => view().onModelSelect?.(AI));
+
+    expect(joinEmits()).toEqual([]);
+  });
+
+  // The switch went out before the rejoin, which then put the user back in
+  // the main room with an empty transcript
+  it("waits with a switch until the connection is back", async () => {
+    await joinAs("ada");
+    await receive("new-message", message("still here"));
+    await connect(false);
+    const joinsBefore = joinEmits().length;
+
+    await user(() => view().onModelSelect?.(AI));
+
+    expect(joinEmits()).toHaveLength(joinsBefore);
+    expect(transcript()).toEqual(["still here"]);
+    expect(toasts()).toEqual(["Reconnecting. Pick a room again in a moment."]);
+  });
+
+  it("opens no private chat for a guest with a name half typed", async () => {
+    renderApp();
+    await connect();
+    await user(() => view().onUsernameChange("ad"));
 
     await user(() => view().onModelSelect?.(AI));
 
