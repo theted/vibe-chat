@@ -1,36 +1,44 @@
 /**
- * OrchestratorEventBridge - Wires ChatOrchestrator events to Socket.IO and metrics
+ * OrchestratorEventBridge - Wires ChatOrchestrator events to Socket.IO, metrics
+ * and @Chat
  */
 
-import type { Server } from "socket.io";
-import type { ChatOrchestrator, RoomAIStatus } from "@ai-chat/core";
-import type { MetricsService } from "@/services/MetricsService.js";
-import type { ChatMessage } from "@/types.js";
+import type { RoomAIStatus, UnansweredMessage } from "@ai-chat/core";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
+
+import type { ChatMessage } from "@/types.js";
 import { describeError } from "@/utils/socketErrors.js";
 import { getRoomAudience } from "./roomAudience.js";
 import { toAIStatusPayload } from "./roomScope.js";
+import { handleBroadcastMessage } from "./socketBroadcastHandler.js";
+import type { SocketHandlerContext } from "./socketHandlerContext.js";
 
-type BroadcastHandler = (message: ChatMessage, roomId: string) => Promise<void>;
+type AIResponseEvent = {
+  providerKey?: string;
+  modelKey?: string;
+  responseTimeMs?: number;
+};
+
+/** Orchestrator event -> the socket event only the AI's own room is sent. */
+const GENERATING_EVENTS = {
+  "ai-generating-start": SOCKET_EVENTS.AI_GENERATING_START,
+  "ai-generating-stop": SOCKET_EVENTS.AI_GENERATING_STOP,
+};
 
 /**
- * Bridges orchestrator domain events to Socket.IO emissions and metrics recording.
+ * Bridges orchestrator domain events to Socket.IO emissions, metrics
+ * recording and @Chat's hand-off of unanswered messages.
  */
-export const setupOrchestratorEventBridge = (options: {
-  chatOrchestrator: ChatOrchestrator;
-  io: Server;
-  metricsService: MetricsService;
-  previewRoomId: string;
-  onBroadcast: BroadcastHandler;
-}): void => {
-  const { chatOrchestrator, io, metricsService, previewRoomId, onBroadcast } =
-    options;
+export const setupOrchestratorEventBridge = (
+  context: SocketHandlerContext,
+): void => {
+  const { chatAssistant, chatOrchestrator, io, metricsService } = context;
 
   chatOrchestrator.on(
     "message-broadcast",
     async ({ message, roomId }: { message: ChatMessage; roomId: string }) => {
       try {
-        await onBroadcast(message, roomId);
+        await handleBroadcastMessage(context, message, roomId);
       } catch (error) {
         console.error(
           `[OrchestratorEventBridge] Failed to broadcast message in room ${roomId}:`,
@@ -40,52 +48,42 @@ export const setupOrchestratorEventBridge = (options: {
     },
   );
 
+  chatOrchestrator.on("message-unanswered", (event: UnansweredMessage) => {
+    void chatAssistant?.handOffUnanswered(event);
+  });
+
   // The AI message budget is per room, so only that room hears about it -
   // plus the guests reading the main room through its preview
   chatOrchestrator.on("ai-status-changed", (status: RoomAIStatus) => {
-    const payload = toAIStatusPayload(status);
-    io.to(getRoomAudience(status.roomId, previewRoomId)).emit(
+    io.to(getRoomAudience(status.roomId)).emit(
       SOCKET_EVENTS.AI_STATUS_CHANGED,
-      payload,
+      toAIStatusPayload(status),
     );
   });
 
-  chatOrchestrator.on("ai-generating-start", (payload: { roomId?: string }) => {
-    if (!payload?.roomId) return;
-    io.to(payload.roomId).emit(SOCKET_EVENTS.AI_GENERATING_START, payload);
-  });
+  for (const [event, socketEvent] of Object.entries(GENERATING_EVENTS)) {
+    chatOrchestrator.on(event, (payload?: { roomId?: string }) => {
+      if (payload?.roomId) io.to(payload.roomId).emit(socketEvent, payload);
+    });
+  }
 
-  chatOrchestrator.on("ai-generating-stop", (payload: { roomId?: string }) => {
-    if (!payload?.roomId) return;
-    io.to(payload.roomId).emit(SOCKET_EVENTS.AI_GENERATING_STOP, payload);
+  chatOrchestrator.on("ai-response", (payload: AIResponseEvent) => {
+    metricsService.recordAIResponse(payload);
   });
-
-  chatOrchestrator.on(
-    "ai-response",
-    (payload: {
-      providerKey?: string;
-      modelKey?: string;
-      responseTimeMs?: number;
-    }) => {
-      metricsService.recordAIResponse(payload);
-    },
-  );
 
   chatOrchestrator.on(
     "ai-error",
-    (payload: {
-      providerKey?: string;
-      modelKey?: string;
-      responseTimeMs?: number;
-      error?: Error;
-    }) => {
-      const errorMessage =
-        payload.error instanceof Error ? payload.error.message : undefined;
+    ({
+      error,
+      providerKey,
+      modelKey,
+      responseTimeMs,
+    }: AIResponseEvent & { error?: Error }) => {
       metricsService.recordAIError({
-        providerKey: payload.providerKey,
-        modelKey: payload.modelKey,
-        responseTimeMs: payload.responseTimeMs,
-        errorMessage,
+        providerKey,
+        modelKey,
+        responseTimeMs,
+        errorMessage: error instanceof Error ? error.message : undefined,
       });
     },
   );

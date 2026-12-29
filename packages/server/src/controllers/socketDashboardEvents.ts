@@ -2,25 +2,18 @@ import type { Socket } from "socket.io";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 
 import { DASHBOARD_ROOM_ID } from "@/config/serverConfig.js";
-import type { MetricsService } from "@/services/MetricsService.js";
-import type { ActiveAIParticipant } from "@/types.js";
+import { transformAIServicesToParticipants } from "@/utils/aiServiceUtils.js";
 import { runGuarded } from "./socketGuards.js";
-
-type DashboardEventOptions = {
-  socket: Socket;
-  metricsService: MetricsService;
-  getActiveAIParticipants: () => ActiveAIParticipant[];
-};
+import type { SocketHandlerContext } from "./socketHandlerContext.js";
 
 /**
  * Dashboard events need no join, so any connected socket can send them with
  * any payload: each handler is guarded and reads its payload as `unknown`.
  */
-export const registerDashboardEvents = ({
-  socket,
-  metricsService,
-  getActiveAIParticipants,
-}: DashboardEventOptions): void => {
+export const registerDashboardEvents = (
+  { chatOrchestrator, metricsService }: SocketHandlerContext,
+  socket: Socket,
+): void => {
   const on = (
     event: string,
     action: string,
@@ -35,7 +28,10 @@ export const registerDashboardEvents = ({
       metricsService.getDetailedMetrics(),
     );
   const sendAIParticipants = () =>
-    socket.emit(SOCKET_EVENTS.AI_PARTICIPANTS, getActiveAIParticipants());
+    socket.emit(
+      SOCKET_EVENTS.AI_PARTICIPANTS,
+      transformAIServicesToParticipants(chatOrchestrator.aiServices),
+    );
 
   on(SOCKET_EVENTS.JOIN_DASHBOARD, "joining the dashboard", () => {
     socket.join(DASHBOARD_ROOM_ID);

@@ -11,7 +11,7 @@ import type { ConnectedUser } from "@/types.js";
 import { logSocketError, replySocketError } from "@/utils/socketErrors.js";
 import type { SocketHandlerContext } from "./socketHandlerContext.js";
 
-export const NOT_JOINED_ERROR = { message: "User not found - please rejoin" };
+const NOT_JOINED_ERROR = { message: "User not found - please rejoin" };
 
 type GuardOptions = {
   /** What the handler was doing, for the log line ("clearing the room"). */
@@ -25,31 +25,23 @@ type JoinedGuardOptions = GuardOptions & {
   isSilentWhenNotJoined?: boolean;
 };
 
-const reportHandlerError = (
-  socket: Socket,
-  { action, userMessage }: GuardOptions,
-  error: unknown,
-): void => {
-  if (userMessage) {
-    replySocketError(socket, action, error, userMessage);
-  } else {
-    logSocketError(action, error);
-  }
-};
-
 /**
  * Run a handler, turning anything it throws (or rejects with) into a logged
  * error and, when `userMessage` is set, an ERROR reply.
  */
 export const runGuarded = async (
   socket: Socket,
-  options: GuardOptions,
+  { action, userMessage }: GuardOptions,
   handler: () => void | Promise<void>,
 ): Promise<void> => {
   try {
     await handler();
   } catch (error) {
-    reportHandlerError(socket, options, error);
+    if (userMessage) {
+      replySocketError(socket, action, error, userMessage);
+    } else {
+      logSocketError(action, error);
+    }
   }
 };
 
@@ -69,7 +61,7 @@ export const withJoinedUser = (
       if (!options.isSilentWhenNotJoined) {
         socket.emit(SOCKET_EVENTS.ERROR, NOT_JOINED_ERROR);
       }
-      return undefined;
+      return;
     }
     return handler(user);
   });

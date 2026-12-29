@@ -1,103 +1,136 @@
 /**
- * Test doubles for socket handlers: a socket and an `io` that record what
- * they were asked to emit and which rooms the socket is in, plus a handler
- * context backed by the real RoomManager.
+ * Test doubles for the socket layer: sockets, an `io` and an orchestrator
+ * that record what they are asked to do, and a handler context built from
+ * them around the real RoomManager.
  */
 
-import type { Socket } from "socket.io";
+import { EventEmitter } from "node:events";
+import type { ChatOrchestrator } from "@ai-chat/core";
+import type { Server, Socket } from "socket.io";
 
 import { PREVIEW_ROOM_ID } from "@/config/serverConfig.js";
 import { RoomManager } from "@/managers/RoomManager.js";
+import type { MessageHistoryService } from "@/services/MessageHistoryService.js";
+import type { MetricsService } from "@/services/MetricsService.js";
+import { RateLimiter } from "@/services/RateLimiter.js";
+import { createRecentMessageIds } from "@/services/recentMessageIds.js";
 import type { ChatMessage, ConnectedUser } from "@/types.js";
 import type { SocketHandlerContext } from "./socketHandlerContext.js";
 
-export type Emitted = { event: string; payload: unknown };
-export type Broadcast = Emitted & { rooms: string[] };
+type Emitted = { event: string; payload: unknown };
+type Broadcast = Emitted & { rooms: string[] };
 
-export type FakeSocket = Socket & {
-  /** Sent to this socket only. */
-  sent: Emitted[];
-  /** Sent through `socket.to(room)`: the room, minus this socket. */
-  relayed: Broadcast[];
-};
+/**
+ * Everything emitted, in order, as "<audience> <event>": the one record
+ * sockets and `io` can share to pin the order clients see events in.
+ */
+export type WireLog = string[];
+
+/** A partial double typed as the real thing, member names checked. */
+export const stub = <T extends object>(members: {
+  [Key in keyof T]?: unknown;
+}): T => members as T;
 
 const toRooms = (rooms: string | string[]): string[] =>
   Array.isArray(rooms) ? rooms : [rooms];
 
-export const makeFakeSocket = (id = "socket-1"): FakeSocket => {
+type FakeSocket = Socket & {
+  /** Sent to this socket only. */
+  sent: Emitted[];
+  /** Sent through `socket.to(room)`: the room, minus this socket. */
+  relayed: Broadcast[];
+  /** Deliver an event as if the client had sent it. */
+  receive: (event: string, ...args: unknown[]) => unknown;
+};
+
+export const makeFakeSocket = (
+  id = "socket-1",
+  wire: WireLog = [],
+): FakeSocket => {
   const sent: Emitted[] = [];
   const relayed: Broadcast[] = [];
   const rooms = new Set<string>([id, PREVIEW_ROOM_ID]);
-  return {
+  const listeners = new Map<string, (...args: unknown[]) => unknown>();
+  return stub<FakeSocket>({
     id,
     rooms,
     sent,
     relayed,
+    receive: (event: string, ...args: unknown[]) =>
+      listeners.get(event)?.(...args),
     handshake: { headers: {}, address: "203.0.113.7" },
-    emit: (event: string, payload: unknown) => sent.push({ event, payload }),
+    use: () => undefined,
+    on: (event: string, listener: (...args: unknown[]) => unknown) =>
+      listeners.set(event, listener),
+    emit: (event: string, payload: unknown) => {
+      sent.push({ event, payload });
+      wire.push(`${id} ${event}`);
+    },
     join: (room: string) => rooms.add(room),
     leave: (room: string) => rooms.delete(room),
-    to: (room: string | string[]) => ({
-      emit: (event: string, payload: unknown) =>
-        relayed.push({ rooms: toRooms(room), event, payload }),
+    to: (target: string | string[]) => ({
+      emit: (event: string, payload: unknown) => {
+        relayed.push({ rooms: toRooms(target), event, payload });
+        wire.push(`${toRooms(target).join("+")}-except-${id} ${event}`);
+      },
     }),
-  } as unknown as FakeSocket;
+  });
+};
+
+/** An `io` with the given sockets connected; more can be added to the map. */
+export const makeFakeIo = (sockets: Socket[] = [], wire: WireLog = []) => {
+  const broadcasts: Broadcast[] = [];
+  const connected = new Map(sockets.map((socket) => [socket.id, socket]));
+  const io = stub<Server>({
+    sockets: { sockets: connected },
+    emit: (event: string) => wire.push(`everyone ${event}`),
+    to: (rooms: string | string[]) => ({
+      emit: (event: string, payload: unknown) => {
+        broadcasts.push({ rooms: toRooms(rooms), event, payload });
+        wire.push(`${toRooms(rooms).join("+")} ${event}`);
+      },
+    }),
+  });
+  return { io, broadcasts, connected };
 };
 
 export const eventsOf = (list: Emitted[], event: string): unknown[] =>
   list.filter((entry) => entry.event === event).map((entry) => entry.payload);
 
-type FakeContextOptions = {
+/** An orchestrator that emits events and records the calls made to it. */
+export const makeFakeOrchestrator = ({
+  aiIds = [],
+  members = {},
+}: {
   /** Ids of AIs the orchestrator has loaded. */
   aiIds?: string[];
-  /** Stored history per room, as Redis would return it. */
-  history?: Record<string, ChatMessage[]>;
-  /** Ids of connected sockets, for the reserved-room check. */
-  socketIds?: string[];
-};
-
-/**
- * A handler context with a real RoomManager and recording stand-ins for
- * everything that talks to the outside.
- */
-export const makeFakeContext = ({
-  aiIds = [],
-  history = {},
-  socketIds = [],
-}: FakeContextOptions = {}) => {
-  const broadcasts: Broadcast[] = [];
-  const orchestratorCalls: { method: string; args: unknown[] }[] = [];
+  members?: Parameters<typeof stub<ChatOrchestrator>>[0];
+} = {}) => {
+  const calls: { method: string; args: unknown[] }[] = [];
   const record =
     (method: string) =>
     (...args: unknown[]) => {
-      orchestratorCalls.push({ method, args });
+      calls.push({ method, args });
     };
-  const connectedUsers = new Map<string, ConnectedUser>();
-  const roomManager = new RoomManager();
   const services = new Map(aiIds.map((id) => [id, { id }]));
-
-  const context = {
-    connectedUsers,
-    roomManager,
-    previewRoomId: PREVIEW_ROOM_ID,
-    io: {
-      sockets: { sockets: new Set(socketIds) },
-      to: (rooms: string | string[]) => ({
-        emit: (event: string, payload: unknown) =>
-          broadcasts.push({ rooms: toRooms(rooms), event, payload }),
-      }),
-    },
-    chatOrchestrator: {
+  const orchestrator = Object.assign(
+    new EventEmitter(),
+    stub<ChatOrchestrator>({
       aiServices: services,
-      contextManager: {},
-      findAIByNormalizedAlias: () => null,
+      contextManager: { getContextForAI: () => [] },
+      findAIByNormalizedAlias: (normalized: string | null | undefined) =>
+        [...services.values()].find(
+          ({ id }) => id.toLowerCase().replace(/[^a-z0-9]/g, "") === normalized,
+        ) ?? null,
       clearRoomAllowedAIs: record("clearRoomAllowedAIs"),
       setRoomAllowedAIs: record("setRoomAllowedAIs"),
       setRoomDirectOnly: record("setRoomDirectOnly"),
       setRoomPrivateGroup: record("setRoomPrivateGroup"),
       copyRoomContext: record("copyRoomContext"),
+      clearRoom: record("clearRoom"),
       addMessage: record("addMessage"),
       getReplyFields: () => null,
+      getLatestPrompt: () => null,
       getRoomAIStatus: (roomId: string) => ({
         roomId,
         isAsleep: false,
@@ -105,32 +138,61 @@ export const makeFakeContext = ({
         maxMessages: 10,
         messageCount: 0,
       }),
-    },
-    metricsService: {
+      ...members,
+    }),
+  );
+  return { orchestrator, calls };
+};
+
+type FakeContextOptions = Parameters<typeof makeFakeOrchestrator>[0] & {
+  /** Stored history per room, as Redis would return it. */
+  history?: Record<string, ChatMessage[]>;
+  /** Connected sockets, for the reserved-room and seat checks. */
+  sockets?: Socket[];
+};
+
+/**
+ * A handler context with a real RoomManager and recording stand-ins for
+ * everything that talks to the outside.
+ */
+export const makeFakeContext = ({
+  aiIds,
+  members,
+  history = {},
+  sockets,
+}: FakeContextOptions = {}) => {
+  const { io, broadcasts } = makeFakeIo(sockets);
+  const { orchestrator, calls } = makeFakeOrchestrator({ aiIds, members });
+  const connectedUsers = new Map<string, ConnectedUser>();
+  const roomManager = new RoomManager();
+
+  const context: SocketHandlerContext = {
+    connectedUsers,
+    roomManager,
+    io,
+    chatOrchestrator: orchestrator,
+    metricsService: stub<MetricsService>({
       updateActiveUsers: () => undefined,
       updateActiveRooms: () => undefined,
       recordUserMessage: () => undefined,
       recordAIMessage: () => undefined,
-    },
-    messageHistory: {
+    }),
+    messageHistory: stub<MessageHistoryService>({
       getRecentMessages: async (roomId: string) => history[roomId] ?? [],
       copyRoomHistory: async () => undefined,
       storeMessage: async () => undefined,
-    },
-    chatAssistant: {
-      service: null,
-      shouldHandle: () => false,
-      trigger: async () => undefined,
-    },
-    rateLimiter: { check: async () => ({ allowed: true, remaining: 1 }) },
-    getActiveAIParticipants: () => aiIds.map((id) => ({ id })),
-    sendRecentMessages: async () => undefined,
-  } as unknown as SocketHandlerContext;
+      clearRoom: async () => undefined,
+    }),
+    chatAssistant: null,
+    rateLimiter: new RateLimiter(),
+    clearRoomLimiter: new RateLimiter({ maxMessages: 1 }),
+    recentMessageIds: createRecentMessageIds(),
+  };
 
   return {
     context,
     broadcasts,
-    orchestratorCalls,
+    orchestratorCalls: calls,
     connectedUsers,
     roomManager,
   };

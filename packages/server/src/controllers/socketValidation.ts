@@ -19,9 +19,8 @@ import {
   USERNAME_MAX_LENGTH,
 } from "@/config/serverConfig.js";
 
-export type ValidationResult =
-  | { valid: true; value: string; message?: never }
-  | { valid: false; message: string; value?: never };
+/** What came of checking a payload: a value to trust, or what to reply. */
+type Parsed<T> = { valid: true; value: T } | { valid: false; message: string };
 
 type TextRules = {
   /** Names the field in the "is required" reply. */
@@ -38,10 +37,10 @@ const USERNAME_PATTERN = /^[a-zA-Z0-9_-]+$/;
 const ROOM_ID_PATTERN = /^[a-zA-Z0-9_.:+-]+$/;
 
 /** A trimmed, non-empty string within the length cap (and pattern, if any). */
-export const validateText = (
+const validateText = (
   input: unknown,
   { label, maxLength, invalidMessage, pattern }: TextRules,
-): ValidationResult => {
+): Parsed<string> => {
   const value = typeof input === "string" ? input.trim() : "";
   if (!value) {
     return { valid: false, message: `${label} is required` };
@@ -52,7 +51,7 @@ export const validateText = (
   return { valid: true, value };
 };
 
-export const validateUsername = (username: unknown): ValidationResult =>
+const validateUsername = (username: unknown): Parsed<string> =>
   validateText(username, {
     label: "Username",
     maxLength: USERNAME_MAX_LENGTH,
@@ -60,7 +59,7 @@ export const validateUsername = (username: unknown): ValidationResult =>
     invalidMessage: `Username must be 1-${USERNAME_MAX_LENGTH} characters, letters, numbers, dash, underscore only`,
   });
 
-export const validateMessageContent = (content: unknown): ValidationResult =>
+const validateMessageContent = (content: unknown): Parsed<string> =>
   validateText(content, {
     label: "Message content",
     maxLength: MESSAGE_MAX_LENGTH,
@@ -70,13 +69,45 @@ export const validateMessageContent = (content: unknown): ValidationResult =>
 // Longer than any id the client makes (a UUID), short enough to keep as a key
 const CLIENT_MESSAGE_ID_MAX_LENGTH = 64;
 
-/** A usable client message id, or null (none sent, or not a sane string). */
-export const parseClientMessageId = (value: unknown): string | null =>
-  typeof value === "string" &&
-  value.length > 0 &&
-  value.length <= CLIENT_MESSAGE_ID_MAX_LENGTH
-    ? value
-    : null;
+/** A payload's fields, none if the client sent something else entirely. */
+const toFields = (data: unknown): Record<string, unknown> =>
+  data && typeof data === "object" ? { ...data } : {};
+
+const toOptionalString = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+
+export type UserMessageRequest = {
+  content: string;
+  /** The message this one quote-replies to. */
+  replyToMessageId?: string;
+  /** The client's id for this message, the same on a resend. */
+  clientMessageId?: string;
+};
+
+/**
+ * Turn a `user-message` payload into a message the handler can trust, or the
+ * reason it was refused. An unusable id is left out, not a refusal: older
+ * clients send none.
+ */
+export const parseUserMessagePayload = (
+  data: unknown,
+): Parsed<UserMessageRequest> => {
+  const fields = toFields(data);
+  const content = validateMessageContent(fields.content);
+  if (!content.valid) return content;
+
+  const clientMessageId = toOptionalString(fields.clientMessageId);
+  const isUsableId =
+    clientMessageId && clientMessageId.length <= CLIENT_MESSAGE_ID_MAX_LENGTH;
+  return {
+    valid: true,
+    value: {
+      content: content.value,
+      replyToMessageId: toOptionalString(fields.replyToMessageId),
+      clientMessageId: isUsableId ? clientMessageId : undefined,
+    },
+  };
+};
 
 export type JoinRequest = {
   username: string;
@@ -85,39 +116,22 @@ export type JoinRequest = {
   carryHistoryFrom?: string;
 };
 
-// The `never` fields let callers narrow without strictNullChecks, which this
-// package does not enable
-export type JoinRequestResult =
-  | { valid: true; request: JoinRequest; message?: never }
-  | { valid: false; message: string; request?: never };
-
-const INVALID_ROOM = {
-  valid: false,
-  message: "That room can't be joined.",
-} as const;
+const INVALID_ROOM_MESSAGE = "That room can't be joined.";
 
 /**
- * A private room belongs to the user its id names, and holds a bounded
- * number of AIs. Usernames are not authenticated, so the owner check stops
- * accidents and casual snooping, not someone who joins under the owner's name.
+ * Why this user can't join a private room, or null. A private room belongs to
+ * the user its id names, and holds a bounded number of AIs. Usernames are not
+ * authenticated, so the owner check stops accidents and casual snooping, not
+ * someone who joins under the owner's name.
  */
-const checkPrivateRoom = (
-  roomId: string,
-  username: string,
-): JoinRequestResult | null => {
+const checkPrivateRoom = (roomId: string, username: string): string | null => {
   const aiIds = getPrivateRoomAiIds(roomId);
-  if (aiIds.length === 0) return INVALID_ROOM;
+  if (aiIds.length === 0) return INVALID_ROOM_MESSAGE;
   if (aiIds.length > MAX_PRIVATE_ROOM_AIS) {
-    return {
-      valid: false,
-      message: `A private chat can hold up to ${MAX_PRIVATE_ROOM_AIS} models.`,
-    };
+    return `A private chat can hold up to ${MAX_PRIVATE_ROOM_AIS} models.`;
   }
   if (getPrivateRoomOwner(roomId) !== username) {
-    return {
-      valid: false,
-      message: "That private chat belongs to someone else.",
-    };
+    return "That private chat belongs to someone else.";
   }
   return null;
 };
@@ -132,17 +146,15 @@ const checkPrivateRoom = (
 export const parseJoinRoomPayload = (
   data: unknown,
   isReservedRoomId: (roomId: string) => boolean = () => false,
-): JoinRequestResult => {
-  const payload = (data && typeof data === "object" ? data : {}) as Record<
-    string,
-    unknown
-  >;
+): Parsed<JoinRequest> => {
+  const fields = toFields(data);
+  const username = validateUsername(fields.username);
+  if (!username.valid) return username;
 
-  const username = validateUsername(payload.username);
-  if (!username.valid) return { valid: false, message: username.message };
-
-  const rawRoomId = payload.roomId ?? DEFAULT_ROOM_ID;
-  if (typeof rawRoomId !== "string") return INVALID_ROOM;
+  const rawRoomId = fields.roomId ?? DEFAULT_ROOM_ID;
+  if (typeof rawRoomId !== "string") {
+    return { valid: false, message: INVALID_ROOM_MESSAGE };
+  }
   // Trimmed because the orchestrator trims too: "default " used to be its
   // own Socket.IO room sharing the main room's AI context
   const roomId = rawRoomId.trim() || DEFAULT_ROOM_ID;
@@ -153,21 +165,20 @@ export const parseJoinRoomPayload = (
     RESERVED_ROOM_IDS.has(roomId) ||
     isReservedRoomId(roomId)
   ) {
-    return INVALID_ROOM;
+    return { valid: false, message: INVALID_ROOM_MESSAGE };
   }
 
   if (isPrivateRoomId(roomId)) {
     const problem = checkPrivateRoom(roomId, username.value);
-    if (problem) return problem;
+    if (problem) return { valid: false, message: problem };
   }
 
-  const { carryHistoryFrom } = payload;
   return {
     valid: true,
-    request: {
+    value: {
       username: username.value,
       roomId,
-      ...(typeof carryHistoryFrom === "string" ? { carryHistoryFrom } : {}),
+      carryHistoryFrom: toOptionalString(fields.carryHistoryFrom),
     },
   };
 };

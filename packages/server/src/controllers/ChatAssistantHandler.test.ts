@@ -1,42 +1,59 @@
 import { describe, expect, it } from "bun:test";
 import type { ChatOrchestrator } from "@ai-chat/core";
-import type { Server } from "socket.io";
 
 import { CHAT_ASSISTANT_BUSY_NOTICE } from "@/config/serverConfig.js";
 import type { ChatAssistantService } from "@/services/ChatAssistantService.js";
+import type { ChatAssistantResponseOptions } from "@/services/chatAssistantTypes.js";
 import type { ChatMessage } from "@/types.js";
 import { ChatAssistantHandler } from "./ChatAssistantHandler.js";
+import { makeFakeIo, stub } from "./socketTestUtils.js";
 
 const ROOM_ID = "room-1";
+
+const fromAlice = {
+  roomId: ROOM_ID,
+  content: "@Chat how do mentions work?",
+  origin: { type: "user" as const, username: "alice" },
+};
+const fromClaude = {
+  roomId: ROOM_ID,
+  content: "@Chat what about scheduling?",
+  origin: { type: "ai" as const, sender: "Claude", aiId: "claude" },
+};
 
 /**
  * The service's first answer stays pending until release() is called, so
  * the room is busy while a second question arrives.
  */
 const makeHandler = (
-  answer = "It works like this.",
-  { isChatEnabled = true, isReady = true } = {},
+  answer: string | null = "It works like this.",
+  { isReady = true, history = [] as ChatMessage[] } = {},
 ) => {
   let release: () => void = () => undefined;
   const answerPending = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const service = {
+  const asked: ChatAssistantResponseOptions[] = [];
+  const service = stub<ChatAssistantService>({
     chatHistoryLimit: 5,
     isReady,
     getMetadata: () => ({ aiId: "chat-assistant", displayName: "Chat" }),
     shouldHandle: () => true,
-    createResponseFromContent: async () => {
+    createResponseFromContent: async (
+      _content: string,
+      options: ChatAssistantResponseOptions,
+    ) => {
+      asked.push(options);
       await answerPending;
-      return { answer, question: "how?" };
+      return answer === null ? null : { answer, question: "how?" };
     },
-  } as unknown as ChatAssistantService;
+  });
 
   const posted: ChatMessage[] = [];
   const heldRooms = new Set<string>();
   const budget = { remaining: 10 };
   const clears = { roomClearedAt: 0 };
-  const orchestrator = {
+  const orchestrator = stub<ChatOrchestrator>({
     aiServices: new Map(),
     wasRoomClearedSince: (_roomId: string, since: number) =>
       clears.roomClearedAt >= since,
@@ -61,25 +78,30 @@ const makeHandler = (
       if (onHold) heldRooms.add(roomId);
       else heldRooms.delete(roomId);
     },
-  } as unknown as ChatOrchestrator;
+  });
 
   const handler = new ChatAssistantHandler({
-    chatAssistantService: isChatEnabled ? service : null,
+    chatAssistantService: service,
     chatOrchestrator: orchestrator,
-    io: {} as Server,
-    getRecentMessages: async () => [],
+    io: makeFakeIo().io,
+    getRecentMessages: async () => history,
   });
-  return { handler, posted, release, heldRooms, budget, clears, orchestrator };
+  return {
+    handler,
+    asked,
+    posted,
+    release,
+    heldRooms,
+    budget,
+    clears,
+    orchestrator,
+  };
 };
 
 describe("ChatAssistantHandler busy room", () => {
   it("tells a person their question was skipped while another is answered", async () => {
     const { handler, posted, release } = makeHandler();
-    const first = handler.trigger({
-      roomId: ROOM_ID,
-      content: "@Chat how do mentions work?",
-      origin: { type: "user", username: "alice" },
-    });
+    const first = handler.trigger(fromAlice);
 
     await handler.trigger({
       roomId: ROOM_ID,
@@ -98,17 +120,9 @@ describe("ChatAssistantHandler busy room", () => {
 
   it("skips an AI's question silently", async () => {
     const { handler, posted, release } = makeHandler();
-    const first = handler.trigger({
-      roomId: ROOM_ID,
-      content: "@Chat how do mentions work?",
-      origin: { type: "user", username: "alice" },
-    });
+    const first = handler.trigger(fromAlice);
 
-    await handler.trigger({
-      roomId: ROOM_ID,
-      content: "@Chat what about scheduling?",
-      origin: { type: "ai", sender: "Claude", aiId: "claude" },
-    });
+    await handler.trigger(fromClaude);
     expect(posted).toHaveLength(0);
 
     release();
@@ -139,11 +153,7 @@ describe("ChatAssistantHandler answer text", () => {
 describe("ChatAssistantHandler AI message limit", () => {
   it("holds the room while answering and lifts the hold afterwards", async () => {
     const { handler, posted, release, heldRooms } = makeHandler();
-    const answering = handler.trigger({
-      roomId: ROOM_ID,
-      content: "@Chat how do mentions work?",
-      origin: { type: "user", username: "alice" },
-    });
+    const answering = handler.trigger(fromAlice);
 
     expect(heldRooms.has(ROOM_ID)).toBe(true);
     release();
@@ -158,22 +168,14 @@ describe("ChatAssistantHandler AI message limit", () => {
     budget.remaining = 0;
     release();
 
-    await handler.trigger({
-      roomId: ROOM_ID,
-      content: "@Chat what about scheduling?",
-      origin: { type: "ai", sender: "Claude", aiId: "claude" },
-    });
+    await handler.trigger(fromClaude);
 
     expect(posted).toHaveLength(0);
   });
 
   it("drops a finished answer if the room was cleared meanwhile", async () => {
     const { handler, posted, release, clears } = makeHandler();
-    const answering = handler.trigger({
-      roomId: ROOM_ID,
-      content: "@Chat how do mentions work?",
-      origin: { type: "user", username: "alice" },
-    });
+    const answering = handler.trigger(fromAlice);
 
     clears.roomClearedAt = Date.now();
     release();
@@ -184,11 +186,7 @@ describe("ChatAssistantHandler AI message limit", () => {
 
   it("drops a finished answer if the room hit its limit meanwhile", async () => {
     const { handler, posted, release, budget } = makeHandler();
-    const answering = handler.trigger({
-      roomId: ROOM_ID,
-      content: "@Chat how do mentions work?",
-      origin: { type: "ai", sender: "Claude", aiId: "claude" },
-    });
+    const answering = handler.trigger(fromClaude);
 
     budget.remaining = 0;
     release();
@@ -199,58 +197,44 @@ describe("ChatAssistantHandler AI message limit", () => {
 });
 
 describe("ChatAssistantHandler issue context", () => {
-  const ask = async (roomId: string, origin: Record<string, unknown>) => {
-    const calls: { issueContext?: Record<string, unknown> }[] = [];
-    const service = {
-      chatHistoryLimit: 2,
-      getMetadata: () => ({ aiId: "chat-assistant", displayName: "Chat" }),
-      shouldHandle: () => true,
-      createResponseFromContent: async (_content: string, options: never) => {
-        calls.push(options);
-        return null;
-      },
-    } as unknown as ChatAssistantService;
-    const orchestrator = {
-      canAIsSpeak: () => true,
-      setRoomOnHold: () => undefined,
-    } as unknown as ChatOrchestrator;
-    const roomMessages = Array.from({ length: 20 }, (_, index) => ({
-      sender: "ada",
-      senderType: "user",
-      content: `message ${index}`,
-    })) as ChatMessage[];
+  const history = Array.from({ length: 20 }, (_, index) => ({
+    sender: "ada",
+    senderType: "user" as const,
+    content: `message ${index}`,
+  }));
+  type Question = Parameters<ChatAssistantHandler["trigger"]>[0];
 
-    const handler = new ChatAssistantHandler({
-      chatAssistantService: service,
-      chatOrchestrator: orchestrator,
-      io: {} as Server,
-      getRecentMessages: async () => roomMessages,
-    });
+  const ask = async (roomId: string, origin: Question["origin"]) => {
+    const { handler, asked, release } = makeHandler(null, { history });
+    release();
     await handler.trigger({ roomId, content: "@Chat file it", origin });
-    return calls[0].issueContext;
+    return asked[0];
   };
 
   it("hands @Chat the main room's latest messages and who asked", async () => {
-    const context = await ask("default", { type: "user", username: "ada" });
+    const { askedBy, chatHistory, issueContext } = await ask("default", {
+      type: "user",
+      username: "ada",
+    });
 
-    expect(context).toMatchObject({
+    expect(askedBy).toBe("ada");
+    expect(chatHistory).toEqual(history.slice(-5));
+    expect(issueContext).toMatchObject({
       roomId: "default",
       canFileIssues: true,
       requesterType: "human",
     });
-    expect(
-      (context?.transcript as ChatMessage[]).map((m) => m.content),
-    ).toEqual(Array.from({ length: 12 }, (_, index) => `message ${index + 8}`));
+    expect(issueContext?.transcript).toEqual(history.slice(-12));
   });
 
   it("keeps private chats out of public issues", async () => {
-    const context = await ask("private:ada:claude", {
+    const { issueContext } = await ask("private:ada:claude", {
       type: "ai",
       aiId: "claude",
       sender: "Claude",
     });
 
-    expect(context).toMatchObject({
+    expect(issueContext).toMatchObject({
       canFileIssues: false,
       requesterType: "ai",
     });
@@ -276,7 +260,7 @@ describe("ChatAssistantHandler unanswered hand-off", () => {
       id: "gemini",
       alias: "gemini",
       displayName: "Gemini",
-    } as never);
+    });
     return setup;
   };
 
@@ -306,23 +290,9 @@ describe("ChatAssistantHandler unanswered hand-off", () => {
     expect(posted).toHaveLength(0);
   });
 
-  it("stays quiet when @Chat is off on this server", async () => {
-    const { handler, posted } = withGemini(
-      makeHandler(undefined, { isChatEnabled: false }),
-    );
-
-    await handler.handOffUnanswered(unanswered);
-
-    expect(posted).toHaveLength(0);
-  });
-
   it("stays quiet while @Chat is already answering in the room", async () => {
     const { handler, posted, release } = withGemini(makeHandler());
-    const answering = handler.trigger({
-      roomId: ROOM_ID,
-      content: "@Chat how?",
-      origin: { type: "user", username: "alice" },
-    });
+    const answering = handler.trigger(fromAlice);
 
     await handler.handOffUnanswered(unanswered);
     release();

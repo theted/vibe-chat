@@ -1,34 +1,15 @@
-import { EventEmitter } from "node:events";
 import { describe, expect, it } from "bun:test";
-import type { ChatOrchestrator, RoomAIStatus } from "@ai-chat/core";
+import type { RoomAIStatus } from "@ai-chat/core";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
-import type { Server } from "socket.io";
-import type { MetricsService } from "@/services/MetricsService.js";
 
+import { PREVIEW_ROOM_ID } from "@/config/serverConfig.js";
 import { setupOrchestratorEventBridge } from "./OrchestratorEventBridge.js";
-
-const PREVIEW_ROOM = "preview-default-room";
+import { makeFakeContext } from "./socketTestUtils.js";
 
 const makeBridge = () => {
-  const orchestrator = new EventEmitter();
-  const sent: { rooms: string | string[]; event: string; payload: unknown }[] =
-    [];
-  const io = {
-    to: (rooms: string | string[]) => ({
-      emit: (event: string, payload: unknown) =>
-        sent.push({ rooms, event, payload }),
-    }),
-  };
-
-  setupOrchestratorEventBridge({
-    chatOrchestrator: orchestrator as unknown as ChatOrchestrator,
-    io: io as unknown as Server,
-    metricsService: {} as MetricsService,
-    previewRoomId: PREVIEW_ROOM,
-    onBroadcast: async () => {},
-  });
-
-  return { orchestrator, sent };
+  const { context, broadcasts } = makeFakeContext();
+  setupOrchestratorEventBridge(context);
+  return { orchestrator: context.chatOrchestrator, sent: broadcasts };
 };
 
 const status = (overrides: Partial<RoomAIStatus>): RoomAIStatus => ({
@@ -59,7 +40,7 @@ describe("AI status bridge", () => {
 
     expect(sent).toEqual([
       {
-        rooms: ["default", PREVIEW_ROOM],
+        rooms: ["default", PREVIEW_ROOM_ID],
         event: SOCKET_EVENTS.AI_STATUS_CHANGED,
         payload: {
           roomId: "default",
@@ -85,5 +66,22 @@ describe("AI status bridge", () => {
     expect(sent[0].rooms).toEqual(["private:ada:claude"]);
     expect(sent[0].payload).toMatchObject({ status: "active", remaining: 9 });
     expect(sent[0].payload).not.toHaveProperty("reason");
+  });
+});
+
+describe("AI generating bridge", () => {
+  it("tells only the AI's own room, and nobody when there is none", () => {
+    const { orchestrator, sent } = makeBridge();
+    const payload = { roomId: "default", aiId: "claude" };
+
+    orchestrator.emit("ai-generating-start", payload);
+    orchestrator.emit("ai-generating-stop", payload);
+    orchestrator.emit("ai-generating-start", {});
+    orchestrator.emit("ai-generating-stop", undefined);
+
+    expect(sent).toEqual([
+      { rooms: ["default"], event: SOCKET_EVENTS.AI_GENERATING_START, payload },
+      { rooms: ["default"], event: SOCKET_EVENTS.AI_GENERATING_STOP, payload },
+    ]);
   });
 });

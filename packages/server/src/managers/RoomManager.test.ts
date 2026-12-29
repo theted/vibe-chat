@@ -1,4 +1,6 @@
 import { describe, it, beforeEach, expect } from "bun:test";
+
+import { MAX_ROOM_PARTICIPANTS } from "@/config/serverConfig.js";
 import { RoomManager } from "./RoomManager.js";
 
 describe("RoomManager", () => {
@@ -8,79 +10,53 @@ describe("RoomManager", () => {
     roomManager = new RoomManager();
   });
 
-  describe("createRoom", () => {
-    it("creates room with default options", () => {
-      const room = roomManager.createRoom("test-room");
-
-      expect(room.id).toBe("test-room");
-      expect(room.name).toBe("Room test-room");
-      expect(room.topic).toBe("General discussion");
-      expect(room.maxParticipants).toBe(50);
-      expect(room.isActive).toBe(true);
-      expect(room.participants.size).toBe(0);
-      expect(room.createdAt).toBeGreaterThan(0);
-    });
-
-    it("creates room with custom options", () => {
-      const room = roomManager.createRoom("custom-room", {
-        name: "Custom Room",
-        topic: "Custom topic",
-        maxParticipants: 10,
-      });
-
-      expect(room.name).toBe("Custom Room");
-      expect(room.topic).toBe("Custom topic");
-      expect(room.maxParticipants).toBe(10);
-    });
-  });
-
-  describe("getRoom", () => {
-    it("returns null for non-existent room", () => {
-      const room = roomManager.getRoom("non-existent");
-      expect(room).toBe(null);
-    });
-
-    it("returns room after creation", () => {
-      roomManager.createRoom("test-room");
-      const room = roomManager.getRoom("test-room");
-
-      expect(room).toBeTruthy();
-      expect(room!.id).toBe("test-room");
-    });
-  });
+  const fillRoom = (roomId: string) => {
+    for (let i = 0; i < MAX_ROOM_PARTICIPANTS; i++) {
+      const user = { username: `user-${i}`, joinedAt: 0 };
+      roomManager.joinRoom(`socket-${i}`, roomId, user);
+    }
+  };
 
   describe("joinRoom", () => {
     it("creates room if it does not exist", () => {
       const userData = { username: "testuser", joinedAt: Date.now() };
       const room = roomManager.joinRoom("socket-1", "new-room", userData);
 
-      expect(room).toBeTruthy();
-      expect(room!.id).toBe("new-room");
+      expect(room).toMatchObject({
+        id: "new-room",
+        name: "Room new-room",
+        topic: "General discussion",
+        maxParticipants: MAX_ROOM_PARTICIPANTS,
+        isActive: true,
+      });
+      expect(room!.createdAt).toBeGreaterThan(0);
       expect(room!.participants.size).toBe(1);
     });
 
     it("adds user to existing room", () => {
-      roomManager.createRoom("test-room");
       const userData = { username: "testuser", joinedAt: Date.now() };
+      const created = roomManager.joinRoom("socket-0", "test-room", userData);
 
       const room = roomManager.joinRoom("socket-1", "test-room", userData);
 
-      expect(room).toBeTruthy();
-      expect(room!.participants.size).toBe(1);
+      expect(room).toBe(created);
+      expect(room!.participants.size).toBe(2);
       const participant = room!.participants.get("socket-1");
       expect(participant).toBeTruthy();
       expect(participant!.username).toBe("testuser");
     });
 
     it("returns null when room is full", () => {
-      roomManager.createRoom("small-room", { maxParticipants: 1 });
-      const user1 = { username: "user1", joinedAt: Date.now() };
-      const user2 = { username: "user2", joinedAt: Date.now() };
+      fillRoom("full-room");
+      const user = { username: "late", joinedAt: Date.now() };
+      roomManager.joinRoom("late-socket", "other-room", user);
 
-      roomManager.joinRoom("socket-1", "small-room", user1);
-      const result = roomManager.joinRoom("socket-2", "small-room", user2);
+      const result = roomManager.joinRoom("late-socket", "full-room", user);
 
       expect(result).toBe(null);
+      // Refused, so still where it was
+      expect(roomManager.getRoomParticipants("other-room")).toHaveLength(1);
+      expect(roomManager.leaveCurrentRoom("late-socket")).toBe("other-room");
     });
 
     it("removes user from previous room when joining new room", () => {
@@ -166,20 +142,24 @@ describe("RoomManager", () => {
     });
 
     it("returns summary info for all rooms", () => {
-      const user1 = { username: "user1", joinedAt: Date.now() };
-      roomManager.createRoom("room-1", { name: "Room One", topic: "Topic 1" });
-      roomManager.createRoom("room-2", { name: "Room Two", topic: "Topic 2" });
-      roomManager.joinRoom("socket-1", "room-1", user1);
+      const user = { username: "user1", joinedAt: Date.now() };
+      roomManager.joinRoom("socket-1", "room-1", user);
+      roomManager.joinRoom("socket-2", "room-2", user);
 
       const list = roomManager.getRoomList();
 
       expect(list.length).toBe(2);
 
-      const room1 = list.find((r) => r.id === "room-1");
-      expect(room1).toBeTruthy();
-      expect(room1!.name).toBe("Room One");
-      expect(room1!.topic).toBe("Topic 1");
-      expect(room1!.participantCount).toBe(1);
+      // Served at /api/rooms: exactly these fields, never the participants
+      expect(list[0]).toEqual({
+        id: "room-1",
+        name: "Room room-1",
+        topic: "General discussion",
+        participantCount: 1,
+        maxParticipants: MAX_ROOM_PARTICIPANTS,
+        createdAt: expect.any(Number),
+        isActive: true,
+      });
     });
   });
 
@@ -199,26 +179,14 @@ describe("RoomManager", () => {
 
       roomManager.joinRoom("socket-1", "room-1", user1);
       roomManager.joinRoom("socket-2", "room-1", user2);
-      roomManager.createRoom("room-2");
+      roomManager.joinRoom("socket-3", "room-2", user2);
 
       const stats = roomManager.getStats();
 
       expect(stats.totalRooms).toBe(2);
       expect(stats.activeRooms).toBe(2);
-      expect(stats.totalParticipants).toBe(2);
-      expect(stats.avgParticipantsPerRoom).toBe(1);
-    });
-  });
-
-  describe("cleanup", () => {
-    it("removes user from room on cleanup", () => {
-      const userData = { username: "testuser", joinedAt: Date.now() };
-      roomManager.joinRoom("socket-1", "test-room", userData);
-
-      roomManager.cleanup("socket-1");
-
-      expect(roomManager.getRoomParticipants("test-room")).toEqual([]);
-      expect(roomManager.leaveCurrentRoom("socket-1")).toBe(null);
+      expect(stats.totalParticipants).toBe(3);
+      expect(stats.avgParticipantsPerRoom).toBe(1.5);
     });
   });
 
@@ -234,10 +202,9 @@ describe("RoomManager", () => {
     });
 
     it("is not refused by a room that is full of its own members", () => {
-      roomManager.createRoom("tiny", { maxParticipants: 1 });
-      roomManager.joinRoom("socket-1", "tiny", user);
+      fillRoom("packed");
 
-      expect(roomManager.joinRoom("socket-1", "tiny", user)).not.toBeNull();
+      expect(roomManager.joinRoom("socket-1", "packed", user)).not.toBeNull();
     });
   });
 

@@ -1,35 +1,16 @@
 import { describe, expect, it } from "bun:test";
-import type { Socket } from "socket.io";
 
-import type { MetricsService } from "@/services/MetricsService.js";
 import { registerSocketConnectionEvents } from "./socketConnectionEvents.js";
-
-const noop = () => undefined;
+import { makeFakeContext, makeFakeSocket } from "./socketTestUtils.js";
 
 const registeredEvents = (): string[] => {
   const events: string[] = [];
-  const socket = {
-    id: "socket-1",
-    use: () => socket,
-    on: (event: string) => {
-      events.push(event);
-      return socket;
-    },
-  } as unknown as Socket;
-
-  registerSocketConnectionEvents({
-    socket,
-    metricsService: {} as MetricsService,
-    getActiveAIParticipants: () => [],
-    handlers: {
-      joinRoom: noop,
-      userMessage: noop,
-      userTyping: noop,
-      clearRoom: noop,
-      getLastPrompt: noop,
-      disconnect: noop,
-    },
-  });
+  const socket = makeFakeSocket();
+  socket.on = (event: string) => {
+    events.push(event);
+    return socket;
+  };
+  registerSocketConnectionEvents(makeFakeContext().context, socket);
   return events;
 };
 

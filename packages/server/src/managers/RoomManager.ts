@@ -13,187 +13,107 @@ import type {
   RoomUserData,
 } from "@/types.js";
 
-type RoomOptions = {
-  name?: string;
-  topic?: string;
-  maxParticipants?: number;
-};
+const makeRoom = (roomId: string): RoomData => ({
+  id: roomId,
+  name: `Room ${roomId}`,
+  topic: "General discussion",
+  participants: new Map(),
+  createdAt: Date.now(),
+  maxParticipants: MAX_ROOM_PARTICIPANTS,
+  isActive: true,
+});
 
 /**
- * Manages chat rooms and their participants.
+ * Manages chat rooms and their participants. A room exists while someone is
+ * in it; the main room, once joined, stays.
  */
 export class RoomManager {
-  private rooms: Map<string, RoomData>;
-  private userRooms: Map<string, string>;
+  private rooms = new Map<string, RoomData>();
+  /** Socket id -> the one room it is in */
+  private userRooms = new Map<string, string>();
 
-  /**
-   * Create a new RoomManager instance.
-   */
-  constructor() {
-    this.rooms = new Map(); // roomId -> room data
-    this.userRooms = new Map(); // socketId -> roomId
-  }
-
-  /**
-   * Create a new room
-   * @param {string} roomId - Room identifier
-   * @param {Object} options - Room options
-   * @returns {Object} Room data
-   */
-  createRoom(roomId: string, options: RoomOptions = {}): RoomData {
-    const room: RoomData = {
-      id: roomId,
-      name: options.name || `Room ${roomId}`,
-      topic: options.topic || "General discussion",
-      participants: new Map(), // socketId -> user data
-      createdAt: Date.now(),
-      maxParticipants: options.maxParticipants || MAX_ROOM_PARTICIPANTS,
-      isActive: true,
-    };
-
-    this.rooms.set(roomId, room);
-    return room;
-  }
-
-  /**
-   * Get room by ID
-   * @param {string} roomId - Room identifier
-   * @returns {Object|null} Room data or null if not found
-   */
   getRoom(roomId: string): RoomData | null {
-    return this.rooms.get(roomId) || null;
+    return this.rooms.get(roomId) ?? null;
   }
 
   /**
-   * Join a room
-   * @param {string} socketId - Socket identifier
-   * @param {string} roomId - Room identifier
-   * @param {Object} userData - User data
-   * @returns {Object|null} Room data or null if failed
+   * Move a socket into a room, creating the room if needed. Returns the room,
+   * or null when it is full, in which case the socket stays where it was.
    */
   joinRoom(
     socketId: string,
     roomId: string,
     userData: RoomUserData,
   ): RoomData | null {
-    const participant: RoomParticipant = {
-      ...userData,
-      socketId,
-      joinedAt: Date.now(),
-    };
-
+    const room = this.getRoom(roomId) ?? makeRoom(roomId);
     // Already in this room (a double click, a reconnect): refresh the entry.
     // Leaving first would delete the room when this socket is alone in it,
     // and the participant would be written to an object nothing points at.
-    const current = this.getRoom(roomId);
-    if (current && this.userRooms.get(socketId) === roomId) {
-      current.participants.set(socketId, participant);
-      return current;
+    if (this.userRooms.get(socketId) !== roomId) {
+      if (room.participants.size >= room.maxParticipants) return null;
+      this.leaveCurrentRoom(socketId);
+      this.rooms.set(roomId, room);
+      this.userRooms.set(socketId, roomId);
     }
 
-    const room = current ?? this.createRoom(roomId);
-    if (room.participants.size >= room.maxParticipants) {
-      // Don't leave a room behind that was only created to be refused
-      if (!current) this.rooms.delete(roomId);
-      return null;
-    }
-
-    this.leaveCurrentRoom(socketId);
-    room.participants.set(socketId, participant);
-
-    this.userRooms.set(socketId, roomId);
+    room.participants.set(socketId, {
+      ...userData,
+      socketId,
+      joinedAt: Date.now(),
+    });
     return room;
   }
 
-  /**
-   * Leave current room
-   * @param {string} socketId - Socket identifier
-   * @returns {string|null} Previous room ID or null
-   */
+  /** Take a socket out of its room. Returns that room's id, or null. */
   leaveCurrentRoom(socketId: string): string | null {
-    const currentRoomId = this.userRooms.get(socketId);
-    if (!currentRoomId) {
-      return null;
-    }
-
-    const room = this.getRoom(currentRoomId);
-    if (room) {
-      room.participants.delete(socketId);
-
-      // Remove empty rooms (except default room)
-      if (room.participants.size === 0 && currentRoomId !== DEFAULT_ROOM_ID) {
-        this.rooms.delete(currentRoomId);
-      }
-    }
+    const roomId = this.userRooms.get(socketId);
+    if (!roomId) return null;
 
     this.userRooms.delete(socketId);
-    return currentRoomId;
-  }
-
-  /**
-   * Get all participants in a room
-   * @param {string} roomId - Room identifier
-   * @returns {Array} Array of participant data
-   */
-  getRoomParticipants(roomId: string): RoomParticipant[] {
     const room = this.getRoom(roomId);
-    return room ? Array.from(room.participants.values()) : [];
+    room?.participants.delete(socketId);
+    if (room?.participants.size === 0 && roomId !== DEFAULT_ROOM_ID) {
+      this.rooms.delete(roomId);
+    }
+    return roomId;
   }
 
-  /**
-   * Get room list with basic info
-   * @returns {Array} Array of room info
-   */
-  getRoomList(): RoomSummary[] {
-    return this.getPublicRooms().map((room) => ({
-      id: room.id,
-      name: room.name,
-      topic: room.topic,
-      participantCount: room.participants.size,
-      maxParticipants: room.maxParticipants,
-      createdAt: room.createdAt,
-      isActive: room.isActive,
-    }));
+  getRoomParticipants(roomId: string): RoomParticipant[] {
+    return [...(this.getRoom(roomId)?.participants.values() ?? [])];
   }
 
   /**
    * Rooms anyone may know about. A private room's id names its owner and is
    * all it takes to ask for the room, so it is never listed.
    */
-  private getPublicRooms(): RoomData[] {
-    return Array.from(this.rooms.values()).filter(
-      (room) => !isPrivateRoomId(room.id),
-    );
+  getRoomList(): RoomSummary[] {
+    return [...this.rooms.values()]
+      .filter(({ id }) => !isPrivateRoomId(id))
+      .map((room) => ({
+        id: room.id,
+        name: room.name,
+        topic: room.topic,
+        participantCount: room.participants.size,
+        maxParticipants: room.maxParticipants,
+        createdAt: room.createdAt,
+        isActive: room.isActive,
+      }));
   }
 
-  /**
-   * Get statistics
-   * @returns {Object} Statistics object
-   */
   getStats(): RoomStats {
-    const totalRooms = this.rooms.size;
-    const activeRooms = Array.from(this.rooms.values()).filter(
-      (room) => room.isActive,
-    ).length;
-    const totalParticipants = Array.from(this.rooms.values()).reduce(
+    const rooms = [...this.rooms.values()];
+    const totalRooms = rooms.length;
+    const totalParticipants = rooms.reduce(
       (sum, room) => sum + room.participants.size,
       0,
     );
 
     return {
       totalRooms,
-      activeRooms,
+      activeRooms: rooms.filter((room) => room.isActive).length,
       totalParticipants,
       avgParticipantsPerRoom:
         totalRooms > 0 ? totalParticipants / totalRooms : 0,
     };
-  }
-
-  /**
-   * Cleanup - remove disconnected users
-   * @param {string} socketId - Socket identifier
-   */
-  cleanup(socketId: string): void {
-    this.leaveCurrentRoom(socketId);
   }
 }
