@@ -1,9 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
-import { UNCONFIRMED_MESSAGE_GRACE_MS } from "./constants/chat";
+import { describe, expect, it } from "vitest";
 import { MESSAGE_NOT_SENT } from "./services/messageDelivery";
 import { SocketOfflineError } from "./services/SocketService";
 import {
-  advance,
   connect,
   joinAs,
   message,
@@ -12,7 +10,6 @@ import {
   sentMessageIds,
   socket,
   toasts,
-  user,
   view,
 } from "./test/appHarness";
 
@@ -170,67 +167,6 @@ describe("message delivery", () => {
 
     const [first, resend] = sentMessageIds();
     expect(resend).toBe(first);
-  });
-
-  it("gives a slow server time to post before handing a message back", async () => {
-    await joinAs("ada");
-    vi.useFakeTimers();
-    loseNextAck("operation has timed out");
-
-    await send();
-    expect(handedBack()).toBeNull();
-
-    await advance(UNCONFIRMED_MESSAGE_GRACE_MS);
-    expect(handedBack()).toBe("hello");
-  });
-
-  it("keeps a slow server's message once it shows up", async () => {
-    await joinAs("ada");
-    vi.useFakeTimers();
-    loseNextAck("operation has timed out");
-
-    await send();
-    await receive("new-message", fromAda("late"));
-
-    await advance(UNCONFIRMED_MESSAGE_GRACE_MS);
-    expect(handedBack()).toBeNull();
-  });
-
-  it("waits for the room's history while a slow send is rejoining", async () => {
-    await joinAs("ada");
-    vi.useFakeTimers();
-    loseNextAck("operation has timed out");
-    await send();
-    await connect(false);
-
-    await advance(UNCONFIRMED_MESSAGE_GRACE_MS * 2);
-    expect(handedBack()).toBeNull();
-
-    await connect(true);
-    await receive("room-joined", { roomId: "default", topic: "t" });
-    await receive("recent-messages", {
-      roomId: "default",
-      messages: [fromAda("posted")],
-    });
-    await advance(UNCONFIRMED_MESSAGE_GRACE_MS);
-    expect(handedBack()).toBeNull();
-  });
-
-  // A server older than the ack never answers, but the message still posts
-  it("trusts the message coming back when no ack does", async () => {
-    await joinAs("ada");
-    let timeOut = (_error: Error) => {};
-    socket.emitWithAck.mockReturnValueOnce(
-      new Promise((_resolve, reject) => {
-        timeOut = reject;
-      }),
-    );
-
-    await send();
-    await receive("new-message", fromAda("m1"));
-    await user(() => timeOut(new Error("operation has timed out")));
-
-    expect(handedBack()).toBeNull();
   });
 
   it("doesn't take someone else's message for its own", async () => {

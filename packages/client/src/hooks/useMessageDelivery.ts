@@ -8,10 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 import { createMessageDelivery } from "@/services/messageDelivery";
 import { listen, type ChatSocket } from "@/services/SocketService";
-import {
-  isForAnotherRoom,
-  isHistoryOfCurrentRoom,
-} from "./session/sessionState";
+import { isHistoryOfCurrentRoom } from "./session/sessionState";
 import type { SessionStore } from "./session/useSessionStore";
 import type { Message, RejectedDraft, ShowToast } from "@/types";
 
@@ -72,11 +69,10 @@ export const useMessageDelivery = ({
 
   useEffect(() => {
     const stopListening = listen(socket, {
-      [SOCKET_EVENTS.NEW_MESSAGE]: (message) => {
-        if (!isForAnotherRoom(store.getState(), message)) {
-          delivery.confirm(message as Message);
-        }
-      },
+      // From whichever room: the user's own message, arriving after they
+      // left its room for another, still shows that it was posted
+      [SOCKET_EVENTS.NEW_MESSAGE]: (message) =>
+        delivery.confirm(message as Message),
       // The history sent after a join settles sends whose ack was lost.
       // Not the guest preview a reconnect gets before the rejoin lands.
       [SOCKET_EVENTS.RECENT_MESSAGES]: (payload) => {
