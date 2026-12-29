@@ -20,7 +20,7 @@ type FileInfo = {
   isReactComponent?: boolean;
 };
 
-type WorkspaceDocument = {
+export type WorkspaceDocument = {
   content: string;
   /** Stored in Chroma: changing a key here needs an INDEX_FORMAT_VERSION bump */
   metadata: FileInfo & Omit<ContentChunk, "content"> & { relativePath: string };
