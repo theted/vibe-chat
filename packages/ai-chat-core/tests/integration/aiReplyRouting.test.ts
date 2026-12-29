@@ -125,6 +125,42 @@ describe("@mentions", () => {
     ]);
   });
 
+  it("a mentioned AI answers once, even when background ticks pass while it thinks", async () => {
+    ({ orchestrator, events } = await createTestOrchestrator({
+      aiCount: 2,
+      minBackgroundDelay: 5_000,
+      maxBackgroundDelay: 5_000,
+    }));
+    const answers: string[] = [];
+    orchestrator.on("message-broadcast", ({ message }) => {
+      if (message.replyToMessageId === "question") answers.push(message.aiId);
+    });
+    const slowModel = findMockAI(orchestrator, "MockAI-0").service!;
+    slowModel.generateResponse = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20_000));
+      return { content: "Here you go." };
+    };
+    // Background chatter only runs while the room is lively
+    await orchestrator.handleMessage({
+      sender: "MockAI-1",
+      senderType: "ai",
+      aiId: aiIdFor("MockAI-1"),
+      roomId: "default",
+      content: "Morning all.",
+    });
+
+    await orchestrator.handleMessage({
+      id: "question",
+      sender: "TestUser",
+      senderType: "user",
+      roomId: "default",
+      content: "@MockAI-0 what do you think?",
+    });
+    await clock.tickAsync(90_000);
+
+    expect(answers).toEqual([aiIdFor("MockAI-0")]);
+  });
+
   it("drops replies still queued for an older message when a person posts again", async () => {
     ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 5,
