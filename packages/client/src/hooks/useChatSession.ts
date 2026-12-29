@@ -157,6 +157,9 @@ export const useChatSession = ({
   const logIn = useCallback(() => {
     const name = store.getState().username.trim();
     if (!name) return;
+    // The name as the server will take it: the user's own messages are told
+    // by their sender, and " ada " never matched "ada"
+    store.dispatch({ type: "usernameChanged", username: name });
     setStorageItem(STORAGE_KEYS.USERNAME, name);
     joiner.join(name);
   }, [joiner, store]);

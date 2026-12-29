@@ -85,6 +85,18 @@ describe("signing in", () => {
     expect(localStorage.getItem("ai-chat-username")).toBe("ada");
   });
 
+  // The reader's own messages are told by their sender, which is the name
+  // the server took: without the spaces
+  it("goes by the name it joined under", async () => {
+    renderApp();
+    await connect();
+
+    await logIn(" ada ");
+    await receive("room-joined", { roomId: "default", topic: "t" });
+
+    expect(view().username).toBe("ada");
+  });
+
   it("doesn't join under an empty name", async () => {
     renderApp();
     await connect();
