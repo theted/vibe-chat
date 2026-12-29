@@ -25,11 +25,12 @@ literally. Server parsing goes through `normalizeAliasKey` (drops all
 punctuation), so routing probably already works. Add a core test to confirm,
 then match the client on normalized text too.
 
-## 4. One join bar for guests
+## 4. Done: one join bar for guests
 
-Guests on a phone see three prompts stacked: header join button, guest banner,
-disabled composer. Replace banner + composer with one "Join to talk" bar; keep
-the header button on desktop only.
+Done 2026-12-29: guests get one "Join to talk" bar (`JoinBar`) where the
+notice and the disabled composer were. The composer only shows under it when
+it holds a draft, after a refused rejoin or a logout. Left: hide the header's
+join button on phones (`ChatHeader.tsx`).
 
 ## 5. Empty room starters
 

@@ -50,13 +50,16 @@ vi.mock("./MessageInput", () => ({
     disabled,
     replyingTo,
     onCancelReply,
+    onJoin,
   }: {
     onSendMessage: (msg: string) => void;
     disabled: boolean;
     replyingTo?: { id: string } | null;
     onCancelReply?: () => void;
+    onJoin?: () => void;
   }) => (
     <div data-testid="message-input">
+      {onJoin && <button onClick={onJoin}>Join to talk</button>}
       {replyingTo && <span>replying-to-{replyingTo.id}</span>}
       <button onClick={onCancelReply}>Cancel reply</button>
       <button onClick={() => onSendMessage("test")} disabled={disabled}>
@@ -442,6 +445,19 @@ describe("ChatView Component", () => {
     it("offers no reply buttons to guests", () => {
       renderWithRouter(<ChatView {...defaultProps} isAuthenticated={false} />);
       expect(screen.queryByText("reply-1")).toBeNull();
+    });
+
+    it("opens the name dialog from a guest's join bar", () => {
+      const { rerender } = renderWithRouter(
+        <ChatView {...defaultProps} isAuthenticated={false} />,
+      );
+      fireEvent.click(screen.getByText("Join to talk"));
+      expect(
+        screen.getByRole("dialog", { name: "Set your username" }),
+      ).toBeInTheDocument();
+
+      rerender(<ChatView {...defaultProps} />);
+      expect(screen.queryByText("Join to talk")).toBeNull();
     });
 
     it("should disable input when not connected", () => {

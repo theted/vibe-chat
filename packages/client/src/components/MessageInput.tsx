@@ -19,6 +19,7 @@ import {
 } from "./buttonStyles";
 import ChatTip from "./ChatTip";
 import Icon from "./Icon";
+import JoinBar from "./JoinBar";
 import MentionSuggestionHint from "./MentionSuggestionHint";
 import ReplyingToBar from "./ReplyingToBar";
 import SlashCommandHints from "./SlashCommandHints";
@@ -50,6 +51,8 @@ interface MessageInputProps {
   /** A sent message the server refused, to put back in the composer */
   restoredDraft?: RejectedDraft | null;
   disabled?: boolean;
+  /** Given for a guest, who gets a bar to join with instead of the composer */
+  onJoin?: () => void;
   onTypingStart?: () => void;
   onTypingStop?: () => void;
   /** The message being quote-replied to, shown above the composer */
@@ -63,6 +66,7 @@ interface MessageInputProps {
 const MessageInput = ({
   onSendMessage,
   disabled = false,
+  onJoin,
   onTypingStart,
   onTypingStop,
   replyingTo = null,
@@ -175,8 +179,14 @@ const MessageInput = ({
     textareaRef.current?.focus();
   }, [replyingToId]);
 
+  const joinBar = onJoin && <JoinBar onJoin={onJoin} />;
+  // A refused rejoin or a logout makes a guest of someone mid-sentence:
+  // what they wrote stays on screen
+  if (joinBar && !message) return joinBar;
+
   return (
     <>
+      {joinBar}
       {isChatTipShown && <ChatTip id={chatTipId} onDismiss={dismissChatTip} />}
       {replyingTo && (
         <ReplyingToBar

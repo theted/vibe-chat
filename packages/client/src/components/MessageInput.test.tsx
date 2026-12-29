@@ -110,6 +110,49 @@ describe("MessageInput", () => {
     });
   });
 
+  describe("for a guest", () => {
+    const getComposer = () =>
+      screen.queryByRole("textbox", { name: "Message" });
+
+    it("offers one way to join instead of a composer", () => {
+      const onJoin = vi.fn();
+      render(<MessageInput {...defaultProps} disabled onJoin={onJoin} />);
+
+      expect(getComposer()).toBeNull();
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "Join to talk" }));
+      expect(onJoin).toHaveBeenCalledTimes(1);
+    });
+
+    // A rejoin the server refused leaves the user a guest mid-sentence
+    it("keeps a draft on screen, under the bar", () => {
+      const { rerender } = render(<MessageInput {...defaultProps} />);
+      fireEvent.change(getComposer()!, { target: { value: "half a thought" } });
+
+      rerender(<MessageInput {...defaultProps} disabled onJoin={vi.fn()} />);
+
+      expect(getComposer()).toHaveValue("half a thought");
+      expect(getComposer()).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Join to talk" }),
+      ).toBeInTheDocument();
+    });
+
+    it("shows a message handed back after the seat was lost", () => {
+      const props = { ...defaultProps, disabled: true, onJoin: vi.fn() };
+      const { rerender } = render(<MessageInput {...props} />);
+
+      rerender(
+        <MessageInput
+          {...props}
+          restoredDraft={{ content: "never arrived", rejectedAt: 1 }}
+        />,
+      );
+
+      expect(getComposer()).toHaveValue("never arrived");
+    });
+  });
+
   it("shows AI selection dialog while typing an @mention", () => {
     render(<MessageInput {...defaultProps} />);
     const textarea = screen.getByPlaceholderText(/@ to mention/i);

@@ -15,7 +15,6 @@ import AIStatusNotice from "./AIStatusNotice";
 import ChatHeader from "./ChatHeader";
 import CircuitBackdrop from "./CircuitBackdrop";
 import ErrorNotice from "./ErrorNotice";
-import GuestNotice from "./GuestNotice";
 import JumpToLatest from "./JumpToLatest";
 import LoginModal from "./LoginModal";
 import MessageInput from "./MessageInput";
@@ -261,8 +260,6 @@ const ChatView = ({
                 isAuthenticated={isAuthenticated}
               />
 
-              {!isAuthenticated && <GuestNotice onJoin={login.open} />}
-
               <MessageInput
                 hasChatTip={isAuthenticated && !isPrivateChat}
                 onSendMessage={sendMessage}
@@ -270,6 +267,7 @@ const ChatView = ({
                 onTypingStart={onTypingStart}
                 onTypingStop={onTypingStop}
                 disabled={!canSend}
+                onJoin={isAuthenticated ? undefined : login.open}
                 replyingTo={replyingTo}
                 onCancelReply={cancelReply}
                 aiParticipants={aiParticipantList}
