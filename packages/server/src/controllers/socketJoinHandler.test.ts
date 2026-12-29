@@ -5,7 +5,7 @@ import {
   MAX_ROOM_SEATS_PER_ADDRESS,
   PREVIEW_ROOM_ID,
 } from "@/config/serverConfig.js";
-import { handleDisconnect } from "./socketRoomHandlers.js";
+import { handleDisconnect } from "./socketPresence.js";
 import { handleJoinRoom } from "./socketJoinHandler.js";
 import {
   eventsOf,

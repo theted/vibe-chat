@@ -3,25 +3,17 @@ import { SOCKET_EVENTS, type UserMessageAck } from "@ai-chat/ai-configs";
 
 import { getClientIp } from "@/utils/httpUtils.js";
 import { toRateLimitKey } from "@/utils/rateLimitKey.js";
-import type {
-  ChatMessage,
-  ConnectedUser,
-  RateLimitResult,
-  UserMessagePayload,
-} from "@/types.js";
+import type { ChatMessage, ConnectedUser } from "@/types.js";
 import { USER_MESSAGE_PRIORITY } from "@/config/serverConfig.js";
 import { getRateLimitError, isRateLimitExempt } from "./rateLimitMessages.js";
 import { withJoinedUser } from "./socketGuards.js";
 import type { SocketHandlerContext } from "./socketHandlerContext.js";
 import {
-  parseClientMessageId,
-  validateMessageContent,
+  parseUserMessagePayload,
+  type UserMessageRequest,
 } from "./socketValidation.js";
 
-const EXEMPT_RESULT: RateLimitResult = {
-  allowed: true,
-  remaining: Number.POSITIVE_INFINITY,
-};
+type Answer = (result: UserMessageAck) => void;
 
 /**
  * Post a user's message to their room. `ack`, when the client sent one,
@@ -31,70 +23,86 @@ const EXEMPT_RESULT: RateLimitResult = {
 export const handleUserMessage = async (
   context: SocketHandlerContext,
   socket: Socket,
-  data: UserMessagePayload,
-  ack?: (result: UserMessageAck) => void,
+  data: unknown,
+  ack?: Answer,
 ): Promise<void> => {
   let isAnswered = false;
-  const answer = (result: UserMessageAck) => {
+  const answer: Answer = (result) => {
     if (isAnswered) return;
     isAnswered = true;
     ack?.(result);
   };
 
-  await postUserMessage(context, socket, data, answer);
+  await withJoinedUser(
+    context,
+    socket,
+    { action: "handling user message", userMessage: "Failed to send message" },
+    (user) => acceptUserMessage(context, socket, user, data, answer),
+  );
   // Not joined (a socket that reconnected but hasn't rejoined yet) or a
   // handler error: the guard has sent the ERROR, nothing was posted
   answer({ ok: false });
 };
 
-type Answer = (result: UserMessageAck) => void;
-
-const postUserMessage = (
+/** Check a message and post it, once per client message id. */
+const acceptUserMessage = async (
   context: SocketHandlerContext,
   socket: Socket,
-  data: UserMessagePayload,
+  user: ConnectedUser,
+  data: unknown,
   answer: Answer,
-): Promise<void> =>
-  withJoinedUser(
-    context,
-    socket,
-    { action: "handling user message", userMessage: "Failed to send message" },
-    async (user) => {
-      const contentValidation = validateMessageContent(data?.content);
-      if (!contentValidation.valid) {
-        socket.emit(SOCKET_EVENTS.ERROR, {
-          message: contentValidation.message,
-        });
-        answer({ ok: false, code: "INVALID_MESSAGE" });
-        return;
-      }
-      const content = contentValidation.value;
+): Promise<void> => {
+  const parsed = parseUserMessagePayload(data);
+  if (!parsed.valid) {
+    socket.emit(SOCKET_EVENTS.ERROR, { message: parsed.message });
+    answer({ ok: false, code: "INVALID_MESSAGE" });
+    return;
+  }
 
-      const clientMessageId = parseClientMessageId(data?.clientMessageId);
-      if (!clientMessageId) {
-        await postToRoom(context, socket, user, data, content, answer);
-        return;
-      }
-      // A resend of a message already posted, whose ack was lost: it is in
-      // the room, so say so and don't post it twice. Claimed before the
-      // rate-limit wait, so a resend racing the original can't slip past,
-      // and given back unless this one posts.
-      const { recentMessageIds } = context;
-      if (!recentMessageIds.claim(user.username, clientMessageId)) {
-        answer({ ok: true });
-        return;
-      }
-      let isPosted = false;
-      try {
-        await postToRoom(context, socket, user, data, content, (result) => {
-          isPosted = result.ok;
-          answer(result);
-        });
-      } finally {
-        if (!isPosted) recentMessageIds.release(user.username, clientMessageId);
-      }
-    },
+  const { clientMessageId } = parsed.value;
+  if (!clientMessageId) {
+    await postToRoom(context, socket, user, parsed.value, answer);
+    return;
+  }
+
+  // A resend of a message already posted, whose ack was lost: it is in the
+  // room, so say so and don't post it twice. Claimed before the rate-limit
+  // wait, so a resend racing the original can't slip past, and given back
+  // unless this one posts.
+  const { recentMessageIds } = context;
+  if (!recentMessageIds.claim(user.username, clientMessageId)) {
+    answer({ ok: true });
+    return;
+  }
+  let isPosted = false;
+  try {
+    await postToRoom(context, socket, user, parsed.value, (result) => {
+      isPosted = result.ok;
+      answer(result);
+    });
+  } finally {
+    if (!isPosted) recentMessageIds.release(user.username, clientMessageId);
+  }
+};
+
+/** Count a message toward its sender's limit: the refusal, or null to post. */
+const checkRateLimit = async (
+  context: SocketHandlerContext,
+  socket: Socket,
+  { username }: ConnectedUser,
+): Promise<ReturnType<typeof getRateLimitError> | null> => {
+  if (isRateLimitExempt(username)) return null;
+
+  const ipAddress = getClientIp(socket);
+  const result = await context.rateLimiter.check(toRateLimitKey(ipAddress));
+  if (result.allowed) return null;
+
+  const { limit } = result;
+  console.warn(
+    `Rate limit exceeded for IP ${ipAddress || "unknown"} (user: ${username}, limit: ${limit ? `${limit.maxMessages}/${limit.windowMs / 60_000}min` : "unknown"})`,
   );
+  return getRateLimitError(result);
+};
 
 /**
  * Rate-limit, post and announce a validated message, answering once it is
@@ -104,75 +112,47 @@ const postToRoom = async (
   context: SocketHandlerContext,
   socket: Socket,
   user: ConnectedUser,
-  data: UserMessagePayload,
-  content: string,
+  { content, replyToMessageId }: UserMessageRequest,
   answer: Answer,
 ): Promise<void> => {
-  const ipAddress = getClientIp(socket);
-  const rateLimitResult = isRateLimitExempt(user.username)
-    ? EXEMPT_RESULT
-    : await context.rateLimiter.check(toRateLimitKey(ipAddress));
-
-  if (!rateLimitResult.allowed) {
-    const rateLimitError = getRateLimitError(rateLimitResult);
-    socket.emit(SOCKET_EVENTS.ERROR, rateLimitError);
-    answer({ ok: false, code: rateLimitError.code });
-    const { limit } = rateLimitResult;
-    console.warn(
-      `Rate limit exceeded for IP ${ipAddress || "unknown"} (user: ${user.username}, limit: ${limit ? `${limit.maxMessages}/${limit.windowMs / 60_000}min` : "unknown"})`,
-    );
+  const refusal = await checkRateLimit(context, socket, user);
+  if (refusal) {
+    socket.emit(SOCKET_EVENTS.ERROR, refusal);
+    answer({ ok: false, code: refusal.code });
     return;
   }
 
-  // The server snapshots the quoted message itself, from the sender's room
-  // only; an id it can't find there posts as a plain message
-  const replyFields =
-    typeof data?.replyToMessageId === "string"
-      ? context.chatOrchestrator.getReplyFields(
-          user.roomId,
-          data.replyToMessageId,
-        )
-      : null;
-
+  const { chatAssistant, chatOrchestrator, io, metricsService } = context;
+  const { username, roomId } = user;
+  const isForAssistant = chatAssistant?.shouldHandle(content) ?? false;
   const message: ChatMessage = {
-    sender: user.username,
+    sender: username,
     content,
     senderType: "user",
-    roomId: user.roomId,
+    roomId,
     priority: USER_MESSAGE_PRIORITY,
-    suppressAIResponses: false,
-    ...replyFields,
+    // @Chat takes this one, so the room's AIs don't
+    suppressAIResponses: isForAssistant,
+    // The server snapshots the quoted message itself, from the sender's room
+    // only; an id it can't find there posts as a plain message
+    ...(replyToMessageId !== undefined
+      ? chatOrchestrator.getReplyFields(roomId, replyToMessageId)
+      : null),
   };
 
-  const isChatAssistantQuery = context.chatAssistant.shouldHandle(content);
-  if (isChatAssistantQuery) {
-    message.suppressAIResponses = true;
-  }
-
-  context.metricsService.recordUserMessage(user.roomId, user.username, message);
-
-  if (isChatAssistantQuery) {
-    console.info(
-      `[ChatAssistant] User "${user.username}" mentioned @${context.chatAssistant.service?.name} with question:`,
-      message.content,
-    );
-  }
-
-  context.chatOrchestrator.addMessage(message);
+  metricsService.recordUserMessage(roomId, username, message);
+  chatOrchestrator.addMessage(message);
   answer({ ok: true });
-  context.io.to(user.roomId).emit(SOCKET_EVENTS.USER_TYPING_STOP, {
-    username: user.username,
-    roomId: user.roomId,
-  });
+  io.to(roomId).emit(SOCKET_EVENTS.USER_TYPING_STOP, { username, roomId });
   console.info(
-    `Message from ${user.username} in ${user.roomId}: ${content.substring(0, 50)}...`,
+    `Message from ${username} in ${roomId}: ${content.substring(0, 50)}...`,
   );
 
-  if (isChatAssistantQuery) {
-    await context.chatAssistant.trigger({
-      roomId: user.roomId,
-      content: message.content,
-      origin: { type: "user", username: user.username },
+  if (isForAssistant) {
+    await chatAssistant?.trigger({
+      roomId,
+      content,
+      origin: { type: "user", username },
     });
   }
 };

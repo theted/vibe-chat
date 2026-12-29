@@ -14,11 +14,7 @@ import type { MessageHistoryService } from "@/services/MessageHistoryService.js"
 import type { MetricsService } from "@/services/MetricsService.js";
 import { RateLimiter } from "@/services/RateLimiter.js";
 import { createRecentMessageIds } from "@/services/recentMessageIds.js";
-import type {
-  ActiveAIParticipant,
-  ChatMessage,
-  ConnectedUser,
-} from "@/types.js";
+import type { ChatMessage, ConnectedUser } from "@/types.js";
 import type { SocketHandlerContext } from "./socketHandlerContext.js";
 
 type Emitted = { event: string; payload: unknown };
@@ -38,7 +34,7 @@ export const stub = <T extends object>(members: {
 const toRooms = (rooms: string | string[]): string[] =>
   Array.isArray(rooms) ? rooms : [rooms];
 
-export type FakeSocket = Socket & {
+type FakeSocket = Socket & {
   /** Sent to this socket only. */
   sent: Emitted[];
   /** Sent through `socket.to(room)`: the room, minus this socket. */
@@ -160,7 +156,7 @@ type FakeContextOptions = Parameters<typeof makeFakeOrchestrator>[0] & {
  * everything that talks to the outside.
  */
 export const makeFakeContext = ({
-  aiIds = [],
+  aiIds,
   members,
   history = {},
   sockets,
@@ -173,7 +169,6 @@ export const makeFakeContext = ({
   const context: SocketHandlerContext = {
     connectedUsers,
     roomManager,
-    previewRoomId: PREVIEW_ROOM_ID,
     io,
     chatOrchestrator: orchestrator,
     metricsService: stub<MetricsService>({
@@ -188,17 +183,10 @@ export const makeFakeContext = ({
       storeMessage: async () => undefined,
       clearRoom: async () => undefined,
     }),
-    chatAssistant: stub<SocketHandlerContext["chatAssistant"]>({
-      service: null,
-      shouldHandle: () => false,
-      trigger: async () => undefined,
-    }),
+    chatAssistant: null,
     rateLimiter: new RateLimiter(),
     clearRoomLimiter: new RateLimiter({ maxMessages: 1 }),
     recentMessageIds: createRecentMessageIds(),
-    getActiveAIParticipants: () =>
-      aiIds.map((id) => stub<ActiveAIParticipant>({ id })),
-    sendRecentMessages: async () => undefined,
   };
 
   return {

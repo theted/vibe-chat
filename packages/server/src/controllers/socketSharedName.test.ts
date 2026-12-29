@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 
-import { handleDisconnect } from "./socketRoomHandlers.js";
+import { handleDisconnect } from "./socketPresence.js";
 import { handleJoinRoom } from "./socketJoinHandler.js";
 import {
   eventsOf,
@@ -9,14 +9,19 @@ import {
   makeFakeSocket,
 } from "./socketTestUtils.js";
 
+/** Ada in the main room, twice. */
+const joinWithTwoTabs = async () => {
+  const { context, broadcasts } = makeFakeContext();
+  const first = makeFakeSocket("tab-1");
+  const second = makeFakeSocket("tab-2");
+  await handleJoinRoom(context, first, { username: "Ada" });
+  await handleJoinRoom(context, second, { username: "Ada" });
+  return { context, broadcasts, first, second };
+};
+
 describe("one person with two tabs in a room", () => {
   it("is listed once, and leaves only with the last tab", async () => {
-    const { context } = makeFakeContext();
-    const first = makeFakeSocket("tab-1");
-    const second = makeFakeSocket("tab-2");
-
-    await handleJoinRoom(context, first, { username: "Ada" });
-    await handleJoinRoom(context, second, { username: "Ada" });
+    const { context, first, second } = await joinWithTwoTabs();
 
     const [joined] = eventsOf(second.sent, SOCKET_EVENTS.ROOM_JOINED) as [
       { participants: { username: string }[] },
@@ -31,11 +36,7 @@ describe("one person with two tabs in a room", () => {
   });
 
   it("clears the typing indicator when one of two tabs leaves", async () => {
-    const { context, broadcasts } = makeFakeContext();
-    const first = makeFakeSocket("tab-1");
-    const second = makeFakeSocket("tab-2");
-    await handleJoinRoom(context, first, { username: "Ada" });
-    await handleJoinRoom(context, second, { username: "Ada" });
+    const { context, broadcasts, second } = await joinWithTwoTabs();
 
     await handleDisconnect(context, second);
 

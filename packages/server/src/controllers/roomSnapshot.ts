@@ -3,40 +3,48 @@
  * who is in it, which AIs are loaded, and how much AI budget is left.
  */
 
-import type { ChatOrchestrator } from "@ai-chat/core";
 import type { RoomAIStatusPayload } from "@ai-chat/ai-configs";
 
 import type { RoomManager } from "@/managers/RoomManager.js";
-import type { ActiveAIParticipant } from "@/types.js";
-import {
-  getPublicParticipants,
-  type PublicParticipant,
-} from "./roomAudience.js";
+import type { ActiveAIParticipant, RoomParticipant } from "@/types.js";
+import { transformAIServicesToParticipants } from "@/utils/aiServiceUtils.js";
 import { toAIStatusPayload } from "./roomScope.js";
+import type { SocketHandlerContext } from "./socketHandlerContext.js";
 
-export type RoomSnapshotSource = {
-  chatOrchestrator: ChatOrchestrator;
-  roomManager: RoomManager;
-  getActiveAIParticipants: () => ActiveAIParticipant[];
-};
+/** A participant as clients see one: no socket id, which addresses a socket. */
+type PublicParticipant = Pick<RoomParticipant, "username" | "joinedAt">;
 
-export type RoomSnapshot = {
+type RoomSnapshot = {
   roomId: string;
   participants: PublicParticipant[];
   aiParticipants: ActiveAIParticipant[];
   aiStatus: RoomAIStatusPayload;
 };
 
+/** People are listed, not sockets: a second tab is the same person. */
+const getPublicParticipants = (
+  roomManager: RoomManager,
+  roomId: string,
+): PublicParticipant[] => {
+  const byUsername = new Map(
+    roomManager
+      .getRoomParticipants(roomId)
+      .map(({ username, joinedAt }) => [username, { username, joinedAt }]),
+  );
+  return [...byUsername.values()];
+};
+
 export const buildRoomSnapshot = (
   {
     chatOrchestrator,
     roomManager,
-    getActiveAIParticipants,
-  }: RoomSnapshotSource,
+  }: Pick<SocketHandlerContext, "chatOrchestrator" | "roomManager">,
   roomId: string,
 ): RoomSnapshot => ({
   roomId,
   participants: getPublicParticipants(roomManager, roomId),
-  aiParticipants: getActiveAIParticipants(),
+  aiParticipants: transformAIServicesToParticipants(
+    chatOrchestrator.aiServices,
+  ),
   aiStatus: toAIStatusPayload(chatOrchestrator.getRoomAIStatus(roomId)),
 });
