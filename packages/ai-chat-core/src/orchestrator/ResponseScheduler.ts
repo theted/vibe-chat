@@ -113,7 +113,13 @@ export class ResponseScheduler {
     const round: Round = { roomId, trigger, isUserResponse };
     const mentioned = this.getMentionedAIs(trigger, roomAIs);
     if (mentioned.length > 0) {
-      this.enqueueReplies(mentioned, budget, { ...round, isMentioned: true });
+      // The mention was scheduled when the message was posted. A background
+      // tick only asks again whoever is free and hasn't answered: one more
+      // reply for an AI still working on it would answer the message twice
+      const responders = isUserResponse
+        ? mentioned
+        : this.getIdleAIs(roomId, mentioned);
+      this.enqueueReplies(responders, budget, { ...round, isMentioned: true });
       return;
     }
 

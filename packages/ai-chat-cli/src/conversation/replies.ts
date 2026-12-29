@@ -8,13 +8,15 @@ import {
 } from "@/config/constants.js";
 import { statsTracker } from "@/services/StatsTracker.js";
 import type { ConversationEntry, Participant } from "@/types/cli.js";
+import { cleanReply } from "./transcript.js";
 
 /** One model call; a reply past the length limit is cut off. */
 export const requestReply = async (
-  { service }: Participant,
+  participant: Participant,
   messages: Message[],
 ): Promise<string> => {
-  const { content } = await service.generateResponse(messages);
+  const reply = await participant.service.generateResponse(messages);
+  const content = cleanReply(reply.content, participant);
   return content.length > MAX_STREAMED_RESPONSE_LENGTH
     ? `${content.slice(0, MAX_STREAMED_RESPONSE_LENGTH)}...`
     : content;
@@ -31,6 +33,21 @@ export const createEntry = (
   content,
   timestamp: new Date().toISOString(),
 });
+
+/**
+ * The user's message that opened a conversation. One whose replies were saved
+ * without it opened before the first of them, not now: models see the times.
+ */
+export const createOpening = (
+  topic: string,
+  replies: ConversationEntry[],
+): ConversationEntry => {
+  const opening = createEntry("user", topic);
+  return {
+    ...opening,
+    timestamp: replies[0]?.timestamp ?? opening.timestamp,
+  };
+};
 
 /**
  * Types a message out in the terminal and counts it in the stats.

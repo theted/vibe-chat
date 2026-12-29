@@ -23,10 +23,9 @@ interface AnthropicMessage {
 
 /**
  * The Messages API wants user and assistant turns to alternate and the last
- * one to be the user's (no assistant prefill). The orchestrator's transcript
- * already looks like that; the CLI hands over its conversation as it is,
- * where two AIs in a row are two assistant turns. Runs of one role are
- * merged and a closing user turn is added when needed.
+ * one to be the user's (no assistant prefill). buildTranscript's messages
+ * already look like that, but other callers may hand over any list. Runs of
+ * one role are merged and a closing user turn is added when needed.
  */
 const toAlternatingTurns = (messages: Message[]): AnthropicMessage[] => {
   const turns: AnthropicMessage[] = [];

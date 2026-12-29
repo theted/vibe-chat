@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { CliSandbox } from "../helpers/runCli.js";
+import { CliSandbox, readTurns } from "../helpers/runCli.js";
 
 const GPT_4O = "OpenAI (gpt-4o)";
 const CLAUDE = "Anthropic (claude-opus-5-6)";
@@ -93,11 +93,24 @@ describe("a conversation between two models", () => {
     expect(second[0].content).toContain("DIRECTLY RESPOND");
     expect(last[0].content).toContain("turn #4 of 4 (FINAL TURN)");
     expect(last[0].content).toContain("Say goodbye naturally");
-    expect(last.slice(1)).toEqual([
-      { role: "user", content: "Tabs or spaces?" },
-      { role: "assistant", content: "Reply 1." },
-      { role: "assistant", content: "Reply 2." },
-      { role: "assistant", content: "Reply 3." },
+    // Only its own reply is an assistant turn; the others' carry their names
+    expect(readTurns(last)).toEqual([
+      "user: [#1 User (human)] Tabs or spaces?",
+      `user: [#2 ${GPT_4O}] Reply 1.`,
+      "assistant: Reply 2.",
+      `user: [#4 ${GPT_4O}] Reply 3.`,
+    ]);
+    expect(last.at(-1)?.content).toContain("no [Name] label");
+  });
+
+  it("drops the label and quote marker a model copies from the transcript", async () => {
+    const { saved } = await sandbox.run([...PAIR, "Tabs or spaces?", "2"], {
+      replies: [`[#2 ${GPT_4O}, 20:03] Tabs.`, "[reply #2] Spaces."],
+    });
+    expect(saved[0].messages.map(({ content }) => content)).toEqual([
+      "Tabs or spaces?",
+      "Tabs.",
+      "Spaces.",
     ]);
   });
 
@@ -167,7 +180,10 @@ describe("a conversation between two models", () => {
     expect(stdout).toContain(
       "[Chat]: @Chat: I could not retrieve code details right now (MCP embedding lookup failed: could not reach Chroma",
     );
-    expect(calls[0].messages).toHaveLength(3);
+    expect(readTurns(calls[0].messages)).toEqual([
+      "user: [#1 User (human)] @Chat, where are the prompts?",
+      expect.stringContaining("user: [#2 Chat] @Chat: I could not retrieve"),
+    ]);
     expect(saved[0].messages.map(({ from }) => from)).toEqual([
       "User",
       "Chat",
@@ -245,6 +261,28 @@ describe("a group chat", () => {
     });
   });
 
+  it("shows each model who said what", async () => {
+    // Two models never take two turns in a row, so the third call is the
+    // first speaker's again
+    const { calls } = await sandbox.run([
+      "--participant",
+      PAIR[0],
+      "--participant",
+      PAIR[1],
+      "--topic",
+      "Hi",
+      "--maxTurns",
+      "3",
+      "--singlePromptMode",
+    ]);
+    const other = calls[1].model === "gpt-4o" ? GPT_4O : CLAUDE;
+    expect(readTurns(calls[2].messages)).toEqual([
+      "user: [#1 User (human)] Hi",
+      "assistant: Reply 1.",
+      `user: [#3 ${other}] Reply 2.`,
+    ]);
+  });
+
   it("records a failed call and goes on", async () => {
     const { stdout, stderr, calls, saved } = await sandbox.run(
       ["openai:GPT4O", "Hi", "2"],
@@ -255,8 +293,8 @@ describe("a group chat", () => {
       "Group Chat Summary:\n[assistant]: Error: overloaded\n\n[assistant]: Hello.",
     );
     // The error isn't part of what the next model reads
-    expect(calls[1].messages.slice(1)).toEqual([
-      { role: "user", content: "Hi" },
+    expect(readTurns(calls[1].messages)).toEqual([
+      "user: [#1 User (human)] Hi",
     ]);
     expect(saved[0].messages).toMatchObject([
       { role: "assistant", content: "Error: overloaded" },

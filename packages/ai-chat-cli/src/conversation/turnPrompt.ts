@@ -1,12 +1,8 @@
 /** The system prompt for one turn: core's group chat prompt plus the turn. */
 
-import {
-  createEnhancedSystemPrompt,
-  normalizeAliasKey,
-  type ContextMessage,
-  type OrchestratorAIService,
-} from "@ai-chat/core";
+import { createEnhancedSystemPrompt } from "@ai-chat/core";
 import type { ConversationEntry, Participant } from "@/types/cli.js";
+import { toContextMessage, toPromptAI } from "./transcript.js";
 
 interface TurnPromptOptions {
   self: Participant;
@@ -27,32 +23,18 @@ const buildGroupPrompt = ({
   participants,
   entries,
 }: TurnPromptOptions): string => {
-  // Ids by position, because one model can take part twice
-  const idOf = (participant: Participant): string =>
-    `participant-${participants.indexOf(participant)}`;
-  const toPromptAI = (participant: Participant): OrchestratorAIService => ({
-    id: idOf(participant),
-    name: participant.name,
-    displayName: participant.name,
-    // Without the "@", which the prompt puts in front itself
-    alias: normalizeAliasKey(participant.name),
-  });
-  const context: ContextMessage[] = entries
+  const promptAIs = participants.map((ai) => toPromptAI(ai, participants));
+  const context = entries
     .slice(-ACTIVE_WINDOW)
-    .map(({ content, from, speaker }) => ({
-      content,
-      sender: from,
-      senderType: speaker ? "ai" : "user",
-      aiId: speaker && idOf(speaker),
-    }));
+    .map((entry) => toContextMessage(entry, participants));
 
   // @Chat answers in the CLI too, but every answer is an agent run, so the
   // models aren't told about it (the chatAssistant option is left out)
   return createEnhancedSystemPrompt(
-    toPromptAI(self),
+    toPromptAI(self, participants),
     context,
     true,
-    new Map(participants.map((ai) => [idOf(ai), toPromptAI(ai)])),
+    new Map(promptAIs.map((ai) => [ai.id, ai])),
   );
 };
 
