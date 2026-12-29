@@ -26,9 +26,12 @@ export interface SessionState {
   connection: ConnectionStatus;
   /** The login form's text; the user's name once joined. */
   username: string;
+  /** The name the last join-room request was sent under. */
+  joinUsername: string;
   /**
    * There is a name to join with as soon as the socket connects: saved by an
-   * earlier visit, or taken by the server in this one.
+   * earlier visit, or taken by the server in this one. Not one a guest is
+   * still typing.
    */
   hasSavedUsername: boolean;
   /** The "checking your session" overlay covers the app. */
@@ -47,6 +50,12 @@ export interface SessionState {
   roomInfo: RoomInfo;
   /** The joined room. */
   room: RoomView;
+  /**
+   * The transcript of the room being left, while a switch to another waits
+   * for its answer; null otherwise. Kept because a refused switch leaves the
+   * user in that room.
+   */
+  messagesBeforeSwitch: Message[] | null;
   /** The main room as guests see it; no other room feeds it. */
   preview: RoomView;
   /**
@@ -78,6 +87,7 @@ const EMPTY_ROOM: RoomView = { messages: [], participants: [] };
 export const createInitialSession = (isConnected: boolean): SessionState => ({
   connection: { connected: isConnected },
   username: "",
+  joinUsername: "",
   hasSavedUsername: false,
   isAuthLoading: true,
   isJoined: false,
@@ -86,6 +96,7 @@ export const createInitialSession = (isConnected: boolean): SessionState => ({
   currentRoomId: DEFAULT_ROOM_ID,
   roomInfo: INITIAL_ROOM_INFO,
   room: EMPTY_ROOM,
+  messagesBeforeSwitch: null,
   preview: EMPTY_ROOM,
   aiParticipants: null,
   typingUsers: [],
@@ -116,6 +127,14 @@ export const isForAnotherRoom = (
   const roomId = (payload as { roomId?: unknown } | null)?.roomId;
   return typeof roomId === "string" && roomId !== state.currentRoomId;
 };
+
+/** Whether a room is the one a switch under way is leaving. */
+export const isRoomBeingLeft = (
+  state: SessionState,
+  roomId: string | undefined,
+): boolean =>
+  state.messagesBeforeSwitch !== null &&
+  roomId === (state.roomInfo.roomId ?? DEFAULT_ROOM_ID);
 
 /**
  * Whether a history is the current room's. Stricter than isForAnotherRoom:

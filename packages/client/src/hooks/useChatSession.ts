@@ -45,7 +45,7 @@ export const useChatSession = ({
   const [joiner] = useState(() =>
     createRoomJoiner(socket.emit, store.dispatch),
   );
-  const { sendMessage, rejectedDraft, handBackUnconfirmed } =
+  const { sendMessage, rejectedDraft, handBackUnconfirmed, forgetMessages } =
     useMessageDelivery({ socket, store, showToast });
 
   useEffect(() => {
@@ -169,9 +169,10 @@ export const useChatSession = ({
   const logOut = useCallback(() => {
     removeStorageItem(STORAGE_KEYS.USERNAME);
     joiner.cancelRetry();
+    forgetMessages();
     store.dispatch({ type: "loggedOut" });
     socket.restart();
-  }, [joiner, socket, store]);
+  }, [forgetMessages, joiner, socket, store]);
 
   /**
    * Leave the room on screen for another, which empties the view at once.

@@ -10,6 +10,7 @@ import {
   sentMessageIds,
   socket,
   toasts,
+  user,
   view,
 } from "./test/appHarness";
 
@@ -177,5 +178,51 @@ describe("message delivery", () => {
     await dropAndRejoin([message("hello", { id: "theirs", sender: "bob" })]);
 
     expect(handedBack()).toBe("hello");
+  });
+
+  // The composer adds the hand-back each time it mounts, which a login by
+  // hand makes it do
+  describe("once a handed-back message is dealt with", () => {
+    const sendRefused = async () => {
+      socket.emitWithAck.mockResolvedValueOnce({ ok: false });
+      await send();
+      expect(handedBack()).toBe("hello");
+    };
+
+    it("forgets it when something is sent after it", async () => {
+      await joinAs("ada");
+      await sendRefused();
+
+      await send();
+
+      expect(handedBack()).toBeNull();
+    });
+
+    it("forgets it on logout, so the next user doesn't get it", async () => {
+      await joinAs("ada");
+      await sendRefused();
+
+      await user(() => view().onLogout());
+
+      expect(handedBack()).toBeNull();
+    });
+
+    it("doesn't hand back a message still on its way at logout", async () => {
+      await joinAs("ada");
+      let loseAck = (_error: Error) => {};
+      socket.emitWithAck.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          loseAck = reject;
+        }),
+      );
+      await send();
+
+      await user(() => view().onLogout());
+      await user(() => loseAck(new Error("socket has been disconnected")));
+      await receive("recent-messages", { roomId: "default", messages: [] });
+
+      expect(handedBack()).toBeNull();
+      expect(toasts()).toEqual([]);
+    });
   });
 });

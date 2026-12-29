@@ -38,13 +38,26 @@ export type SessionAction =
 
 const NO_TYPING = { typingUsers: [], typingAIs: [] };
 
+/** Back in the room a switch was leaving, with the transcript it had. */
+const undoRoomSwitch = (state: SessionState): SessionState => ({
+  ...state,
+  room: {
+    ...state.room,
+    messages: state.messagesBeforeSwitch ?? state.room.messages,
+  },
+  messagesBeforeSwitch: null,
+});
+
 const joinRequested = (
   state: SessionState,
   roomId: string,
   isRoomSwitch: boolean,
 ): SessionState => ({
-  ...state,
+  // Any other join is for the room the user was last let into, so it ends a
+  // switch the connection dropped on
+  ...(isRoomSwitch ? state : undoRoomSwitch(state)),
   currentRoomId: roomId,
+  joinUsername: state.username,
   isJoinPending: true,
   // Only a first join covers the app with the loading overlay: switching
   // rooms, or rejoining after a dropped connection, keeps the chat on
@@ -54,6 +67,7 @@ const joinRequested = (
   // The preview goes too: it is what the main room would start from
   ...(isRoomSwitch && {
     room: { ...state.room, messages: [] },
+    messagesBeforeSwitch: state.messagesBeforeSwitch ?? state.room.messages,
     preview: { ...state.preview, messages: [] },
     ...NO_TYPING,
   }),
@@ -70,6 +84,7 @@ const asGuest = (state: SessionState): SessionState => ({
   isAuthLoading: false,
   isJoined: false,
   isRejoining: false,
+  messagesBeforeSwitch: null,
   currentRoomId: DEFAULT_ROOM_ID,
   roomInfo: INITIAL_ROOM_INFO,
 });
@@ -80,12 +95,15 @@ const asGuest = (state: SessionState): SessionState => ({
  * the join that had just failed. A refused rejoin leaves the user a guest,
  * with the chat (and its draft) still on screen, instead of waiting to
  * rejoin forever. A refused room switch leaves them in the room they meant
- * to leave, so that is the room to listen to again.
+ * to leave, so that is the room to listen to, and show, again.
  */
 const joinRefused = (state: SessionState): SessionState => {
   const isStillJoined = state.isJoined && !state.isRejoining;
   const next = isStillJoined
-    ? { ...state, currentRoomId: state.roomInfo.roomId ?? DEFAULT_ROOM_ID }
+    ? {
+        ...undoRoomSwitch(state),
+        currentRoomId: state.roomInfo.roomId ?? DEFAULT_ROOM_ID,
+      }
     : asGuest(state);
   return { ...next, isJoinPending: false, isAuthLoading: false };
 };
@@ -118,7 +136,13 @@ export const sessionReducer = (
         ? { ...state, username: action.username, hasSavedUsername: true }
         : { ...state, isAuthLoading: false };
     case "usernameChanged":
-      return { ...state, username: action.username };
+      return {
+        ...state,
+        username: action.username,
+        // A guest editing the name joins by submitting it. Left on, the
+        // saved-name join went out under whatever was typed so far
+        hasSavedUsername: state.isJoined && state.hasSavedUsername,
+      };
     case "authLoadingTimedOut":
       return { ...state, isAuthLoading: false };
     case "joinRequested":

@@ -15,7 +15,7 @@ import {
   server,
   shown,
 } from "@/test/sessionFixtures";
-import { SERVER_EVENTS } from "./sessionReducer";
+import { SERVER_EVENTS, type SessionAction } from "./sessionReducer";
 import { selectAIStatus, selectRoomView } from "./sessionState";
 
 describe("a dropped connection", () => {
@@ -163,6 +163,92 @@ describe("messages", () => {
     );
 
     expect(state.preview.messages).toHaveLength(1);
+  });
+});
+
+describe("a room switch", () => {
+  const switchTo = (roomId: string): SessionAction => ({
+    type: "joinRequested",
+    roomId,
+    isRoomSwitch: true,
+  });
+  const refused: SessionAction = { type: "joinRefused" };
+  const cleared = (roomId: string) =>
+    server(SOCKET_EVENTS.ROOM_CLEARED, { roomId, by: "Bob", timestamp: 7 });
+  const adaTalking = after(ada, live("talk", "default"));
+
+  it("brings the room being left back when it is refused", () => {
+    const moving = after(
+      adaTalking,
+      switchTo(PRIVATE_ROOM),
+      live("meanwhile", "default"),
+      live("not ours", "private:bob:MODEL"),
+    );
+    expect(shown(moving)).toEqual([]);
+
+    const back = after(moving, refused);
+    expect(back.currentRoomId).toBe("default");
+    expect(shown(back)).toEqual(["talk", "meanwhile"]);
+  });
+
+  it("brings it back after a second pick before the first was answered", () => {
+    const state = after(
+      adaTalking,
+      switchTo(PRIVATE_ROOM),
+      switchTo("private:ada:OTHER"),
+      refused,
+    );
+
+    expect(shown(state)).toEqual(["talk"]);
+  });
+
+  it("brings it back when the connection drops before the answer", () => {
+    const state = after(
+      adaTalking,
+      switchTo(PRIVATE_ROOM),
+      connection(false),
+      connection(true),
+      { type: "joinRequested", roomId: "default" },
+      roomJoined(),
+    );
+
+    expect(shown(state)).toEqual(["talk"]);
+  });
+
+  it("leaves the old room's transcript behind once it lands", () => {
+    const inPrivate = after(
+      adaTalking,
+      switchTo(PRIVATE_ROOM),
+      roomJoined(PRIVATE_ROOM),
+    );
+    expect(shown(inPrivate)).toEqual([]);
+
+    const refusedNext = after(inPrivate, switchTo("default"), refused);
+    expect(shown(refusedNext)).toEqual([]);
+  });
+
+  it("applies a clear of the room being left to that room only", () => {
+    const moving = after(
+      adaTalking,
+      switchTo(PRIVATE_ROOM),
+      cleared("default"),
+    );
+    expect(shown(moving)).toEqual([]);
+
+    expect(shown(after(moving, refused))).toEqual(["Bob cleared the chat"]);
+  });
+
+  // While a private chat's rejoin waits, the server counts the socket as a
+  // guest, who hears about the main room
+  it("keeps a private chat when the main room is cleared", () => {
+    const state = after(
+      adaInPrivate,
+      connection(false),
+      connection(true),
+      cleared("default"),
+    );
+
+    expect(shown(state)).toEqual(["private words"]);
   });
 });
 

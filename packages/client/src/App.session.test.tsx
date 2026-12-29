@@ -116,6 +116,36 @@ describe("signing in", () => {
     expect(view().username).toBe("bad na");
   });
 
+  // The overlay lifts after a while even though the join is still to come, so
+  // the login form can be used before the server is back
+  it("doesn't join under a name that is still being typed", async () => {
+    vi.useFakeTimers();
+    renderApp({ savedUsername: "ada" });
+    await advance(AUTH_LOADING_TIMEOUT_MS);
+
+    await user(() => view().onUsernameChange("bo"));
+    await connect();
+    expect(joinEmits()).toEqual([]);
+
+    await logIn("bob");
+    expect(joinEmits()).toEqual([
+      ["join-room", { username: "bob", roomId: "default" }],
+    ]);
+  });
+
+  it("goes by the joined name when the form was edited meanwhile", async () => {
+    vi.useFakeTimers();
+    renderApp({ savedUsername: "ada" });
+    await connect();
+    await advance(AUTH_LOADING_TIMEOUT_MS);
+
+    await user(() => view().onUsernameChange("ad"));
+    expect(joinEmits()).toHaveLength(1);
+    await receive("room-joined", { roomId: "default", topic: "t" });
+
+    expect(view()).toMatchObject({ isAuthenticated: true, username: "ada" });
+  });
+
   it("shows a server error above the composer for a while", async () => {
     await joinAs("ada");
     vi.useFakeTimers();

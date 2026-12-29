@@ -24,6 +24,7 @@ import type {
 import {
   isForAnotherRoom,
   isHistoryOfCurrentRoom,
+  isRoomBeingLeft,
   type EventReducers,
   type SessionState,
 } from "./sessionState";
@@ -61,6 +62,26 @@ const withRoomMessages = (
   state: SessionState,
   messages: Message[],
 ): SessionState => ({ ...state, room: { ...state.room, messages } });
+
+/**
+ * Change the transcript of the room an event is about: the current one, or
+ * the one a switch is leaving, which comes back if the switch is refused.
+ */
+const updateMessagesOf = (
+  state: SessionState,
+  roomId: string | undefined,
+  update: (messages: Message[]) => Message[],
+): SessionState => {
+  if (!isForAnotherRoom(state, { roomId })) {
+    return withRoomMessages(state, update(state.room.messages));
+  }
+  return isRoomBeingLeft(state, roomId)
+    ? {
+        ...state,
+        messagesBeforeSwitch: update(state.messagesBeforeSwitch ?? []),
+      }
+    : state;
+};
 
 const withAIStatus = (
   state: SessionState,
@@ -157,9 +178,12 @@ export const ROOM_EVENT_REDUCERS: EventReducers<RoomEventPayloads> = {
         : state.preview.messages;
     return {
       ...withAIStatus(state, payload.aiStatus),
+      // The form may have been edited while the join was under way
+      username: state.joinUsername || state.username,
       isJoined: true,
       isRejoining: false,
       isJoinPending: false,
+      messagesBeforeSwitch: null,
       isAuthLoading: false,
       hasSavedUsername: true,
       currentRoomId: roomId ?? DEFAULT_ROOM_ID,
@@ -179,19 +203,19 @@ export const ROOM_EVENT_REDUCERS: EventReducers<RoomEventPayloads> = {
   },
 
   [SOCKET_EVENTS.NEW_MESSAGE]: (state, message) =>
-    isForAnotherRoom(state, message)
-      ? state
-      : withRoomMessages(state, appendMessage(state.room.messages, message)),
+    updateMessagesOf(state, message.roomId, (messages) =>
+      appendMessage(messages, message),
+    ),
 
-  // The server only sends this to the cleared room, plus the preview
-  // audience when it's the main room, so whatever is on screen goes
+  // A private chat hears about the main room too while its rejoin waits: the
+  // server counts the socket as a guest until then
   [SOCKET_EVENTS.ROOM_CLEARED]: (state, payload) => {
     const next =
       payload.roomId === DEFAULT_ROOM_ID
         ? { ...state, preview: { ...state.preview, messages: [] } }
         : state;
     return state.isJoined
-      ? withRoomMessages(next, [clearedNotice(payload)])
+      ? updateMessagesOf(next, payload.roomId, () => [clearedNotice(payload)])
       : next;
   },
 

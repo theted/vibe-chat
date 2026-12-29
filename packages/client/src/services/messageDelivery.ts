@@ -171,6 +171,15 @@ export const createMessageDelivery = ({
       getUnconfirmed().forEach((send) => handBack(send, true));
     },
 
+    /**
+     * The user logged out: a send still on its way is no longer theirs to
+     * get back, nor the next user's.
+     */
+    forget: () => {
+      pending.clear();
+      retryIds.clear();
+    },
+
     dispose: () => graceTimers.forEach(clearTimeout),
   };
 };

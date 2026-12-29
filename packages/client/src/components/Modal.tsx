@@ -2,14 +2,16 @@
  * Modal - the shell every centred dialog shares: a dimmed backdrop that
  * closes it, and the panel, which fades in and out. Open state, the exit
  * delay and Escape live in useModal; pass its values straight through.
+ * Keyboard focus is useDialogFocus's.
  */
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   MODAL_BACKDROP_CLASSES,
   MODAL_PANEL_CLASSES,
   modalPanelState,
 } from "@/constants/modalStyles";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 
 interface ModalProps {
   isOpen: boolean;
@@ -34,6 +36,9 @@ const Modal = ({
   className,
   children,
 }: ModalProps) => {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(panelRef, isOpen && isVisible);
+
   if (!isVisible) return null;
 
   return (
@@ -53,11 +58,13 @@ const Modal = ({
         }}
       />
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={label}
         aria-hidden={!isOpen}
-        className={`${MODAL_PANEL_CLASSES} ${className} ${modalPanelState(isOpen)}`}
+        className={`outline-none ${MODAL_PANEL_CLASSES} ${className} ${modalPanelState(isOpen)}`}
       >
         {children}
       </div>
