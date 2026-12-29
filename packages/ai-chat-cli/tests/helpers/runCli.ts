@@ -84,8 +84,13 @@ export class CliSandbox {
       ["--preload", FAKE_SERVICES, path.join(PACKAGE_DIR, entry), ...args],
       {
         cwd: this.dir,
-        // Only what the child needs: no API keys, no REDIS_URL
+        // Only what the child needs. The blanks keep out what the checkout's
+        // own .env may set.
         env: {
+          REDIS_URL: "",
+          REDIS_HOST: "",
+          REDIS_PORT: "",
+          CONVERSATION_TIMEOUT_MS: "",
           PATH: process.env.PATH,
           HOME: this.dir,
           FAKE_AI_CALLS: callsFile,
