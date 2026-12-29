@@ -15,6 +15,8 @@ export const TENCENT: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // tencent/hy4.1-flash tried 2026-12-29 and left out: 3 of 7 test calls came back empty or timed
+    // out, depending on the host OpenRouter picked. Worth another try at the next refresh.
     HY4_FLASH: {
       id: "tencent/hy4-flash",
       maxTokens: DEFAULT_MAX_TOKENS,

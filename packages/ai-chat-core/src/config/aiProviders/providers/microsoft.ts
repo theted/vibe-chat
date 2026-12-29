@@ -9,6 +9,7 @@ import type { AIProvider } from "@/types/index.js";
 export const MICROSOFT: AIProvider = {
   name: "Microsoft AI",
   models: {
+    // Participant parked 2026-12-29: OpenRouter retires it on 2026-12-31. No Microsoft model is left.
     PHI_4: {
       id: "microsoft/phi-4",
       maxTokens: DEFAULT_MAX_TOKENS,

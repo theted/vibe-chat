@@ -64,6 +64,7 @@ export const MISTRAL: AIProvider = {
       temperature: DEFAULT_TEMPERATURE,
     },
     // Coding models
+    // Participant parked 2026-12-29: OpenRouter retires codestral-2508 on 2026-12-31.
     CODESTRAL: {
       id: "mistralai/codestral-2508",
       maxTokens: DEFAULT_MAX_TOKENS,

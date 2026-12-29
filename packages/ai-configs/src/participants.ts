@@ -45,6 +45,10 @@ import { UPSTAGE_PARTICIPANTS } from "./participants/upstage.js";
 import { WRITER_PARTICIPANTS } from "./participants/writer.js";
 import { XIAOMI_PARTICIPANTS } from "./participants/xiaomi.js";
 import { ZAI_PARTICIPANTS } from "./participants/zai.js";
+import { REFLECTION_PARTICIPANTS } from "./participants/reflection.js";
+import { KT_PARTICIPANTS } from "./participants/kt.js";
+import { MOTIF_PARTICIPANTS } from "./participants/motif.js";
+import { RICURSIVE_PARTICIPANTS } from "./participants/ricursive.js";
 import { PARTICIPANT_ORDER } from "./participants/order.js";
 
 /**
@@ -87,6 +91,10 @@ import { PARTICIPANT_ORDER } from "./participants/order.js";
  *   Poolside     - Lagoons ("Laguna")
  *   Prime Intellect - Numbers ("Prime")
  *   Subquadratic - Geometry
+ *   Reflection AI - Mirrors ("Reflection")
+ *   KT - Trust ("mideum" is Korean for trust)
+ *   Motif Technologies - Patterns ("Motif")
+ *   Ricursive - Spirals (recursion)
  */
 
 /** Each provider's participants, in the registry's provider order. */
@@ -137,6 +145,10 @@ export const PARTICIPANTS_BY_PROVIDER: Record<string, AiParticipant[]> = {
   PRIME_INTELLECT: PRIME_INTELLECT_PARTICIPANTS,
   SUBQUADRATIC: SUBQUADRATIC_PARTICIPANTS,
   GPT_OSS: GPT_OSS_PARTICIPANTS,
+  REFLECTION: REFLECTION_PARTICIPANTS,
+  KT: KT_PARTICIPANTS,
+  MOTIF: MOTIF_PARTICIPANTS,
+  RICURSIVE: RICURSIVE_PARTICIPANTS,
 };
 
 const rankOf = new Map(PARTICIPANT_ORDER.map((id, index) => [id, index]));

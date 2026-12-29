@@ -1,12 +1,13 @@
 import type { AiParticipant } from "../types.js";
 
 export const INCLUSIONAI_PARTICIPANTS: AiParticipant[] = [
+  // Parked 2026-12-29: OpenRouter retires it on 2027-01-04
   {
     id: "INCLUSIONAI_LING_3_2_FLASH",
     name: "Ling 3.2 Flash",
     alias: "ling-3-2-flash",
     provider: "InclusionAI",
-    status: "active",
+    status: "inactive",
     emoji: "🆕",
   },
   {
@@ -26,12 +27,13 @@ export const INCLUSIONAI_PARTICIPANTS: AiParticipant[] = [
     status: "inactive",
     emoji: "🔔",
   },
+  // Parked 2026-12-29: OpenRouter no longer serves it (requests 404)
   {
     id: "INCLUSIONAI_LING_3_0_FLASH",
     name: "Ling 3.0 Flash",
     alias: "ling-3.0-flash",
     provider: "InclusionAI",
-    status: "active",
+    status: "inactive",
     emoji: "🛎️",
   },
   {

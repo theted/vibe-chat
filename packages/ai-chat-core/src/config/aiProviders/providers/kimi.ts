@@ -16,6 +16,12 @@ export const KIMI: AIProvider = {
       maxTokens: DEFAULT_MAX_TOKENS,
       temperature: DEFAULT_TEMPERATURE,
     },
+    // Kimi K3.2 Flash added 2026-12-29: the first Flash tier. K3.1 Pro stays the default.
+    KIMI_K3_2_FLASH: {
+      id: "moonshotai/kimi-k3.2-flash",
+      maxTokens: DEFAULT_MAX_TOKENS,
+      temperature: DEFAULT_TEMPERATURE,
+    },
     KIMI_K3: {
       id: "moonshotai/kimi-k3",
       maxTokens: DEFAULT_MAX_TOKENS,

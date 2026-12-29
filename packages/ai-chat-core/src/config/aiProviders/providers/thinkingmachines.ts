@@ -9,6 +9,7 @@ import type { AIProvider } from "@/types/index.js";
 export const THINKING_MACHINES: AIProvider = {
   name: "Thinking Machines",
   models: {
+    // Participant parked 2026-12-29: OpenRouter no longer serves it (404). Inkling 2 Small replaces it.
     INKLING_SMALL: {
       id: "thinkingmachines/inkling-small",
       maxTokens: DEFAULT_MAX_TOKENS,

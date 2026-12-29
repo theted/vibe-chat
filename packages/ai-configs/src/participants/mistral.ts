@@ -47,12 +47,13 @@ export const MISTRAL_PARTICIPANTS: AiParticipant[] = [
     status: "inactive",
     emoji: "☁️",
   },
+  // Parked 2026-12-29: OpenRouter retires it on 2026-12-31
   {
     id: "MISTRAL_CODESTRAL",
     name: "Codestral",
     alias: "codestral",
     provider: "Mistral AI",
-    status: "active",
+    status: "inactive",
     emoji: "🌊",
   },
   // Parked 2026-12-17: OpenRouter no longer serves it (requests 404)
