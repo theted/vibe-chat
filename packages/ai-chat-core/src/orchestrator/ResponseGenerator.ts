@@ -371,7 +371,7 @@ export class ResponseGenerator {
   /**
    * Hold the finished reply while the typing indicator shows (long replies
    * visibly take longer to "type" than quips), then post it. Returns false
-   * when a /clear during the hold voided it.
+   * when a /clear or the model's removal voided it meanwhile.
    */
   private async deliver(
     turn: Turn,
@@ -385,6 +385,12 @@ export class ResponseGenerator {
     if (this.wasDroppedByClear(turn, "typed")) return false;
 
     const { aiId, aiService, roomId, isUserResponse } = turn;
+    if (this.deps.registry.services.get(aiId) !== aiService) {
+      console.info(
+        `Dropping ${aiService.name}'s reply in ${roomId}: the model was removed meanwhile`,
+      );
+      return false;
+    }
     const aiMessage = buildAIMessage(aiService, {
       aiId,
       roomId,
