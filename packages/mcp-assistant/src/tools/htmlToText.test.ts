@@ -54,6 +54,16 @@ describe("extractLinks", () => {
       extractLinks(PAGE, new URL("https://docs.example.com/"), 1),
     ).toHaveLength(1);
   });
+
+  test.each([
+    ["an unclosed anchor", '<a name="top">Top <a href="/one">One</a>'],
+    ["a custom element", '<a-card><a href="/one">One</a></a-card>'],
+    ["a data-href", '<a data-href="/bad" href="/one">One</a>'],
+  ])("finds the real link next to %s", (_case, html) => {
+    expect(extractLinks(html, new URL("https://example.com"), 25)).toEqual([
+      { text: "One", url: "https://example.com/one" },
+    ]);
+  });
 });
 
 // browse parses up to 2 MB on the server's event loop, so a page of unclosed
@@ -62,7 +72,15 @@ describe("hostile pages", () => {
   const SIZE = 200_000;
   const MAX_PARSE_MS = 1_000;
 
-  for (const unit of ["<", "<!--", "<script ", "<a ", "<title>", "a <p "]) {
+  for (const unit of [
+    "<",
+    "<!--",
+    "<script ",
+    "<a ",
+    "<a x>",
+    "<title>",
+    "a <p ",
+  ]) {
     test(`parses a page of repeated ${JSON.stringify(unit)} quickly`, () => {
       const html = unit.repeat(Math.ceil(SIZE / unit.length));
       const startedAt = performance.now();

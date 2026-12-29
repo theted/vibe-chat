@@ -67,13 +67,19 @@ type Element = {
 /**
  * Each element from an opening match (group 1 is its name) to the first
  * closing tag of that name. A name with no closer left is looked up only once.
+ * An opening tag that `isWanted` turns down is skipped, its content is not.
  */
-function* findElements(html: string, opening: RegExp): Generator<Element> {
+function* findElements(
+  html: string,
+  opening: RegExp,
+  isWanted: (openTag: string) => boolean = () => true,
+): Generator<Element> {
   const unclosed = new Set<string>();
   let consumed = 0;
   for (const match of html.matchAll(opening)) {
     const name = match[1].toLowerCase();
     if (match.index < consumed || unclosed.has(name)) continue;
+    if (!isWanted(match[0])) continue;
     const closing = new RegExp(`</${name}>`, "gi");
     closing.lastIndex = match.index + match[0].length;
     const close = closing.exec(html);
@@ -92,8 +98,11 @@ function* findElements(html: string, opening: RegExp): Generator<Element> {
 }
 
 /** Opening tags, matched only where they can still be followed by a ">". */
-const findTaggedElements = (html: string, opening: RegExp) =>
-  findElements(html.slice(0, html.lastIndexOf(">") + 1), opening);
+const findTaggedElements = (
+  html: string,
+  opening: RegExp,
+  isWanted?: (openTag: string) => boolean,
+) => findElements(html.slice(0, html.lastIndexOf(">") + 1), opening, isWanted);
 
 const removeElements = (html: string, opening: RegExp): string => {
   let kept = "";
@@ -136,6 +145,9 @@ export const htmlToText = (html: string): string => {
     .join("\n");
 };
 
+const getHref = (openTag: string): string | undefined =>
+  openTag.match(/\shref\s*=\s*["']([^"']+)["']/i)?.[1];
+
 export const extractLinks = (
   html: string,
   baseUrl: URL,
@@ -144,9 +156,14 @@ export const extractLinks = (
   const links: PageLink[] = [];
   const seen = new Set<string>();
 
-  for (const { openTag, inner } of findTaggedElements(html, /<(a)\b[^>]*>/gi)) {
+  // An <a> without a link is skipped, not read up to the next </a>: that one
+  // may close a real link inside or after it
+  const anchors = findTaggedElements(html, /<(a)\s[^>]*>/gi, (openTag) =>
+    Boolean(getHref(openTag)),
+  );
+  for (const { openTag, inner } of anchors) {
     if (links.length >= limit) break;
-    const href = openTag.match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
+    const href = getHref(openTag);
     if (!href) continue;
     let resolved: URL;
     try {
