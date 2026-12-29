@@ -199,7 +199,9 @@ export class CLIOrchestratorAdapter {
       normalizedAlias: alias,
       emoji,
       isActive: true,
-    } as unknown as ReturnType<typeof this.orchestrator.aiServices.get>);
+    } as unknown as NonNullable<
+      ReturnType<typeof this.orchestrator.aiServices.get>
+    >);
 
     return participantId;
   }

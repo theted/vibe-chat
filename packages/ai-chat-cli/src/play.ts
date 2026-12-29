@@ -97,9 +97,7 @@ const playConversation = async (filePath: string) => {
   console.log("");
 
   // Build color map per speaker
-  const uniqueNames = [];
-  for (const m of messages)
-    if (!uniqueNames.includes(m.from)) uniqueNames.push(m.from);
+  const uniqueNames = [...new Set(messages.map((m) => m.from))];
   const nameColors = new Map(uniqueNames.map((n) => [n, colorForName(n)]));
 
   // Stream messages

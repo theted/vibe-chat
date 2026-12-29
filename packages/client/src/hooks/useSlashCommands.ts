@@ -14,10 +14,9 @@ import {
 } from "@ai-chat/ai-configs";
 import { useModal } from "@/hooks/useModal";
 import { formatCommandList, parseSlashCommand } from "@/utils/slashCommands";
-import type { Message } from "@/types";
+import type { Message, ShowToast } from "@/types";
 
 type StateSetter<T> = React.Dispatch<React.SetStateAction<T>>;
-type ShowToast = (message: string, type?: string) => void;
 
 interface UseSlashCommandsOptions {
   on: (event: string, handler: (...args: unknown[]) => void) => void;

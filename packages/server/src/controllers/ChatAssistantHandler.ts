@@ -271,6 +271,9 @@ export class ChatAssistantHandler {
     origin: TriggerChatAssistantPayload["origin"] = {},
     extra: Partial<ChatMessage> = {},
   ): ChatMessage {
+    if (!this.chatAssistantMetadata) {
+      throw new Error("Can't post as @Chat: the assistant is not configured");
+    }
     return {
       ...this.chatAssistantMetadata,
       // @Chat's answers skip the orchestrator's cleanResponse, so they need

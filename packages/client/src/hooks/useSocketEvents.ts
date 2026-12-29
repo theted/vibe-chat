@@ -37,13 +37,13 @@ import type {
   RoomInfo,
   Participant,
   RejectedDraft,
+  ShowToast,
   TypingUser,
   TypingAI,
 } from "@/types";
 import type { AiParticipant } from "@/config/aiParticipants";
 
 type StateSetter<T> = React.Dispatch<React.SetStateAction<T>>;
-type ShowToast = (message: string, type?: string) => void;
 
 export interface JoinRoomOptions {
   /** Private room being left for this one; its transcript seeds an empty room */
@@ -282,16 +282,13 @@ export const useSocketEvents = (opts: UseSocketEventsOptions) => {
         setPreviewAiParticipants(data as AiParticipant[]);
       },
       [SOCKET_EVENTS.USER_JOINED]: (data: unknown) => {
-        const typedData = data as { username?: string };
-        if (typedData?.username) {
-          setParticipants((prev) => {
-            if (prev.some((p) => p.username === typedData.username))
-              return prev;
-            return [
-              ...prev,
-              { username: typedData.username, joinedAt: Date.now() },
-            ];
-          });
+        const username = (data as { username?: string })?.username;
+        if (username) {
+          setParticipants((prev) =>
+            prev.some((p) => p.username === username)
+              ? prev
+              : [...prev, { username, joinedAt: Date.now() }],
+          );
         }
       },
       [SOCKET_EVENTS.USER_LEFT]: (data: unknown) => {

@@ -83,6 +83,7 @@ export type AIStatus = RoomAIStatusPayload;
 
 // Toast types
 export type ToastType = "success" | "info" | "warning" | "error";
+export type ShowToast = (message: string, type?: ToastType) => void;
 
 export interface Toast {
   id: string;

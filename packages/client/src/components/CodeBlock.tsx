@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism/index.js";
+import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 
 const SYNTAX_HIGHLIGHTER_STYLE: React.CSSProperties = {
   background: "transparent",

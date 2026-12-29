@@ -274,6 +274,11 @@ export const continueConversationFromFile = async (
 ): Promise<void> => {
   try {
     const resolvedPath = resolveConversationPath(options.conversationFile);
+    if (!resolvedPath) {
+      throw new Error(
+        `Conversation file not found: ${options.conversationFile}`,
+      );
+    }
     console.log(`Loading conversation from ${resolvedPath}`);
 
     const conversationData = loadConversationFromFile(resolvedPath);

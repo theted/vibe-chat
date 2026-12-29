@@ -21,7 +21,7 @@ import {
   UNCONFIRMED_MESSAGE_GRACE_MS,
 } from "@/constants/chat";
 import { SocketOfflineError } from "@/services/SocketService";
-import type { Message } from "@/types";
+import type { Message, ShowToast } from "@/types";
 
 export const MESSAGE_NOT_SENT =
   "Message not sent. It's back in the composer to send again.";
@@ -51,7 +51,7 @@ interface UseMessageDeliveryOptions {
   isRejoiningRef: React.MutableRefObject<boolean>;
   /** The message was not posted: hand it back to the composer. */
   onUndelivered: (content: string) => void;
-  showToast: (message: string, type?: string) => void;
+  showToast: ShowToast;
 }
 
 const isRefusal = (ack: unknown) =>
