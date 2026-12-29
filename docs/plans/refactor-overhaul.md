@@ -146,6 +146,15 @@ Found and left, most useful first:
   body timeout reads as "failed unexpectedly".
 - CLI: flags after positional arguments end up in the topic, and resuming a
   saved conversation picks the wrong next speaker after a skipped reply.
+- Client: after a refused rejoin, logging in again loses the draft; a private
+  room none of whose models are loaded has no way back but a reload; a message
+  the server refused comes back without its quote.
+- The login form's name rule (`LoginModal.tsx`) is an invalid pattern in
+  Chromium, so it is not enforced there. Repairing it would refuse names with
+  spaces or accents that work today: owner's call.
+- Structure: `ResponseGenerator` still takes a dozen callbacks, `ChatView`
+  about 25 props from `App`, and `MessageInput` has two near-identical ways to
+  put text in the draft.
 
 ## Where things stand
 
