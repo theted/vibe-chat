@@ -134,6 +134,25 @@ class SocketService {
   }
 }
 
+/** What the app does with the shared socket (see hooks/useSocket). */
+export type ChatSocket = Pick<
+  SocketService,
+  "on" | "off" | "emit" | "emitWithAck" | "restart"
+>;
+
+/**
+ * Add a handler per event; the function returned takes them all off again.
+ * Made for effects: `useEffect(() => listen(socket, {...}), [socket])`.
+ */
+export const listen = (
+  { on, off }: Pick<ChatSocket, "on" | "off">,
+  handlers: Record<string, (payload: unknown) => void>,
+): (() => void) => {
+  const entries = Object.entries(handlers);
+  entries.forEach(([event, handler]) => on(event, handler));
+  return () => entries.forEach(([event, handler]) => off(event, handler));
+};
+
 // Singleton instance
 const socketService = new SocketService();
 export default socketService;

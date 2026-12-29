@@ -1,58 +1,30 @@
 /**
- * useSocket Hook - React hook for Socket.IO integration
+ * useSocket Hook - the app's shared Socket.IO connection, for components.
  *
- * Listeners added through one hook instance are removed when it unmounts.
- * Several listeners may share an event: each is tracked on its own.
+ * Every caller gets the same object, so it is safe in effect dependencies.
+ * Whoever adds a listener removes it again: subscribe with `listen`
+ * (services/SocketService) inside an effect and return what it gives back.
  */
 
-import { useEffect, useCallback, useRef } from "react";
-import socketService from "@/services/SocketService.ts";
+import { useEffect } from "react";
+import socketService, { type ChatSocket } from "@/services/SocketService.ts";
 
-type EventCallback = (...args: unknown[]) => void;
+const SOCKET: ChatSocket = {
+  on: (event, callback) => socketService.on(event, callback),
+  off: (event, callback) => socketService.off(event, callback),
+  emit: (event, data) => socketService.emit(event, data),
+  emitWithAck: (event, data, timeoutMs) =>
+    socketService.emitWithAck(event, data, timeoutMs),
+  restart: () => socketService.restart(),
+};
 
 /** Whether the shared socket is connected right now (for initial state). */
 export const isSocketConnected = (): boolean => socketService.isConnected();
 
-export const useSocket = (serverUrl: string) => {
-  const listenersRef = useRef<Map<string, Set<EventCallback>>>(new Map());
-
+export const useSocket = (serverUrl: string): ChatSocket => {
   useEffect(() => {
     socketService.connect(serverUrl);
   }, [serverUrl]);
 
-  useEffect(() => {
-    const listeners = listenersRef.current;
-    return () => {
-      for (const [event, callbacks] of listeners) {
-        callbacks.forEach((callback) => socketService.off(event, callback));
-      }
-      listeners.clear();
-    };
-  }, []);
-
-  const on = useCallback((event: string, callback: EventCallback) => {
-    const listeners = listenersRef.current;
-    if (!listeners.has(event)) listeners.set(event, new Set());
-    listeners.get(event)?.add(callback);
-    socketService.on(event, callback);
-  }, []);
-
-  const off = useCallback((event: string, callback: EventCallback) => {
-    listenersRef.current.get(event)?.delete(callback);
-    socketService.off(event, callback);
-  }, []);
-
-  const emit = useCallback((event: string, data?: unknown) => {
-    socketService.emit(event, data);
-  }, []);
-
-  const emitWithAck = useCallback(
-    (event: string, data: unknown, timeoutMs: number) =>
-      socketService.emitWithAck(event, data, timeoutMs),
-    [],
-  );
-
-  const restart = useCallback(() => socketService.restart(), []);
-
-  return { on, off, emit, emitWithAck, restart };
+  return SOCKET;
 };

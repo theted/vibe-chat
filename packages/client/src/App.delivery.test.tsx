@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { UNCONFIRMED_MESSAGE_GRACE_MS } from "./constants/chat";
-import { MESSAGE_NOT_SENT } from "./hooks/useMessageDelivery";
+import { MESSAGE_NOT_SENT } from "./services/messageDelivery";
 import { SocketOfflineError } from "./services/SocketService";
 import {
   advance,

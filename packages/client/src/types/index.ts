@@ -32,7 +32,7 @@ export interface Message extends ChatMessageBase {
 // Participant types
 export interface Participant {
   username: string;
-  socketId?: string;
+  joinedAt?: number;
 }
 
 export interface TypingUser {
@@ -73,8 +73,6 @@ export interface RoomInfo {
    * server never loaded are left out.
    */
   privateAiIds?: string[];
-  participants?: Participant[];
-  aiParticipants?: AiParticipant[];
 }
 
 // AI status types
