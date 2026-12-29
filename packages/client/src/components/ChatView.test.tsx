@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { BrowserRouter } from "react-router-dom";
+import { ROOM_STARTERS } from "@/config/roomStarters";
 import ChatView from "./ChatView";
 import type { ReactNode } from "react";
 import type { AiParticipant } from "@ai-chat/ai-configs";
@@ -46,22 +47,28 @@ vi.mock("./ChatMessage", () => ({
 
 vi.mock("./MessageInput", () => ({
   default: ({
+    starter,
     onSendMessage,
     disabled,
     replyingTo,
     onCancelReply,
+    onJoin,
   }: {
     onSendMessage: (msg: string) => void;
+    starter?: { content: string } | null;
     disabled: boolean;
     replyingTo?: { id: string } | null;
     onCancelReply?: () => void;
+    onJoin?: () => void;
   }) => (
     <div data-testid="message-input">
+      {onJoin && <button onClick={onJoin}>Join to talk</button>}
       {replyingTo && <span>replying-to-{replyingTo.id}</span>}
       <button onClick={onCancelReply}>Cancel reply</button>
       <button onClick={() => onSendMessage("test")} disabled={disabled}>
         Send
       </button>
+      {starter && <span>starter: {starter.content}</span>}
     </div>
   ),
 }));
@@ -439,9 +446,33 @@ describe("ChatView Component", () => {
       expect(defaultProps.onSendMessage).toHaveBeenCalledWith("test");
     });
 
+    it("passes an opener picked in an empty room to the composer, unsent", () => {
+      renderWithRouter(<ChatView {...defaultProps} messages={[]} />);
+
+      fireEvent.click(screen.getByRole("button", { name: ROOM_STARTERS[0] }));
+
+      expect(screen.getByTestId("message-input")).toHaveTextContent(
+        `starter: ${ROOM_STARTERS[0]}`,
+      );
+      expect(defaultProps.onSendMessage).not.toHaveBeenCalled();
+    });
+
     it("offers no reply buttons to guests", () => {
       renderWithRouter(<ChatView {...defaultProps} isAuthenticated={false} />);
       expect(screen.queryByText("reply-1")).toBeNull();
+    });
+
+    it("opens the name dialog from a guest's join bar", () => {
+      const { rerender } = renderWithRouter(
+        <ChatView {...defaultProps} isAuthenticated={false} />,
+      );
+      fireEvent.click(screen.getByText("Join to talk"));
+      expect(
+        screen.getByRole("dialog", { name: "Set your username" }),
+      ).toBeInTheDocument();
+
+      rerender(<ChatView {...defaultProps} />);
+      expect(screen.queryByText("Join to talk")).toBeNull();
     });
 
     it("should disable input when not connected", () => {

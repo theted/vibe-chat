@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MESSAGE_MAX_LENGTH } from "@ai-chat/ai-configs";
+import { ROOM_STARTERS } from "@/config/roomStarters";
 import MessageInput from "./MessageInput";
 
 vi.mock("./AISelectionDialog", () => ({
@@ -74,6 +75,47 @@ describe("MessageInput", () => {
     });
   });
 
+  describe("starters", () => {
+    const [first, second] = ROOM_STARTERS;
+    const getComposer = () => screen.getByRole("textbox", { name: "Message" });
+
+    it("writes a picked one into the composer without sending it", () => {
+      const { rerender } = render(<MessageInput {...defaultProps} />);
+      getComposer().blur();
+
+      rerender(<MessageInput {...defaultProps} starter={{ content: first }} />);
+
+      expect(getComposer()).toHaveValue(first);
+      expect(getComposer()).toHaveFocus();
+      expect(defaultProps.onSendMessage).not.toHaveBeenCalled();
+    });
+
+    it("swaps one for another, but keeps what was typed", () => {
+      const { rerender } = render(
+        <MessageInput {...defaultProps} starter={{ content: first }} />,
+      );
+      rerender(
+        <MessageInput {...defaultProps} starter={{ content: second }} />,
+      );
+      expect(getComposer()).toHaveValue(second);
+
+      fireEvent.change(getComposer(), { target: { value: "my own words" } });
+      rerender(<MessageInput {...defaultProps} starter={{ content: first }} />);
+      expect(getComposer()).toHaveValue(`my own words\n${first}`);
+    });
+
+    it("can be picked again after it was sent or deleted", () => {
+      const { rerender } = render(
+        <MessageInput {...defaultProps} starter={{ content: first }} />,
+      );
+      fireEvent.change(getComposer(), { target: { value: "" } });
+
+      rerender(<MessageInput {...defaultProps} starter={{ content: first }} />);
+
+      expect(getComposer()).toHaveValue(first);
+    });
+  });
+
   describe("quote-replies", () => {
     const replyingTo = {
       id: "m1",
@@ -107,6 +149,49 @@ describe("MessageInput", () => {
       fireEvent.click(screen.getByRole("button", { name: "Cancel reply" }));
 
       expect(onCancelReply).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("for a guest", () => {
+    const getComposer = () =>
+      screen.queryByRole("textbox", { name: "Message" });
+
+    it("offers one way to join instead of a composer", () => {
+      const onJoin = vi.fn();
+      render(<MessageInput {...defaultProps} disabled onJoin={onJoin} />);
+
+      expect(getComposer()).toBeNull();
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: "Join to talk" }));
+      expect(onJoin).toHaveBeenCalledTimes(1);
+    });
+
+    // A rejoin the server refused leaves the user a guest mid-sentence
+    it("keeps a draft on screen, under the bar", () => {
+      const { rerender } = render(<MessageInput {...defaultProps} />);
+      fireEvent.change(getComposer()!, { target: { value: "half a thought" } });
+
+      rerender(<MessageInput {...defaultProps} disabled onJoin={vi.fn()} />);
+
+      expect(getComposer()).toHaveValue("half a thought");
+      expect(getComposer()).toBeDisabled();
+      expect(
+        screen.getByRole("button", { name: "Join to talk" }),
+      ).toBeInTheDocument();
+    });
+
+    it("shows a message handed back after the seat was lost", () => {
+      const props = { ...defaultProps, disabled: true, onJoin: vi.fn() };
+      const { rerender } = render(<MessageInput {...props} />);
+
+      rerender(
+        <MessageInput
+          {...props}
+          restoredDraft={{ content: "never arrived", rejectedAt: 1 }}
+        />,
+      );
+
+      expect(getComposer()).toHaveValue("never arrived");
     });
   });
 

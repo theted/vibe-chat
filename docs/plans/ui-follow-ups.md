@@ -25,16 +25,18 @@ literally. Server parsing goes through `normalizeAliasKey` (drops all
 punctuation), so routing probably already works. Add a core test to confirm,
 then match the client on normalized text too.
 
-## 4. One join bar for guests
+## 4. Done: one join bar for guests
 
-Guests on a phone see three prompts stacked: header join button, guest banner,
-disabled composer. Replace banner + composer with one "Join to talk" bar; keep
-the header button on desktop only.
+Done 2026-12-29: guests get one "Join to talk" bar (`JoinBar`) where the
+notice and the disabled composer were. The composer only shows under it when
+it holds a draft, after a refused rejoin or a logout. Left: hide the header's
+join button on phones (`ChatHeader.tsx`).
 
-## 5. Empty room starters
+## 5. Done: empty room starters
 
-"Nothing said yet." is a dead end and the first impression. Offer 2-3 starter
-topics or quick `@model` chips (reuse `TopicControls` / mention dialog).
+Done 2026-12-29: an empty room offers three openers (`config/roomStarters.ts`)
+that go into the composer without being sent. Guests are asked to join
+instead: joining remounts the chat, so a pick made before it would be lost.
 
 ## 6. Dashboard: one per-model table
 
@@ -49,12 +51,11 @@ Done 2026-12-03: `FavoritesView`, `FavoriteSnippetCard`, `StarIcon` and
 `useFavorites` had no route or entry point and were deleted
 (`GlassPlayground` had gone earlier).
 
-## 8. Same name can join twice
+## 8. Done: same name listed twice
 
-The server lets one username join several times (e.g. two tabs), so the
-People list shows duplicates and React warns about duplicate keys
-(`UserParticipantsSection` keys by username). Dedupe per name server-side, or
-key the list by socket/participant id.
+Done 2026-12-27: the server lists people, not sockets (`roomSnapshot.ts`), and
+says someone left only when their last tab closes. The client's join event
+also skips a name it already lists.
 
 ## 9. Voice colours, if 6-8 isn't enough
 

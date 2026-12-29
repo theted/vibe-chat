@@ -3,7 +3,7 @@
  * of participants, plus the dialogs they open.
  */
 
-import { useMemo, type FormEvent } from "react";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
 import { DEFAULT_AI_PARTICIPANTS } from "@ai-chat/ai-configs";
 import { UnfoldContext } from "@/context/UnfoldContext";
 import { VoiceContext } from "@/context/VoiceContext";
@@ -15,10 +15,9 @@ import AIStatusNotice from "./AIStatusNotice";
 import ChatHeader from "./ChatHeader";
 import CircuitBackdrop from "./CircuitBackdrop";
 import ErrorNotice from "./ErrorNotice";
-import GuestNotice from "./GuestNotice";
 import JumpToLatest from "./JumpToLatest";
 import LoginModal from "./LoginModal";
-import MessageInput from "./MessageInput";
+import MessageInput, { type PickedStarter } from "./MessageInput";
 import MessageList from "./MessageList";
 import ParticipantsDrawer from "./ParticipantsDrawer";
 import ParticipantsList from "./ParticipantsList";
@@ -142,6 +141,12 @@ const ChatView = ({
     onSendMessage,
   );
 
+  const [starter, setStarter] = useState<PickedStarter | null>(null);
+  const pickStarter = useCallback(
+    (content: string) => setStarter({ content }),
+    [],
+  );
+
   const { containerRef, endRef, isScrolledUp, scrollToBottom, syncFollowing } =
     useTranscriptScroll(messages, isAuthenticated);
   const reader = isAuthenticated ? username : "";
@@ -231,6 +236,7 @@ const ChatView = ({
                   username={reader}
                   firstUnreadId={dividerId ?? undefined}
                   isFoldable={!isPrivateChat || privateChatAis.length > 1}
+                  onStarterPick={isAuthenticated ? pickStarter : undefined}
                 />
               </UnfoldContext>
               <div ref={endRef} />
@@ -261,15 +267,15 @@ const ChatView = ({
                 isAuthenticated={isAuthenticated}
               />
 
-              {!isAuthenticated && <GuestNotice onJoin={login.open} />}
-
               <MessageInput
                 hasChatTip={isAuthenticated && !isPrivateChat}
                 onSendMessage={sendMessage}
                 restoredDraft={rejectedDraft}
+                starter={starter}
                 onTypingStart={onTypingStart}
                 onTypingStop={onTypingStop}
                 disabled={!canSend}
+                onJoin={isAuthenticated ? undefined : login.open}
                 replyingTo={replyingTo}
                 onCancelReply={cancelReply}
                 aiParticipants={aiParticipantList}

@@ -19,9 +19,11 @@ import {
 } from "./buttonStyles";
 import ChatTip from "./ChatTip";
 import Icon from "./Icon";
+import JoinBar from "./JoinBar";
 import MentionSuggestionHint from "./MentionSuggestionHint";
 import ReplyingToBar from "./ReplyingToBar";
 import SlashCommandHints from "./SlashCommandHints";
+import { ROOM_STARTERS } from "@/config/roomStarters";
 import { useAutoResizeTextarea } from "@/hooks/useAutoResizeTextarea";
 import { useChatTip } from "@/hooks/useChatTip";
 import { useMentionDetection } from "@/hooks/useMentionDetection";
@@ -42,6 +44,15 @@ const MESSAGE_LENGTH_WARNING_THRESHOLD = MESSAGE_MAX_LENGTH - 100;
 // Min height matches the send button row so a single line sits centred
 const TEXTAREA_STYLE = { minHeight: "40px", maxHeight: "200px" };
 
+/** A second pick replaces the first, but never what someone wrote. */
+const placeStarter = (draft: string, starter: string): string =>
+  ROOM_STARTERS.includes(draft) ? starter : appendRestoredDraft(draft, starter);
+
+/** An object, so that picking the same opener again counts as a new pick */
+export interface PickedStarter {
+  content: string;
+}
+
 interface MessageInputProps {
   /** Shows the @Chat tip until it is dismissed or @Chat is mentioned */
   hasChatTip?: boolean;
@@ -49,7 +60,11 @@ interface MessageInputProps {
   onSendMessage: (content: string) => boolean;
   /** A sent message the server refused, to put back in the composer */
   restoredDraft?: RejectedDraft | null;
+  /** The opener picked in an empty room, to write into the composer */
+  starter?: PickedStarter | null;
   disabled?: boolean;
+  /** Given for a guest, who gets a bar to join with instead of the composer */
+  onJoin?: () => void;
   onTypingStart?: () => void;
   onTypingStop?: () => void;
   /** The message being quote-replied to, shown above the composer */
@@ -63,6 +78,7 @@ interface MessageInputProps {
 const MessageInput = ({
   onSendMessage,
   disabled = false,
+  onJoin,
   onTypingStart,
   onTypingStop,
   replyingTo = null,
@@ -70,6 +86,7 @@ const MessageInput = ({
   aiParticipants,
   usernames,
   restoredDraft = null,
+  starter = null,
   hasChatTip = false,
 }: MessageInputProps) => {
   const [message, setMessage] = useState("");
@@ -169,14 +186,26 @@ const MessageInput = ({
     setMessage((draft) => appendRestoredDraft(draft, restoredDraft.content));
   }, [restoredDraft]);
 
+  useEffect(() => {
+    if (!starter) return;
+    setMessage((draft) => placeStarter(draft, starter.content));
+    textareaRef.current?.focus();
+  }, [starter]);
+
   // Focus on mount, and when a reply starts so you can type it right away
   const replyingToId = replyingTo?.id;
   useEffect(() => {
     textareaRef.current?.focus();
   }, [replyingToId]);
 
+  const joinBar = onJoin && <JoinBar onJoin={onJoin} />;
+  // A refused rejoin or a logout makes a guest of someone mid-sentence:
+  // what they wrote stays on screen
+  if (joinBar && !message) return joinBar;
+
   return (
     <>
+      {joinBar}
       {isChatTipShown && <ChatTip id={chatTipId} onDismiss={dismissChatTip} />}
       {replyingTo && (
         <ReplyingToBar
