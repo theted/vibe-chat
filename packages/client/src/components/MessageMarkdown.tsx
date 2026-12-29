@@ -8,7 +8,7 @@ import { useMemo, type PropsWithChildren } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
-import { InFenceContext } from "@/context/MarkdownContext";
+import { InFenceContext, MentionNamesContext } from "@/context/MarkdownContext";
 import { formatMentionsForMarkdown } from "@/utils/chatMentions";
 import MarkdownCodeBlock from "./MarkdownCodeBlock";
 import MarkdownImage from "./MarkdownImage";
@@ -21,12 +21,13 @@ const REMARK_PLUGINS = [remarkGfm, remarkBreaks];
 
 const Heading = ({ children }: PropsWithChildren) => <h4>{children}</h4>;
 
-const MARKDOWN_COMPONENTS_BASE: Components = {
+const MARKDOWN_COMPONENTS: Components = {
   h1: Heading,
   h2: Heading,
   pre: ({ children }) => (
     <InFenceContext value={true}>{children}</InFenceContext>
   ),
+  code: MarkdownCodeBlock,
   img: MarkdownImage,
   ul: ({ children }) => <ul className="markdown-list">{children}</ul>,
   ol: ({ children }) => <ol className="markdown-list">{children}</ol>,
@@ -49,18 +50,8 @@ const MessageMarkdown = ({
   aiParticipants,
   participantMentions,
 }: MessageMarkdownProps) => {
-  // Memoised: a new code renderer remounts every code block in the message
-  const markdownComponents = useMemo<Components>(
-    () => ({
-      ...MARKDOWN_COMPONENTS_BASE,
-      code: (props) => (
-        <MarkdownCodeBlock
-          {...props}
-          aiParticipants={aiParticipants}
-          participantMentions={participantMentions}
-        />
-      ),
-    }),
+  const mentionNames = useMemo(
+    () => ({ aiParticipants, participantMentions }),
     [aiParticipants, participantMentions],
   );
 
@@ -71,12 +62,14 @@ const MessageMarkdown = ({
   );
 
   return (
-    <ReactMarkdown
-      remarkPlugins={REMARK_PLUGINS}
-      components={markdownComponents}
-    >
-      {markdown}
-    </ReactMarkdown>
+    <MentionNamesContext value={mentionNames}>
+      <ReactMarkdown
+        remarkPlugins={REMARK_PLUGINS}
+        components={MARKDOWN_COMPONENTS}
+      >
+        {markdown}
+      </ReactMarkdown>
+    </MentionNamesContext>
   );
 };
 

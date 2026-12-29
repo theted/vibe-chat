@@ -5,11 +5,10 @@
  */
 
 import { useContext, type ReactNode } from "react";
-import { InFenceContext } from "@/context/MarkdownContext";
+import { InFenceContext, MentionNamesContext } from "@/context/MarkdownContext";
 import CodeBlock from "./CodeBlock";
 import MentionChip from "./MentionChip";
 import { findMentionMatches } from "@/utils/mentions";
-import type { AiParticipant } from "@ai-chat/ai-configs";
 
 const BARE_HANDLE_PATTERN = /^@[\w.-]+$/;
 
@@ -18,19 +17,17 @@ interface MarkdownCodeBlockProps {
   children?: ReactNode;
   /** Passed by react-markdown; unused, kept out of the DOM props. */
   node?: unknown;
-  aiParticipants: AiParticipant[];
-  participantMentions: string[];
 }
 
 const MarkdownCodeBlock = ({
   className = "",
   children,
   node: _node,
-  aiParticipants,
-  participantMentions,
   ...props
 }: MarkdownCodeBlockProps) => {
   const isFenced = useContext(InFenceContext);
+  const { aiParticipants, participantMentions } =
+    useContext(MentionNamesContext);
   const code = String(children).replace(/\n$/, "");
 
   // Inside a fence it is code, whatever it looks like
