@@ -189,9 +189,10 @@ export class ChatAssistantHandler {
     content,
     origin,
   }: AssistantQuestion): Promise<string | null> {
+    // Before loading the history: a /clear while it loads counts too
+    const startedAt = Date.now();
     const roomMessages = await this.getRecentMessages(roomId);
     const askedBy = getAskerName(origin);
-    const startedAt = Date.now();
     const result = await this.service.createResponseFromContent(content, {
       emitter: this.io,
       roomId,
