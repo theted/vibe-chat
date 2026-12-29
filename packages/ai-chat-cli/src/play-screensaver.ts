@@ -24,6 +24,7 @@ const KILL_AFTER_MS = 500;
 
 // Enter is \r or \n depending on the terminal
 const ENTER_KEYS = ["\r", "\n"];
+const CTRL_C = "\u0003";
 
 const listConversationFiles = (): string[] => {
   if (!fs.existsSync(CONVERSATIONS_DIR)) return [];
@@ -67,16 +68,8 @@ const skipPlayback = (): void => {
   }, KILL_AFTER_MS);
 };
 
-const listenForKeys = (): void => {
-  if (!process.stdin.isTTY) return;
-  process.stdin.setRawMode(true);
-  process.stdin.resume();
-  process.stdin.on("data", (data: Buffer) => {
-    if (ENTER_KEYS.includes(data.toString("utf8"))) skipPlayback();
-  });
-};
-
 const stop = (): void => {
+  currentPlayback?.kill();
   console.log("\nScreensaver stopped.");
   if (process.stdin.isTTY) {
     try {
@@ -87,6 +80,18 @@ const stop = (): void => {
     process.stdin.pause();
   }
   process.exit(0);
+};
+
+const listenForKeys = (): void => {
+  if (!process.stdin.isTTY) return;
+  process.stdin.setRawMode(true);
+  process.stdin.resume();
+  process.stdin.on("data", (data: Buffer) => {
+    const key = data.toString("utf8");
+    // In raw mode the terminal sends Ctrl+C as a key, not as SIGINT
+    if (key === CTRL_C) stop();
+    if (ENTER_KEYS.includes(key)) skipPlayback();
+  });
 };
 
 const main = async (): Promise<void> => {
