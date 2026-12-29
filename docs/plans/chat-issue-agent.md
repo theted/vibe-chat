@@ -7,7 +7,7 @@ so, implements them as a PR.
 ## Step 1: @Chat files issues (branch `feat/chat-github-issues`)
 
 - Tools `search_github_issues` + `create_github_issue` in
-  `packages/mcp-assistant/src/tools/issueTools.ts`. Only offered when
+  `packages/mcp-assistant/src/tools/` (`searchIssues.ts`, `createIssue.ts`). Only offered when
   `GITHUB_ISSUES_TOKEN` is set.
 - The model writes the spec (title, summary, why, proposal, acceptance
   criteria, open questions). The app adds who asked, the last 12 chat
