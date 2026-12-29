@@ -152,7 +152,7 @@ export class ContextManager {
   /**
    * Rolling summary of messages that scrolled out of the context window,
    * oldest first. Empty string until the window has overflowed.
-   * Scoped to a room when one is given.
+   * The main room by default.
    */
   getConversationDigest(roomId?: string): string {
     return this.digestEntries(roomId)
@@ -162,16 +162,13 @@ export class ContextManager {
 
   /**
    * Speakers of the lines still in the digest, oldest first (one per line).
-   * Scoped to a room when one is given, like getConversationDigest.
+   * The main room by default.
    */
   getDigestSpeakers(roomId?: string): DigestSpeaker[] {
     return this.digestEntries(roomId).map(({ speaker }) => speaker);
   }
 
   private digestEntries(roomId?: string): DigestEntry[] {
-    if (roomId === undefined) {
-      return Array.from(this.digestsByRoom.values()).flat();
-    }
     return this.digestsByRoom.get(normalizeRoomId(roomId)) ?? [];
   }
 

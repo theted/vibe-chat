@@ -306,6 +306,10 @@ describe("room-scoped context", () => {
     expect(manager.getConversationDigest("default")).toContain(
       "public evicted",
     );
+    // No room means the main room, never all of them at once
+    expect(manager.getConversationDigest()).toBe(
+      manager.getConversationDigest("default"),
+    );
   });
 });
 
