@@ -1,125 +1,78 @@
 #!/usr/bin/env bun
 
-import path from "path";
-import process from "process";
-import { fileURLToPath } from "url";
+/**
+ * Asks @Chat one question and prints the answer.
+ *
+ *   bun run chat:ask "How are messages styled?" [--raw]
+ *
+ * The question can also be given as --question "…"; --raw lists the code it
+ * was answered from.
+ */
+
+import { parseArgs } from "util";
 import {
   createLocalCodeMcpServer,
-  MCP_ERROR_CODES,
   DEFAULT_CHROMA_URL,
-  findWorkspaceRoot,
 } from "@ai-chat/mcp-assistant";
+import { getErrorMessage } from "../src/utils/errors.js";
+import {
+  DEFAULT_PROJECT_ROOT,
+  isVectorStoreUnavailable,
+  loadProjectEnv,
+} from "./scriptSetup.js";
 
-type RunArgs = {
-  question: string;
-  raw: boolean;
+const fail = (message: string): never => {
+  console.error(message);
+  process.exit(1);
 };
 
-const parseArgs = (): RunArgs => {
-  const args = process.argv.slice(2);
-  const result: RunArgs = { question: "", raw: false };
-
-  for (let i = 0; i < args.length; i += 1) {
-    const arg = args[i];
-    if (arg === "--question" && typeof args[i + 1] === "string") {
-      result.question = args[i + 1];
-      i += 1;
-      continue;
-    }
-    if (arg === "--raw") {
-      result.raw = true;
-      continue;
-    }
-    if (!result.question) {
-      result.question = arg;
-    }
-  }
-
-  return result;
-};
-
-const getErrorMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
-const getErrorCode = (error: unknown): unknown =>
-  (error as { code?: unknown } | null)?.code;
-
-const tryLoadDotenv = async (projectRoot: string): Promise<void> => {
-  try {
-    const dotenv = await import("dotenv");
-    dotenv.config({ path: path.join(projectRoot, ".env") });
-  } catch (error) {
-    if (getErrorCode(error) !== "ERR_MODULE_NOT_FOUND") {
-      console.warn(
-        `run-mcp-chat: Failed to load dotenv (${getErrorMessage(error)}). Continuing with process env.`,
-      );
-    }
-  }
-};
+const describeStoreError = (error: unknown): string =>
+  isVectorStoreUnavailable(error)
+    ? `MCP embedding lookup failed: could not reach Chroma at ${
+        process.env.CHROMA_URL || DEFAULT_CHROMA_URL
+      }. ${getErrorMessage(error)}`
+    : `MCP embedding store missing or unreadable. Run 'bun run chat:index' first. (${getErrorMessage(error)})`;
 
 const main = async (): Promise<void> => {
-  const { question, raw } = parseArgs();
-  if (!question || !question.trim()) {
-    console.error(
+  const { values: flags, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      question: { type: "string" },
+      raw: { type: "boolean" },
+    },
+  });
+  const question = (flags.question || positionals.join(" ")).trim();
+  if (!question) {
+    fail(
       "run-mcp-chat: A question is required. Pass it via '--question \"...\"'.",
     );
-    process.exit(1);
   }
 
-  const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-  const projectRoot = findWorkspaceRoot(scriptDir) ?? process.cwd();
-  await tryLoadDotenv(projectRoot);
-
-  const server = createLocalCodeMcpServer({
-    rootDir: projectRoot,
-  });
+  loadProjectEnv(DEFAULT_PROJECT_ROOT);
+  const server = createLocalCodeMcpServer();
 
   try {
     await server.ensureEmbeddingStore();
   } catch (error) {
-    if (getErrorCode(error) === MCP_ERROR_CODES.VECTOR_STORE_UNAVAILABLE) {
-      console.error(
-        `MCP embedding lookup failed: could not reach Chroma at ${
-          process.env.CHROMA_URL || DEFAULT_CHROMA_URL
-        }. ${getErrorMessage(error)}`,
-      );
-    } else {
-      console.error(
-        `MCP embedding store missing or unreadable. Run 'bun run chat:index' first. (${getErrorMessage(error)})`,
-      );
-    }
-    process.exit(1);
+    fail(describeStoreError(error));
   }
 
-  try {
-    const result = await server.answerQuestion(question);
-    if (!result?.answer) {
-      console.log(
-        `I couldn't put an answer together for "${question.trim()}".`,
-      );
-      return;
-    }
+  const { answer, contexts } = await server.answerQuestion(question);
+  if (!answer) {
+    console.log(`I couldn't put an answer together for "${question}".`);
+    return;
+  }
+  console.log(answer);
 
-    console.log(result.answer);
-
-    if (raw && result.contexts?.length) {
-      const refs = result.contexts
-        .map(
-          (ctx) =>
-            `[${ctx.id}] ${ctx.relativePath}:${ctx.startLine}-${
-              ctx.endLine
-            } (distance=${ctx.score?.toFixed(3) ?? "n/a"})`,
-        )
-        .join("\n");
-      console.log(`\nContexts:\n${refs}`);
-    }
-  } catch (error) {
-    console.error(`run-mcp-chat failed: ${getErrorMessage(error)}`);
-    process.exit(1);
+  if (flags.raw && contexts?.length) {
+    const references = contexts.map(
+      ({ id, relativePath, startLine, endLine, score }) =>
+        `[${id}] ${relativePath}:${startLine}-${endLine} (distance=${score?.toFixed(3) ?? "n/a"})`,
+    );
+    console.log(`\nContexts:\n${references.join("\n")}`);
   }
 };
 
-main().catch((error: unknown) => {
-  console.error(`run-mcp-chat failed: ${getErrorMessage(error)}`);
-  process.exit(1);
-});
+main().catch((error: unknown) =>
+  fail(`run-mcp-chat failed: ${getErrorMessage(error)}`),
+);

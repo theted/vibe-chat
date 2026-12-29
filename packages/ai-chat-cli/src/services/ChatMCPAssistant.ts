@@ -1,160 +1,81 @@
+/**
+ * @Chat in the terminal: answers messages that mention it by running the
+ * scripts/run-mcp-chat script in a process of its own.
+ */
+
+import { execFile } from "child_process";
 import fs from "fs/promises";
 import path from "path";
-import { spawn, ChildProcess } from "child_process";
 import { fileURLToPath } from "url";
+import { promisify } from "util";
+import type { ConversationEntry, InternalResponder } from "@/types/cli.js";
+import { getErrorMessage } from "@/utils/errors.js";
 
-const resolveDefaultProjectRoot = (): string => {
-  const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-  return path.resolve(moduleDir, "..", "..");
+const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ANSWER_SCRIPT = path.resolve(MODULE_DIR, "../../scripts/run-mcp-chat.ts");
+// @Chat is an agent that may search several times before it answers
+const ANSWER_TIMEOUT_MS = 120_000;
+/**
+ * A mention; the rest of the message is the question. Not inside another
+ * token: "bob@chat.io" is an address.
+ */
+const MENTION_REGEX = /(?<![\w@.])@Chat\b[\s,:-]*([\s\S]*)/i;
+
+const runScript = promisify(execFile);
+
+const askChat = async (question: string): Promise<string> => {
+  try {
+    const { stdout } = await runScript(
+      process.execPath,
+      // "=" because a question may start with a dash
+      [ANSWER_SCRIPT, `--question=${question}`],
+      { cwd: path.dirname(ANSWER_SCRIPT), timeout: ANSWER_TIMEOUT_MS },
+    );
+    return stdout.trim();
+  } catch (error) {
+    // Node's own message is the whole command line; the script explains itself
+    // on stderr
+    const { killed, stderr } = error as { killed?: boolean; stderr?: string };
+    if (killed) {
+      throw new Error(`no answer within ${ANSWER_TIMEOUT_MS / 1000} s`);
+    }
+    throw stderr?.trim() ? new Error(stderr.trim()) : error;
+  }
 };
 
-interface ChatMCPAssistantOptions {
-  mentionName?: string;
-  projectRoot?: string;
-  scriptPath?: string;
-  timeoutMs?: number;
-}
+class ChatMCPAssistant implements InternalResponder {
+  readonly name = "Chat";
 
-interface Message {
-  content?: string;
-}
+  shouldHandle({ content }: ConversationEntry): boolean {
+    return MENTION_REGEX.test(content);
+  }
 
-interface HandleMessageParams {
-  message?: Message;
-}
+  async handleMessage({ content }: ConversationEntry): Promise<string | null> {
+    const question = MENTION_REGEX.exec(content)?.[1].trim();
+    if (!question) return null;
 
-interface AssistantResponse {
-  role: string;
-  content: string;
-  authorName: string;
+    try {
+      return await askChat(question);
+    } catch (error) {
+      return `@${this.name}: I could not retrieve code details right now (${getErrorMessage(error)}).`;
+    }
+  }
 }
 
 /**
- * ChatMCPAssistant listens for @mentions and routes the question through the MCP generator script.
+ * The internal responders this checkout can run: @Chat, or none when its
+ * script is missing.
  */
-export class ChatMCPAssistant {
-  public readonly name: string;
-  private readonly projectRoot: string;
-  private readonly timeoutMs: number;
-  private readonly mentionRegex: RegExp;
-  private readonly scriptPath: string;
-
-  constructor(options: ChatMCPAssistantOptions = {}) {
-    const {
-      mentionName = "Chat",
-      projectRoot = resolveDefaultProjectRoot(),
-      scriptPath,
-      timeoutMs = 15_000,
-    } = options;
-
-    this.name = mentionName;
-    this.projectRoot = path.resolve(projectRoot);
-    this.timeoutMs = timeoutMs;
-    this.mentionRegex = new RegExp(`@${this.name}\\b`, "i");
-    this.scriptPath =
-      scriptPath && path.isAbsolute(scriptPath)
-        ? scriptPath
-        : path.resolve(
-            this.projectRoot,
-            scriptPath || path.join("dist", "scripts", "run-mcp-chat.js"),
-          );
+export const createInternalResponders = async (): Promise<
+  InternalResponder[]
+> => {
+  try {
+    await fs.access(ANSWER_SCRIPT);
+    return [new ChatMCPAssistant()];
+  } catch (error) {
+    console.error(
+      `Warning: Chat assistant initialisation failed (${getErrorMessage(error)}).`,
+    );
+    return [];
   }
-
-  async initialise(): Promise<void> {
-    await fs.access(this.scriptPath);
-  }
-
-  shouldHandle(message?: Message): boolean {
-    return Boolean(message?.content && this.mentionRegex.test(message.content));
-  }
-
-  async handleMessage({
-    message,
-  }: HandleMessageParams): Promise<AssistantResponse | null> {
-    const question = this.#extractQuestion(message?.content);
-    if (!question) {
-      return null;
-    }
-
-    try {
-      const answer = await this.#generateAnswer(question);
-      if (!answer) {
-        return null;
-      }
-
-      return {
-        role: "assistant",
-        content: answer,
-        authorName: this.name,
-      };
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      return {
-        role: "assistant",
-        content: `@${this.name}: I could not retrieve code details right now (${errorMessage}).`,
-        authorName: this.name,
-      };
-    }
-  }
-
-  #extractQuestion(content?: string): string | null {
-    if (!content) {
-      return null;
-    }
-
-    const match = this.mentionRegex.exec(content);
-    if (!match) {
-      return null;
-    }
-
-    const afterMention = content.slice(match.index + match[0].length);
-    const cleaned = afterMention.replace(/^[\s,:-]+/, "").trim();
-    return cleaned || null;
-  }
-
-  #generateAnswer(question: string): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const child: ChildProcess = spawn(
-        process.execPath,
-        [this.scriptPath, "--question", question],
-        {
-          cwd: this.projectRoot,
-          stdio: ["ignore", "pipe", "pipe"],
-        },
-      );
-
-      let stdout = "";
-      let stderr = "";
-      const timeout = setTimeout(() => {
-        child.kill("SIGTERM");
-      }, this.timeoutMs);
-
-      child.stdout?.on("data", (chunk: Buffer) => {
-        stdout += chunk.toString();
-      });
-
-      child.stderr?.on("data", (chunk: Buffer) => {
-        stderr += chunk.toString();
-      });
-
-      child.on("error", (error: Error) => {
-        clearTimeout(timeout);
-        reject(error);
-      });
-
-      child.on("close", (code: number | null) => {
-        clearTimeout(timeout);
-        if (code === 0) {
-          resolve(stdout.trim());
-          return;
-        }
-        reject(
-          new Error(
-            stderr.trim() || `generator exited with status code ${code}`,
-          ),
-        );
-      });
-    });
-  }
-}
+};

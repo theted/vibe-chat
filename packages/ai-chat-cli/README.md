@@ -13,34 +13,60 @@ bun run build:cli
 
 ## Usage
 
-### Multi-Model Conversations
-
-Start conversations between two AI providers:
-
 ```bash
-bun run cli [provider[:MODEL]] [provider[:MODEL]] [topic] [maxTurns]
+bun run cli [provider[:MODEL]] ... [topic] [maxTurns]
 ```
 
-**Examples:**
+`bun run cli --help` lists every provider and model. A bare model name (`GPT6_LUNA`) works too. A conversation lasts 10 turns unless the last argument says otherwise (1-100); every turn is a paid model call.
+
+### Two models: a conversation
+
+Two participants take turns, in order:
 
 ```bash
-# Basic conversation
 bun run cli openai anthropic "Discuss the future of AI"
 
-# Specify models
-bun run cli mistral:MISTRAL_SMALL grok:GROK_4_7 openai:GPT6_LUNA "Be sarcastic about love"
-
-# Set conversation length
-bun run cli grok gemini "Nature of consciousness?" 8
+# With models, and a length
+bun run cli grok:GROK_4_7 gemini "Nature of consciousness?" 8
 ```
 
-### Single Prompt Mode
+A failed call ends the conversation. What was said so far is still saved.
 
-Get a single response from one or more providers:
+### One model, or three and more: a group chat
+
+Every turn goes to a random participant, never the same one twice in a row. A failed call is noted and the chat goes on:
 
 ```bash
-bun run cli gemini grok "What is your favorite book?"
+bun run cli mistral:MISTRAL_SMALL grok:GROK_4_7 openai:GPT6_LUNA "Be sarcastic about love"
+
+# A single answer
+bun run cli gemini "What is your favorite book?" 1
 ```
+
+### Flags
+
+The same, spelled out. Flags can't be mixed with the form above:
+
+```bash
+bun run cli --participant openai --participant grok:GROK_4_7 --topic "Tabs or spaces?" --maxTurns 6
+```
+
+| Flag                 | Meaning                                                                      |
+| -------------------- | ---------------------------------------------------------------------------- |
+| `--participant`      | `provider[:MODEL]`, once per participant (default: `openai` and `anthropic`) |
+| `--topic`            | What to talk about                                                           |
+| `--maxTurns`         | 1-100 (default: 10)                                                          |
+| `--singlePromptMode` | Make it a group chat; without it, any number of participants take turns      |
+
+### Continue a saved conversation
+
+Every run is saved as JSON in `conversations/`, in the folder the CLI runs in (`packages/ai-chat-cli` for `bun run cli`). To add turns to one:
+
+```bash
+bun run cli continue <conversation-file> [provider[:MODEL] ...] [additionalTurns]
+```
+
+The file is a path or a name in `conversations/`. Participants come from the file unless you name others. The result is saved as a new file; the original stays as it is.
 
 ### Provider Aliases
 
@@ -55,7 +81,7 @@ bun run cli gemini grok "What is your favorite book?"
 
 ### Conversation Playback (`play.ts`)
 
-Plays a saved conversation JSON file as a live chat with typing animation in the terminal.
+Plays a saved conversation JSON file as a live chat with typing animation in the terminal. Run it from `packages/ai-chat-cli`, after `bun run build:cli`.
 
 ```bash
 bun dist/play.js <path-to-conversation.json>
@@ -82,7 +108,7 @@ bun dist/play.js conversations/2025-09-10T17-44-19-366Z-we-re-stoned-bro-s.json
 
 ### Screensaver Mode (`play-screensaver.ts`)
 
-Continuously plays random conversation files from the `conversations/` directory.
+Continuously plays random conversation files from the `conversations/` directory. Run it from `packages/ai-chat-cli`, after `bun run build:cli`.
 
 ```bash
 bun dist/play-screensaver.js
@@ -103,6 +129,8 @@ bun dist/play-screensaver.js
 
 `@Chat` is a Claude agent (`packages/mcp-assistant`) with three tools: semantic search over this repo's Chroma index, Anthropic's web search, and a `browse` tool that fetches public pages.
 
+In a two-model conversation, a message that mentions `@Chat` gets an answer from it, for example a topic like `"@Chat how are messages styled?"`.
+
 ### Setup
 
 ```bash
@@ -122,7 +150,7 @@ bun run chat:ask "How are messages styled?"
 | --------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
 | `ANTHROPIC_API_KEY`         | –                       | Runs the agent                                                                                 |
 | `CHAT_ASSISTANT_MODEL`      | `claude-opus-5-5`       | Claude model for the agent                                                                     |
-| `CHAT_ASSISTANT_EMBEDDINGS` | `mistral`               | Embeddings provider: `mistral`, `openai`, `gemini` or `cohere` (needs that provider's API key) |
+| `CHAT_ASSISTANT_EMBEDDINGS` | `openai`                | Embeddings provider: `openai`, `mistral`, `gemini` or `cohere` (needs that provider's API key) |
 | `CHROMA_URL`                | `http://localhost:8000` | Chroma vector store URL                                                                        |
 | `CHAT_ASSISTANT_AUTO_INDEX` | `false`                 | Server rebuilds a missing or stale index on startup                                            |
 | `CHAT_ASSISTANT_COLLECTION` | `ai-chat-workspace`     | Chroma collection name                                                                         |
@@ -147,6 +175,13 @@ Set these in the root `.env` (only for the providers you use; `.env.example` has
 - `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GROK_API_KEY`, `DEEPSEEK_API_KEY`, `COHERE_API_KEY`, `LLAMA_API_KEY`, `Z_API_KEY` for the direct APIs
 - `OPENROUTER_API_KEY` for everything else, including Gemini, Mistral, Qwen, Kimi and Perplexity
 
+### Optional settings
+
+| Variable                                                        | Default      | Description                                                 |
+| --------------------------------------------------------------- | ------------ | ----------------------------------------------------------- |
+| `CONVERSATION_TIMEOUT_MS`                                       | `300000`     | How long a two-model conversation may run                   |
+| `REDIS_URL`, or `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD` | – (no stats) | Redis that counts messages and keeps the latest 100 of them |
+
 ## Development
 
 ### Build
@@ -169,12 +204,12 @@ ai-chat-cli/
 │   ├── index.ts                 # Main entry point
 │   ├── play.ts                  # Conversation playback
 │   ├── play-screensaver.ts      # Screensaver mode
-│   ├── config/                  # CLI configuration
-│   ├── conversation/            # Conversation management
-│   ├── handlers/                # Command handlers
-│   ├── services/                # MCP assistant service
-│   ├── types/                   # TypeScript types
-│   └── utils/                   # Argument parsing, utilities
-├── scripts/                     # MCP indexing/query scripts
-└── tests/                       # Unit and integration tests
+│   ├── commands/                # Start and continue
+│   ├── config/                  # Constants, usage text, .env loading
+│   ├── conversation/            # Turn-taking, group chat, prompts, saved files
+│   ├── services/                # @Chat and Redis stats
+│   ├── types/                   # Shared types
+│   └── utils/                   # Argument parsing, participants
+├── scripts/                     # @Chat: build the index, ask a question
+└── tests/                       # Unit tests, and runs of the CLI with fake AIs
 ```

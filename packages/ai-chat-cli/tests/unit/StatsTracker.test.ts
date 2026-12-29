@@ -34,6 +34,7 @@ describe("StatsTracker", () => {
       connect: mock(async () => {}),
       on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
       multi: mock(() => pipeline),
+      quit: mock(async () => "OK"),
     };
     const tracker = new StatsTracker({
       clientFactory: async () => {
@@ -51,6 +52,7 @@ describe("StatsTracker", () => {
       model: "model-a",
     });
 
+    expect(tracker.isEnabled()).toBe(true);
     expect(fakeClient.connect.mock.calls.length).toBe(1);
     expect(fakeClient.multi.mock.calls.length).toBe(1);
 
@@ -71,6 +73,9 @@ describe("StatsTracker", () => {
 
     expect(pipeline.lTrim.mock.calls.length).toBe(1);
     expect(pipeline.exec.mock.calls.length).toBe(1);
+
+    await tracker.close();
+    expect(fakeClient.quit).toHaveBeenCalledTimes(1);
   });
 
   it("disables redis usage when connection fails", async () => {
@@ -87,6 +92,6 @@ describe("StatsTracker", () => {
       model: "model",
     });
 
-    expect(tracker.getStatus().enabled).toBe(false);
+    expect(tracker.isEnabled()).toBe(false);
   });
 });
