@@ -10,7 +10,7 @@ export interface NormalizedAiParticipant extends AiParticipant {
   normalizedAlias: string;
 }
 
-export const normalizeAiParticipants = (
+const normalizeAiParticipants = (
   aiParticipants: AiParticipant[],
 ): NormalizedAiParticipant[] =>
   aiParticipants.map((ai) => {

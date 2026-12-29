@@ -82,7 +82,7 @@ export const findMentionMatches = (
 
   for (const { offset } of tokens) {
     // An "@" inside the previous multi-word match belongs to that match
-    if (offset < (matches.at(-1)?.end ?? 0)) continue;
+    if (offset < (matches[matches.length - 1]?.end ?? 0)) continue;
 
     const remaining = text.slice(offset + 1);
     const name = candidates.find((option) => startsWithName(remaining, option));

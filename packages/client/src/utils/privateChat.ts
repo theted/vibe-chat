@@ -6,7 +6,7 @@
 import { MAX_PRIVATE_ROOM_AIS } from "@ai-chat/ai-configs";
 import type { PrivateRoster } from "@/types";
 
-export interface ModelSelection {
+interface ModelSelection {
   /** In the current private chat, so highlighted */
   isMember: boolean;
   /** False once a private chat is full, for models not in it */

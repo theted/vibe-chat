@@ -17,32 +17,25 @@ export const findMatchedAI = (
 ): AiParticipant | null => {
   if (message.senderType !== "ai") return null;
 
-  const normalizedTargets = [
-    normalizeAliasKey(message.aiId),
-    normalizeAliasKey(message.aiName),
-    normalizeAliasKey(message.alias),
-    normalizeAliasKey(message.displayName),
-    normalizeAliasKey(message.modelName),
-    normalizeAliasKey(message.modelKey),
-    normalizeAliasKey(message.modelId),
-    normalizeAliasKey(message.sender),
-  ].filter(Boolean);
-
-  if (normalizedTargets.length === 0) return null;
+  const targets = new Set(
+    [
+      message.aiId,
+      message.aiName,
+      message.alias,
+      message.displayName,
+      message.modelName,
+      message.modelKey,
+      message.modelId,
+      message.sender,
+    ]
+      .map(normalizeAliasKey)
+      .filter(Boolean),
+  );
 
   return (
-    aiParticipants.find((participant) => {
-      const candidateValues = [
-        participant.id,
-        participant.alias,
-        participant.name,
-      ]
-        .map(normalizeAliasKey)
-        .filter(Boolean);
-      return candidateValues.some((value) =>
-        normalizedTargets.some((target) => target === value),
-      );
-    }) || null
+    aiParticipants.find(({ id, alias, name }) =>
+      [id, alias, name].some((value) => targets.has(normalizeAliasKey(value))),
+    ) ?? null
   );
 };
 

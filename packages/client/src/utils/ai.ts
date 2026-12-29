@@ -1,35 +1,25 @@
 /**
- * Client-side AI helpers. Components should import shared-package helpers
- * (normalizeAliasKey & friends) through this module, not from
- * @ai-chat/ai-configs directly, so the client has one wrapper to adjust.
+ * Client-side AI helpers.
  *
- * Only normalizeAliasKey (strict: lowercase alphanumerics) is re-exported.
- * The hyphen-keeping key for the mention mappings stays inside ai-configs
- * (normalizeMappingKey) since 2026-12-02; it used to be exported as
- * normalizeAlias, a name the strict variant has everywhere else.
- *
- * Note: resolveEmoji here deliberately differs from the @ai-chat/ai-configs
- * version — the client variant does prefix matching over the UI emoji
- * lookup, while the shared version does substring matching.
+ * resolveEmoji here deliberately differs from the @ai-chat/ai-configs
+ * version: it does prefix matching over the emoji lookup, longest key first,
+ * while the shared version does substring matching.
  */
-import { normalizeAliasKey } from "@ai-chat/ai-configs";
-import { AI_EMOJI_LOOKUP } from "@/constants/chat.ts";
+import { AI_EMOJI_LOOKUP, normalizeAliasKey } from "@ai-chat/ai-configs";
 
 export { normalizeAliasKey };
 
+const DEFAULT_EMOJI = "🤖";
+const KEYS_LONGEST_FIRST = Object.keys(AI_EMOJI_LOOKUP).sort(
+  (a, b) => b.length - a.length,
+);
+
 export const resolveEmoji = (value?: string | number | null): string => {
   const normalized = normalizeAliasKey(value);
-  if (!normalized) {
-    return "🤖";
-  }
+  if (!normalized) return DEFAULT_EMOJI;
 
-  const directMatch = AI_EMOJI_LOOKUP[normalized];
-  if (directMatch) {
-    return directMatch;
-  }
-
-  const aliasKey = Object.keys(AI_EMOJI_LOOKUP)
-    .sort((a, b) => b.length - a.length) // Prioritize longer keys
-    .find((key) => normalized.startsWith(key));
-  return aliasKey ? AI_EMOJI_LOOKUP[aliasKey] : "🤖";
+  const key = AI_EMOJI_LOOKUP[normalized]
+    ? normalized
+    : KEYS_LONGEST_FIRST.find((prefix) => normalized.startsWith(prefix));
+  return key ? AI_EMOJI_LOOKUP[key] : DEFAULT_EMOJI;
 };
