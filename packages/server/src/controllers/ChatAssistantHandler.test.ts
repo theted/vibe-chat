@@ -256,14 +256,11 @@ describe("ChatAssistantHandler unanswered hand-off", () => {
   };
 
   const withGemini = (setup: ReturnType<typeof makeHandler>) => {
-    setup.orchestrator.aiServices.set(
-      "gemini",
-      stub({
-        id: "gemini",
-        alias: "gemini",
-        displayName: "Gemini",
-      }),
-    );
+    setup.orchestrator.aiServices.set("gemini", {
+      id: "gemini",
+      alias: "gemini",
+      displayName: "Gemini",
+    });
     return setup;
   };
 
