@@ -210,7 +210,6 @@ const MessageInput = ({
 
       {showAIDialog && (
         <AISelectionDialog
-          isOpen={showAIDialog}
           onClose={closeDialog}
           onSelect={handleAISelect}
           searchTerm={currentMention}

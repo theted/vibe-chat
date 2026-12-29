@@ -9,12 +9,6 @@ vi.mock("./AISelectionDialog", () => ({
   ),
 }));
 
-vi.mock("./Icon", () => ({
-  default: ({ name }: { name: string }) => (
-    <span data-testid={`icon-${name}`}>icon-{name}</span>
-  ),
-}));
-
 describe("MessageInput", () => {
   const defaultProps = {
     onSendMessage: vi.fn(),

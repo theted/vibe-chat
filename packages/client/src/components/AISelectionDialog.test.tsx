@@ -1,11 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import {
-  render,
-  screen,
-  fireEvent,
-  cleanup,
-  waitFor,
-} from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import AISelectionDialog from "./AISelectionDialog";
 import { createElement } from "react";
 import type { ReactNode } from "react";
@@ -46,60 +40,10 @@ vi.mock("framer-motion", () => ({
   AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("./Icon", () => ({
-  default: ({ name }: { name: string }) => (
-    <span data-testid={`icon-${name}`}>{name}</span>
-  ),
-}));
-
-// vi.mock is hoisted above this file's consts, so the fixtures must be too
-const { mockParticipants } = vi.hoisted(() => ({
-  mockParticipants: [
-    {
-      id: "ALPHA",
-      name: "Alpha",
-      alias: "alpha",
-      provider: "Test",
-      status: "active",
-      emoji: "🅰️",
-    },
-    {
-      id: "BETA",
-      name: "Beta",
-      alias: "beta",
-      provider: "Test",
-      status: "active",
-      emoji: "🅱️",
-    },
-    {
-      id: "GAMMA",
-      name: "Gamma",
-      alias: "gamma",
-      provider: "Test",
-      status: "active",
-      emoji: "🌀",
-    },
-    // Parked: must never be offered as a mention target
-    {
-      id: "DELTA",
-      name: "Delta",
-      alias: "delta",
-      provider: "Test",
-      status: "inactive",
-      emoji: "🔻",
-    },
-  ],
-}));
-
-vi.mock("@/config/aiParticipants", () => ({
-  DEFAULT_AI_PARTICIPANTS: mockParticipants,
-  getActiveParticipants: () =>
-    mockParticipants.filter((ai) => ai.status === "active"),
-}));
+vi.mock("@/config/aiParticipants", () => import("./testing/mentionRoster"));
 
 describe("AISelectionDialog", () => {
   const defaultProps = {
-    isOpen: true,
     onClose: vi.fn(),
     onSelect: vi.fn(),
     searchTerm: "",
@@ -108,10 +52,6 @@ describe("AISelectionDialog", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  afterEach(() => {
-    cleanup();
   });
 
   it("navigates options with arrow keys and selects the active item", () => {

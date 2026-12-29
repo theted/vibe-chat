@@ -2,7 +2,6 @@
  * UserParticipantsSection Component - people in the room, with a typing mark
  */
 
-import SectionHeader from "./SectionHeader";
 import Spinner from "./Spinner";
 import { HUMAN_VOICE_HUE } from "@/config/voices";
 import type { Participant } from "@/types";
@@ -20,7 +19,12 @@ const UserParticipantsSection = ({
 
   return (
     <section>
-      <SectionHeader title="People" count={participants.length} />
+      <h3 className="flex items-baseline justify-between px-5 pb-1.5 pt-4 font-display text-sm font-semibold text-fg">
+        People
+        <span className="font-sans text-xs font-normal tabular-nums text-faint">
+          {participants.length}
+        </span>
+      </h3>
       <ul className="px-2">
         {participants.map((participant) => (
           <li

@@ -6,66 +6,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createElement } from "react";
-import type { ReactNode } from "react";
 import MessageInput from "./MessageInput";
 
-vi.mock("framer-motion", () => {
-  const MOTION_ONLY_PROPS = new Set([
-    "initial",
-    "animate",
-    "exit",
-    "transition",
-    "variants",
-    "whileHover",
-    "whileTap",
-    "layout",
-    "layoutId",
-  ]);
-  const domProps = (props: Record<string, unknown>) =>
-    Object.fromEntries(
-      Object.entries(props).filter(([key]) => !MOTION_ONLY_PROPS.has(key)),
-    );
-  return {
-    motion: new Proxy(
-      {},
-      {
-        get:
-          (_target, tag: string) =>
-          ({ children, ...props }: { children?: ReactNode }) =>
-            createElement(tag, domProps(props), children),
-      },
-    ),
-    AnimatePresence: ({ children }: { children: ReactNode }) => <>{children}</>,
-  };
-});
-
-// vi.mock is hoisted above this file's consts, so the fixtures must be too
-const { mockParticipants } = vi.hoisted(() => ({
-  mockParticipants: [
-    {
-      id: "ALPHA",
-      name: "Alpha",
-      alias: "alpha",
-      provider: "Test",
-      status: "active",
-      emoji: "🅰️",
-    },
-    {
-      id: "BETA",
-      name: "Beta",
-      alias: "beta",
-      provider: "Test",
-      status: "active",
-      emoji: "🅱️",
-    },
-  ],
-}));
-
-vi.mock("@/config/aiParticipants", () => ({
-  DEFAULT_AI_PARTICIPANTS: mockParticipants,
-  getActiveParticipants: () => mockParticipants,
-}));
+vi.mock("@/config/aiParticipants", () => import("./testing/mentionRoster"));
 
 describe("MessageInput @mention picking", () => {
   const onSendMessage = vi.fn();

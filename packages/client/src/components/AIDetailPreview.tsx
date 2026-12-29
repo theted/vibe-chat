@@ -22,7 +22,6 @@ const AIDetailPreview = ({ item, onBack, onConfirm }: AIDetailPreviewProps) => {
 
   return (
     <motion.div
-      key="detail"
       initial={SLIDE_VARIANTS.detail.enter}
       animate={SLIDE_VARIANTS.detail.center}
       exit={SLIDE_VARIANTS.detail.exit}
