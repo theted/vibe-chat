@@ -44,6 +44,7 @@ const createMockRedisClient = () => {
   };
 
   return {
+    isReady: true,
     multi: () => mockMulti,
     lRange: async (key: string, start: number, end: number) => {
       const existing = storage.get(key) || [];
@@ -324,6 +325,7 @@ describe("MessageHistoryService", () => {
   describe("error handling", () => {
     it("logs warning and continues on Redis store error", async () => {
       const failingRedis = {
+        isReady: true,
         multi: () => ({
           lPush: () => failingRedis.multi(),
           lTrim: () => failingRedis.multi(),

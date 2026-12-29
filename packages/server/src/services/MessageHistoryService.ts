@@ -6,7 +6,7 @@ import { DEFAULT_ROOM_ID } from "@ai-chat/ai-configs";
 import type { ChatOrchestrator } from "@ai-chat/core";
 import type { ChatMessage } from "@/types.js";
 import { describeError } from "@/utils/socketErrors.js";
-import type { RedisClient } from "./RedisClient.js";
+import { startTransaction, type RedisClient } from "./RedisClient.js";
 
 type ContextManager = ChatOrchestrator["contextManager"];
 
@@ -167,7 +167,7 @@ export class MessageHistoryService {
     entries: string[],
   ): Promise<void> {
     const key = this.getRoomMessageKey(roomId);
-    const transaction = client.multi();
+    const transaction = startTransaction(client);
     entries.forEach((entry) => transaction.lPush(key, entry));
     await transaction
       .lTrim(key, 0, this.recentMessageLimit - 1)

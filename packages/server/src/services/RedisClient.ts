@@ -9,6 +9,16 @@ const INITIAL_CONNECT_BUDGET_MS = 10_000;
 const reconnectDelay = (retries: number) => Math.min(retries * 50, 500);
 
 /**
+ * `client.multi()`, except that it throws while the connection is down.
+ * node-redis applies `disableOfflineQueue` to single commands only: it would
+ * hold a transaction until the next reconnect attempt.
+ */
+export const startTransaction = (client: RedisClient) => {
+  if (!client.isReady) throw new Error("Redis is not connected");
+  return client.multi();
+};
+
+/**
  * Create a Redis client for metrics persistence.
  * @param options.connectBudgetMs How long to keep trying for the first connection.
  * @returns A connected Redis client, or null when REDIS_URL is missing or unavailable.
@@ -33,7 +43,8 @@ export const createRedisClient = async ({
   const client = createClient({
     url: redisUrl,
     // Held commands would stall every message until Redis came back: history
-    // writes and rate-limit checks are awaited, and both cope with a failure
+    // writes and rate-limit checks are awaited, and both cope with a failure.
+    // Transactions need startTransaction for the same effect
     disableOfflineQueue: true,
     socket: {
       reconnectStrategy: (retries) =>

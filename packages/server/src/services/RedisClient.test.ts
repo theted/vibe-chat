@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { createServer, type AddressInfo, type Socket } from "net";
-import { createRedisClient } from "./RedisClient.js";
+import { createRedisClient, startTransaction } from "./RedisClient.js";
 
 const ORIGINAL_REDIS_URL = process.env.REDIS_URL;
 
@@ -65,7 +65,7 @@ describe("a Redis client that lost its connection", () => {
 
   // Every posted message awaits its history write and rate-limit check, so
   // commands held until Redis returns stopped the whole chat
-  it("fails commands instead of holding them until Redis returns", async () => {
+  it("fails commands and transactions at once instead of holding them until Redis returns", async () => {
     const redis = await startFakeRedis();
     process.env.REDIS_URL = redis.url;
     const client = await createRedisClient();
@@ -75,10 +75,8 @@ describe("a Redis client that lost its connection", () => {
     redis.stop();
     await lost;
 
-    expect(await outcomeWithin(client.get("key"), 2_000)).toBe("rejected");
-    expect(
-      await outcomeWithin(client.multi().lPush("key", "value").exec(), 2_000),
-    ).toBe("rejected");
+    expect(await outcomeWithin(client.get("key"), 100)).toBe("rejected");
+    expect(() => startTransaction(client)).toThrow("Redis is not connected");
     await client.disconnect();
   });
 });
