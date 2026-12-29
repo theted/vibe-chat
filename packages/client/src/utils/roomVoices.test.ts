@@ -155,7 +155,7 @@ describe("getPrivateRoomHues", () => {
   });
 
   it("spreads a group's members across the aura", () => {
-    const hues = getPrivateRoomHues([first, second], hueFor, 3);
+    const hues = getPrivateRoomHues([first, second], hueFor);
     expect(hues).toHaveLength(3);
     expect(hues[2]).toBe(hues[0]);
   });

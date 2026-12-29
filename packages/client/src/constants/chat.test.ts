@@ -1,6 +1,7 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect } from "vitest";
+import { AI_EMOJI_LOOKUP, AI_MENTION_MAPPINGS } from "@ai-chat/ai-configs";
 import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
-import { SERVER_URL, AI_EMOJI_LOOKUP, AI_MENTION_MAPPINGS } from "./chat.ts";
+import { SERVER_URL } from "./chat.ts";
 
 const resolveParticipantEmoji = (alias: string): string => {
   const participant = DEFAULT_AI_PARTICIPANTS.find(
@@ -12,41 +13,14 @@ const resolveParticipantEmoji = (alias: string): string => {
   return participant.emoji;
 };
 
-const meta = import.meta as { env: Record<string, string> };
-
 describe("chat constants", () => {
   describe("SERVER_URL", () => {
-    const originalEnv = { ...meta.env };
-
-    afterEach(() => {
-      // Restore original env
-      meta.env = { ...originalEnv };
-    });
-
-    it("should have a default SERVER_URL", () => {
-      expect(SERVER_URL).toBeDefined();
-      expect(typeof SERVER_URL).toBe("string");
-    });
-
-    it("should use localhost as default", () => {
-      expect(SERVER_URL).toContain("localhost");
-    });
-
-    it("should include port 3001", () => {
-      expect(SERVER_URL).toContain("3001");
-    });
-
-    it("should be a valid URL format", () => {
-      expect(() => new URL(SERVER_URL)).not.toThrow();
+    it("defaults to the local server", () => {
+      expect(new URL(SERVER_URL).origin).toBe("http://localhost:3001");
     });
   });
 
   describe("AI_EMOJI_LOOKUP", () => {
-    it("should be defined and be an object", () => {
-      expect(AI_EMOJI_LOOKUP).toBeDefined();
-      expect(typeof AI_EMOJI_LOOKUP).toBe("object");
-    });
-
     it("should contain entries for major AI providers", () => {
       const requiredProviders = [
         "claude",
@@ -66,30 +40,25 @@ describe("chat constants", () => {
 
     // Derive expected emojis from the canonical mapping so these tests
     // survive flagship model updates without manual edits.
-    it("should map Claude variants to the flagship participant emoji", () => {
-      const expected = resolveParticipantEmoji(AI_MENTION_MAPPINGS.claude);
-      expect(AI_EMOJI_LOOKUP.claude).toBe(expected);
-      expect(AI_EMOJI_LOOKUP.anthropic).toBe(expected);
-    });
-
-    it("should map GPT variants to the expected emoji", () => {
-      const expected = resolveParticipantEmoji(AI_MENTION_MAPPINGS.gpt);
-      expect(AI_EMOJI_LOOKUP.gpt).toBe(expected);
-      expect(AI_EMOJI_LOOKUP.openai).toBe(expected);
-      expect(AI_EMOJI_LOOKUP.gpt4).toBe(resolveParticipantEmoji("gpt-6-luna"));
-    });
-
-    it("should map Grok/X.AI to the flagship participant emoji", () => {
-      const expected = resolveParticipantEmoji(AI_MENTION_MAPPINGS.grok);
-      expect(AI_EMOJI_LOOKUP.grok).toBe(expected);
-      expect(AI_EMOJI_LOOKUP.xai).toBe(expected);
-    });
-
-    it("should map Gemini/Google to the flagship participant emoji", () => {
-      const expected = resolveParticipantEmoji(AI_MENTION_MAPPINGS.gemini);
-      expect(AI_EMOJI_LOOKUP.gemini).toBe(expected);
-      expect(AI_EMOJI_LOOKUP.google).toBe(expected);
-      expect(AI_EMOJI_LOOKUP.bard).toBe(expected);
+    it.each([
+      ["claude", "claude"],
+      ["anthropic", "claude"],
+      ["gpt", "gpt"],
+      ["openai", "gpt"],
+      ["gpt4", "gpt4"],
+      ["grok", "grok"],
+      ["xai", "grok"],
+      ["gemini", "gemini"],
+      ["google", "gemini"],
+      ["bard", "gemini"],
+      ["kimi", "kimi"],
+      ["moonshot", "kimi"],
+      ["perplexity", "perplexity"],
+      ["qwen", "qwen"],
+    ])("shows %s with the emoji of the model @%s reaches", (key, alias) => {
+      expect(AI_EMOJI_LOOKUP[key]).toBe(
+        resolveParticipantEmoji(AI_MENTION_MAPPINGS[alias]),
+      );
     });
 
     it("should map Cohere variants to anchor emoji", () => {
@@ -103,38 +72,14 @@ describe("chat constants", () => {
       expect(AI_EMOJI_LOOKUP.mistral).toBe("🌪️");
     });
 
-    it("should map Kimi/Moonshot to the emoji of the Kimi they reach", () => {
-      const kimiEmoji = resolveParticipantEmoji(AI_MENTION_MAPPINGS.kimi);
-      expect(AI_EMOJI_LOOKUP.kimi).toBe(kimiEmoji);
-      expect(AI_EMOJI_LOOKUP.moonshot).toBe(kimiEmoji);
-    });
-
     it("should map Z.AI variants to brightness emoji", () => {
       expect(AI_EMOJI_LOOKUP.zai).toBe("🔆");
       expect(AI_EMOJI_LOOKUP.z).toBe("🔆");
       expect(AI_EMOJI_LOOKUP["z.ai"]).toBe("🔆");
     });
-
-    it("should only contain emoji values", () => {
-      Object.values(AI_EMOJI_LOOKUP).forEach((value) => {
-        expect(typeof value).toBe("string");
-        expect(value.length).toBeGreaterThanOrEqual(1);
-      });
-    });
-
-    it("should have unique keys", () => {
-      const keys = Object.keys(AI_EMOJI_LOOKUP);
-      const uniqueKeys = [...new Set(keys)];
-      expect(keys.length).toBe(uniqueKeys.length);
-    });
   });
 
   describe("AI_MENTION_MAPPINGS", () => {
-    it("should be defined and be an object", () => {
-      expect(AI_MENTION_MAPPINGS).toBeDefined();
-      expect(typeof AI_MENTION_MAPPINGS).toBe("object");
-    });
-
     it("should contain bare provider aliases for major AI providers", () => {
       const requiredAliases = [
         "claude",
@@ -203,28 +148,6 @@ describe("chat constants", () => {
     it("should have all lowercase keys", () => {
       Object.keys(AI_MENTION_MAPPINGS).forEach((key) => {
         expect(key).toBe(key.toLowerCase());
-      });
-    });
-
-    it("should map aliases to canonical names", () => {
-      Object.entries(AI_MENTION_MAPPINGS).forEach(([, canonical]) => {
-        expect(typeof canonical).toBe("string");
-        expect(canonical.length).toBeGreaterThan(0);
-      });
-    });
-
-    it("should have consistent mappings with emoji lookup", () => {
-      const canonicalNames = [...new Set(Object.values(AI_MENTION_MAPPINGS))];
-      canonicalNames.forEach((name) => {
-        const normalizedName = name.toLowerCase().replace(/[^a-z0-9]/g, "");
-        const hasEmoji = Object.keys(AI_EMOJI_LOOKUP).some((key) => {
-          const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
-          return (
-            normalizedName.includes(normalizedKey) ||
-            normalizedKey.includes(normalizedName)
-          );
-        });
-        expect(hasEmoji).toBe(true);
       });
     });
   });

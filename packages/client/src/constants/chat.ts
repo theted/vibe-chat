@@ -1,9 +1,7 @@
 /**
- * Re-export AI lookups from @ai-chat/ai-configs package.
+ * Client runtime constants: server address, timeouts, limits and flags.
  */
 import { parseBooleanFlag } from "@ai-chat/ai-configs";
-
-export { AI_EMOJI_LOOKUP, AI_MENTION_MAPPINGS } from "@ai-chat/ai-configs";
 
 const resolveServerUrl = (): string => {
   const envUrl = (import.meta.env.VITE_SERVER_URL || "").trim();

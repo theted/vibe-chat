@@ -43,17 +43,10 @@ export const formatMentionsForMarkdown = (
     aiParticipants,
     participantMentions,
   ).filter(({ start }) => !isInsideRange(start, codeRanges));
-  if (matches.length === 0) return content;
-
-  let formatted = "";
-  let lastIndex = 0;
-
-  matches.forEach((match) => {
-    formatted += content.slice(lastIndex, match.start);
-    formatted += `\`${match.text}\``;
-    lastIndex = match.end;
-  });
-
-  formatted += content.slice(lastIndex);
-  return formatted;
+  // Right to left, so the earlier matches keep their offsets
+  return matches.reduceRight(
+    (formatted, { start, end, text }) =>
+      `${formatted.slice(0, start)}\`${text}\`${formatted.slice(end)}`,
+    content,
+  );
 };

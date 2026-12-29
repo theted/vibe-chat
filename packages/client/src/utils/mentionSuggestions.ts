@@ -6,6 +6,7 @@
 
 import {
   findMentionSuggestions,
+  replaceMentions,
   toMentionHandle,
   type MentionSuggestion,
 } from "@ai-chat/ai-configs";
@@ -39,21 +40,15 @@ export const getDraftMentionSuggestions = (
 ): MentionSuggestion[] =>
   findMentionSuggestions(draft.replace(TRAILING_TOKEN_REGEX, ""), handles);
 
-const escapeRegex = (value: string) =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /**
- * Swap every `@token` in the draft for `@suggestion`, leaving longer tokens
- * that merely start with it (and emails or URLs) untouched.
+ * Swap every `@token` in the draft for `@suggestion`, keeping punctuation or
+ * a possessive after it. Longer tokens that merely start with it (and emails
+ * or URLs) stay untouched.
  */
 export const applyMentionSuggestion = (
   draft: string,
   { token, suggestion }: MentionSuggestion,
 ): string =>
-  draft.replace(
-    new RegExp(
-      `(^|[^\\w./%+=-])@${escapeRegex(token)}(?=$|[\\s.,!?;:'")\\]}])`,
-      "g",
-    ),
-    (_, before: string) => `${before}@${suggestion}`,
+  replaceMentions(draft, ({ handle, suffix }) =>
+    handle === token ? `@${suggestion}${suffix}` : null,
   );

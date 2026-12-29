@@ -24,7 +24,7 @@ import { getModelVoiceKey, getVoiceHue } from "@/utils/voice";
 import type { Message } from "@/types";
 import type { AiParticipant } from "@/config/aiParticipants";
 
-export interface RoomSpeaker {
+interface RoomSpeaker {
   voiceKey: string;
   /** The roster entry, or null for a voice the roster doesn't know (@Chat). */
   ai: AiParticipant | null;
@@ -74,8 +74,15 @@ export const getRoomSpeakers = (
   };
 };
 
+// One hue per aura glow; fewer voices repeat
+const fillRoomHues = (hues: number[]): number[] =>
+  Array.from(
+    { length: ROOM_VOICE_COUNT },
+    (_, index) => hues[index % hues.length],
+  );
+
 /**
- * `count` hues from the distinct voices in the latest AI messages. Fewer
+ * ROOM_VOICE_COUNT hues from the distinct voices in the latest AI messages. Fewer
  * voices repeat so a one-model room glows in that model's colour alone; a
  * silent room falls back to the ambient hues. Sorted by hue rather than
  * recency so two models trading replies don't swap the aura's colours on
@@ -85,13 +92,12 @@ export const getRoomHues = (
   messages: Message[],
   aiParticipants: AiParticipant[],
   hueFor: (voiceKey: string) => number = getVoiceHue,
-  count = ROOM_VOICE_COUNT,
 ): number[] => {
   const heard = new Set<number>();
   const recent = messages.slice(-ROOM_VOICE_LOOKBACK).reverse();
 
   for (const message of recent) {
-    if (heard.size >= count) break;
+    if (heard.size >= ROOM_VOICE_COUNT) break;
     const voiceKey = getMessageVoiceKey(message, aiParticipants);
     if (voiceKey) heard.add(hueFor(voiceKey));
   }
@@ -100,10 +106,7 @@ export const getRoomHues = (
   const voices = (heard.size > 0 ? [...heard] : [...AMBIENT_ROOM_HUES]).sort(
     (a, b) => a - b,
   );
-  return Array.from(
-    { length: count },
-    (_, index) => voices[index % voices.length],
-  );
+  return fillRoomHues(voices);
 };
 
 /**
@@ -114,13 +117,11 @@ export const getRoomHues = (
 export const getPrivateRoomHues = (
   members: AiParticipant[],
   hueFor: (voiceKey: string) => number = getVoiceHue,
-  count = ROOM_VOICE_COUNT,
 ): number[] => {
   const hues = members
-    .slice(0, count)
+    .slice(0, ROOM_VOICE_COUNT)
     .map((ai) => hueFor(getModelVoiceKey(ai)));
-  if (hues.length === 0) return [];
-  return Array.from({ length: count }, (_, index) => hues[index % hues.length]);
+  return hues.length > 0 ? fillRoomHues(hues) : [];
 };
 
 /** Exposes room hues as --room-h1..n for the aura and composer CSS. */

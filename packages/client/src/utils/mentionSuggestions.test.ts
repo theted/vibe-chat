@@ -64,6 +64,15 @@ describe("applyMentionSuggestion", () => {
     ).toBe("@gpt-6-2-astra, and again @gpt-6-2-astra!");
   });
 
+  it("replaces a token followed by a curly possessive", () => {
+    expect(
+      applyMentionSuggestion("@claud’s take", {
+        token: "claud",
+        suggestion: "claude",
+      }),
+    ).toBe("@claude’s take");
+  });
+
   it("leaves longer tokens and emails alone", () => {
     const draft = "@gpt-6-2-astrx mail a@gpt-6-2-astr";
     expect(
