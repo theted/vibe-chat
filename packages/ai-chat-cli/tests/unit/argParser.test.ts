@@ -1,6 +1,7 @@
 import { describe, expect, it, spyOn } from "bun:test";
 import { DEFAULT_MAX_TURNS, MAX_TURNS_LIMIT } from "@/config/constants.js";
 import { parseArgs, parseTurnCount } from "@/utils/argParser.js";
+import type { ParsedArgs } from "@/types/cli.js";
 
 describe("parseTurnCount", () => {
   it.each([
@@ -69,5 +70,165 @@ describe("parseArgs", () => {
       conversationFile: "chat.json",
       additionalTurns: 5,
     });
+  });
+
+  it.each<[string, string[], Partial<ParsedArgs>]>([
+    [
+      "two providers and a topic",
+      ["openai", "anthropic", "Discuss the future of AI"],
+      {
+        command: "start",
+        participants: [
+          { provider: "openai", model: null },
+          { provider: "anthropic", model: null },
+        ],
+        topic: "Discuss the future of AI",
+        maxTurns: DEFAULT_MAX_TURNS,
+        singlePromptMode: false,
+      },
+    ],
+    [
+      "providers with models",
+      ["mistral:MISTRAL_SMALL", "grok:grok_4_7", "openai:GPT6_LUNA", "Love"],
+      {
+        participants: [
+          { provider: "mistral", model: "MISTRAL_SMALL" },
+          { provider: "grok", model: "GROK_4_7" },
+          { provider: "openai", model: "GPT6_LUNA" },
+        ],
+        topic: "Love",
+        singlePromptMode: true,
+      },
+    ],
+    [
+      "a turn count",
+      ["grok", "gemini", "Nature of consciousness?", "8"],
+      {
+        topic: "Nature of consciousness?",
+        maxTurns: 8,
+        singlePromptMode: false,
+      },
+    ],
+    [
+      "one provider",
+      ["gemini", "Hello"],
+      {
+        participants: [{ provider: "gemini", model: null }],
+        singlePromptMode: true,
+      },
+    ],
+    [
+      "a bare model name",
+      ["gpt4o", "anthropic", "Hello"],
+      {
+        participants: [
+          { provider: "openai", model: "GPT4O" },
+          { provider: "anthropic", model: null },
+        ],
+      },
+    ],
+    [
+      "provider aliases",
+      ["gemeni", "google", "Moonshot", "z", "z.ai:GLM", "Hello"],
+      {
+        participants: [
+          { provider: "gemini", model: null },
+          { provider: "gemini", model: null },
+          { provider: "kimi", model: null },
+          { provider: "zai", model: null },
+          { provider: "zai", model: "GLM" },
+        ],
+      },
+    ],
+    [
+      "a topic only",
+      ["Tabs or spaces?"],
+      {
+        participants: [
+          { provider: "openai", model: null },
+          { provider: "anthropic", model: null },
+        ],
+        topic: "Tabs or spaces?",
+        singlePromptMode: false,
+      },
+    ],
+    [
+      "providers only",
+      ["openai", "anthropic"],
+      { topic: "Discuss this topic in an interesting way." },
+    ],
+    [
+      "a lone number as the topic",
+      ["openai", "anthropic", "42"],
+      { topic: "42", maxTurns: DEFAULT_MAX_TURNS },
+    ],
+    [
+      "flags",
+      [
+        "--participant",
+        "openai:GPT4O",
+        "--participant",
+        "google",
+        "--topic",
+        "Tabs or spaces?",
+        "--maxTurns",
+        "4",
+        "--singlePromptMode",
+      ],
+      {
+        command: "start",
+        participants: [
+          { provider: "openai", model: "GPT4O" },
+          { provider: "gemini", model: null },
+        ],
+        topic: "Tabs or spaces?",
+        maxTurns: 4,
+        singlePromptMode: true,
+      },
+    ],
+    [
+      "flags without participants",
+      ["--topic", "Hello"],
+      {
+        participants: [
+          { provider: "openai", model: null },
+          { provider: "anthropic", model: null },
+        ],
+        singlePromptMode: false,
+      },
+    ],
+    [
+      "continue with everything left out",
+      ["continue", "chat.json"],
+      {
+        command: "continue",
+        conversationFile: "chat.json",
+        participants: [],
+        additionalTurns: DEFAULT_MAX_TURNS,
+      },
+    ],
+    [
+      "continue with other participants",
+      ["Continue", "chat.json", "openai:GPT4O", "google"],
+      {
+        command: "continue",
+        participants: [
+          { provider: "openai", model: "GPT4O" },
+          { provider: "gemini", model: null },
+        ],
+      },
+    ],
+  ])("parses %s", (_form, args, expected) => {
+    expect(parseArgs(args)).toMatchObject(expected);
+  });
+
+  it("prints usage without arguments", () => {
+    const log = spyOn(console, "log").mockImplementation(() => undefined);
+    expect(parseArgs([])).toBeNull();
+    const printed = log.mock.calls.flat().join("\n");
+    log.mockRestore();
+    expect(printed).toContain("Command formats:");
+    expect(printed).toContain("Supported providers and models:");
+    expect(printed).toContain("OPENAI_API_KEY (for OpenAI)");
   });
 });
