@@ -6,6 +6,8 @@ import Spinner from "./Spinner";
 import { HUMAN_VOICE_HUE } from "@/config/voices";
 import type { Participant } from "@/types";
 
+const HUMAN_HUES = [HUMAN_VOICE_HUE];
+
 interface UserParticipantsSectionProps {
   participants: Participant[];
   isUserTyping: (username: string) => boolean;
@@ -39,7 +41,7 @@ const UserParticipantsSection = ({
             </span>
             {isUserTyping(participant.username) && (
               <Spinner
-                hue={HUMAN_VOICE_HUE}
+                hues={HUMAN_HUES}
                 label={`${participant.username} is typing`}
               />
             )}

@@ -281,11 +281,11 @@
   .voice-bars {
     display: inline-flex;
     align-items: center;
-    gap: var(--bar-gap, 3px);
-    height: var(--bar-height, 14px);
+    gap: 2px;
+    height: 12px;
   }
   .voice-bars > span {
-    width: var(--bar-width, 3px);
+    width: 3px;
     height: 100%;
     border-radius: 999px;
     background: oklch(var(--voice-l) var(--voice-c) var(--voice-h));
