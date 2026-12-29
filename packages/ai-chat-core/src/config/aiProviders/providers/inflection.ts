@@ -1,7 +1,4 @@
-import {
-  DEFAULT_TEMPERATURE,
-  DEFAULT_MAX_TOKENS,
-} from "@/config/aiProviders/constants.js";
+import { model } from "@/config/aiProviders/model.js";
 import type { AIProvider } from "@/types/index.js";
 
 // Accessed via OpenRouter API: https://openrouter.ai/api/v1
@@ -9,16 +6,8 @@ import type { AIProvider } from "@/types/index.js";
 export const INFLECTION: AIProvider = {
   name: "Inflection AI",
   models: {
-    INFLECTION_3_PI: {
-      id: "inflection/inflection-3-pi",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
-    INFLECTION_3_PRODUCTIVITY: {
-      id: "inflection/inflection-3-productivity",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    INFLECTION_3_PI: model("inflection/inflection-3-pi"),
+    INFLECTION_3_PRODUCTIVITY: model("inflection/inflection-3-productivity"),
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
 };

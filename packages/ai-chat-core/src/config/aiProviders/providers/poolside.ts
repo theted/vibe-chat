@@ -1,7 +1,4 @@
-import {
-  DEFAULT_TEMPERATURE,
-  DEFAULT_MAX_TOKENS,
-} from "@/config/aiProviders/constants.js";
+import { model } from "@/config/aiProviders/model.js";
 import type { AIProvider } from "@/types/index.js";
 
 // Accessed via OpenRouter API: https://openrouter.ai/api/v1
@@ -9,11 +6,7 @@ import type { AIProvider } from "@/types/index.js";
 export const POOLSIDE: AIProvider = {
   name: "Poolside",
   models: {
-    LAGUNA_S_2_1: {
-      id: "poolside/laguna-s-2.1",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    LAGUNA_S_2_1: model("poolside/laguna-s-2.1"),
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
 };

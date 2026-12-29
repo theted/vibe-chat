@@ -1,9 +1,12 @@
 import {
-  DEFAULT_TEMPERATURE,
   GEMINI_3_TEMPERATURE,
   SHORT_RESPONSE_MAX_TOKENS,
 } from "@/config/aiProviders/constants.js";
+import { model } from "@/config/aiProviders/model.js";
 import type { AIProvider } from "@/types/index.js";
+
+const SHORT_REPLY = { maxTokens: SHORT_RESPONSE_MAX_TOKENS };
+const GEMINI_3 = { ...SHORT_REPLY, temperature: GEMINI_3_TEMPERATURE };
 
 export const GEMINI: AIProvider = {
   name: "Gemini",
@@ -13,114 +16,38 @@ export const GEMINI: AIProvider = {
   models: {
     // Gemini 4 Argon added 2026-10-14 as the provider default: Google's new
     // stable flagship, released 2026-10-13.
-    GEMINI_4_ARGON: {
-      id: "google/gemini-4-argon",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
+    GEMINI_4_ARGON: model("google/gemini-4-argon", GEMINI_3),
     // Gemini 4 Neon, Carbon and Hydrogen added 2026-11-23 from OpenRouter's catalog. Argon stays the default.
-    GEMINI_4_NEON: {
-      id: "google/gemini-4-neon",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
-    GEMINI_4_CARBON: {
-      id: "google/gemini-4-carbon",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
-    GEMINI_4_HYDROGEN: {
-      id: "google/gemini-4-hydrogen",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
+    GEMINI_4_NEON: model("google/gemini-4-neon", GEMINI_3),
+    GEMINI_4_CARBON: model("google/gemini-4-carbon", GEMINI_3),
+    GEMINI_4_HYDROGEN: model("google/gemini-4-hydrogen", GEMINI_3),
     // Gemini Helium added 2026-12-22: Hydrogen's successor, on OpenRouter since 2026-12-18.
     // Hydrogen is still served, so both stay.
-    GEMINI_HELIUM: {
-      id: "google/gemini-helium",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
-    GEMINI_3_8_FLASH: {
-      id: "google/gemini-3.8-flash",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
-    GEMINI_3_7_FLASH: {
-      id: "google/gemini-3.7-flash",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
-    GEMINI_3_6_FLASH: {
-      id: "google/gemini-3.6-flash",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
-    GEMINI_3_5_FLASH_LITE: {
-      id: "google/gemini-3.5-flash-lite",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
+    GEMINI_HELIUM: model("google/gemini-helium", GEMINI_3),
+    GEMINI_3_8_FLASH: model("google/gemini-3.8-flash", GEMINI_3),
+    GEMINI_3_7_FLASH: model("google/gemini-3.7-flash", GEMINI_3),
+    GEMINI_3_6_FLASH: model("google/gemini-3.6-flash", GEMINI_3),
+    GEMINI_3_5_FLASH_LITE: model("google/gemini-3.5-flash-lite", GEMINI_3),
     // Gemini 3.5 (Latest)
-    GEMINI_3_5_FLASH: {
-      id: "google/gemini-3.5-flash",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
+    GEMINI_3_5_FLASH: model("google/gemini-3.5-flash", GEMINI_3),
     // Gemini 3.1
-    GEMINI_3_1_PRO: {
-      id: "google/gemini-3.1-pro-preview",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
+    GEMINI_3_1_PRO: model("google/gemini-3.1-pro-preview", GEMINI_3),
     // Parked 2026-10-13: not on OpenRouter, so this keeps its direct-API id.
-    GEMINI_3_1_FLASH: {
-      id: "gemini-3.1-flash-preview",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: GEMINI_3_TEMPERATURE,
-    },
-    GEMINI_3_1_FLASH_LITE: {
-      // preview ID shut down — stable ID is GA
-      id: "google/gemini-3.1-flash-lite",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    GEMINI_3_1_FLASH: model("gemini-3.1-flash-preview", GEMINI_3),
+    // preview ID shut down — stable ID is GA
+    GEMINI_3_1_FLASH_LITE: model("google/gemini-3.1-flash-lite", SHORT_REPLY),
     // Gemini 2.5 (Production)
     // 2.5 Pro and 2.5 Flash participants parked 2026-12-17: OpenRouter no longer
     // serves them (404). 2.5 Flash Lite is still served.
-    GEMINI_2_5_PRO: {
-      id: "google/gemini-2.5-pro",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
-    GEMINI_2_5_FLASH: {
-      id: "google/gemini-2.5-flash",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
-    GEMINI_2_5_FLASH_LITE: {
-      id: "google/gemini-2.5-flash-lite",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    GEMINI_2_5_PRO: model("google/gemini-2.5-pro", SHORT_REPLY),
+    GEMINI_2_5_FLASH: model("google/gemini-2.5-flash", SHORT_REPLY),
+    GEMINI_2_5_FLASH_LITE: model("google/gemini-2.5-flash-lite", SHORT_REPLY),
     // Added 2026-10-13 from OpenRouter's catalog.
-    GEMMA_4_31B: {
-      id: "google/gemma-4-31b-it",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    GEMMA_4_31B: model("google/gemma-4-31b-it", SHORT_REPLY),
     // Added 2026-12-22: the mixture-of-experts sibling of Gemma 4 31B (3.8B active).
-    GEMMA_4_26B: {
-      id: "google/gemma-4-26b-a4b-it",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    GEMMA_4_26B: model("google/gemma-4-26b-a4b-it", SHORT_REPLY),
     // Added 2026-12-22 from OpenRouter's catalog.
-    GEMMA_3_27B: {
-      id: "google/gemma-3-27b-it",
-      maxTokens: SHORT_RESPONSE_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    GEMMA_3_27B: model("google/gemma-3-27b-it", SHORT_REPLY),
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
 };
