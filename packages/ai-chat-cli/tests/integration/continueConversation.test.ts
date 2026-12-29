@@ -205,7 +205,7 @@ describe("continue", () => {
 
   it("explains itself without a file", async () => {
     const { stderr, calls } = await sandbox.run(["continue"]);
-    expect(stderr).toContain("continue <conversation-file>");
+    expect(stderr).toContain("bun run cli continue <conversation-file>");
     expect(calls).toEqual([]);
   });
 });

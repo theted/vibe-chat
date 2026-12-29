@@ -144,7 +144,7 @@ const parseContinueArgs = (args: string[]): ContinueArgs | null => {
   const [conversationFile, ...others] = args;
   if (!conversationFile) {
     console.error(
-      "Usage: npm start continue <conversation-file> [provider[:MODEL] ...] [additionalTurns]",
+      "Usage: bun run cli continue <conversation-file> [provider[:MODEL] ...] [additionalTurns]",
     );
     return null;
   }
