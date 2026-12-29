@@ -1,16 +1,19 @@
 import { describe, expect, it } from "bun:test";
-import { getActiveParticipants } from "@ai-chat/ai-configs";
-import { correctNearMissMentions } from "@/utils/orchestrator/mentionUtils.js";
 import {
-  normalizeAlias,
+  getActiveParticipants,
+  normalizeAliasKey,
+  toMentionHandle,
+} from "@ai-chat/ai-configs";
+import {
+  correctNearMissMentions,
   parseMentions,
-  toMentionAlias,
-} from "@/utils/stringUtils.js";
+} from "@/utils/orchestrator/mentionUtils.js";
 
 // Issue #298: people write handles with dots (`@gpt-6.2-astra`) while the
 // registry's handle is hyphenated (`gpt-6-2-astra`). Routing compares
-// AIRegistry's normalizedAlias, built as normalizeAlias(toMentionAlias(alias)).
-const registryKey = (alias: string) => normalizeAlias(toMentionAlias(alias));
+// AIRegistry's normalizedAlias, built as normalizeAliasKey(toMentionHandle(alias)).
+const registryKey = (alias: string) =>
+  normalizeAliasKey(toMentionHandle(alias));
 
 describe("loose @mention routing", () => {
   it("routes dotted, hyphenated, upper-case and underscored spellings", () => {
@@ -33,7 +36,7 @@ describe("loose @mention routing", () => {
     for (const { alias } of getActiveParticipants()) {
       const expected = registryKey(alias);
       expect(parseMentions(`@${alias}`).normalized).toEqual([expected]);
-      expect(parseMentions(`@${toMentionAlias(alias)}`).normalized).toEqual([
+      expect(parseMentions(`@${toMentionHandle(alias)}`).normalized).toEqual([
         expected,
       ]);
     }

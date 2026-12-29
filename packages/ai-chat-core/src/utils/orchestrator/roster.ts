@@ -14,7 +14,7 @@ import {
 } from "./aiLookup.js";
 
 /** "Claude (@claude)" - the handle is what the model must write to mention. */
-export const describeParticipant = (ai: OrchestratorAIService) => {
+const describeParticipant = (ai: OrchestratorAIService) => {
   const name = getAIDisplayName(ai);
   const handle = getMentionTokenForAI(ai);
   return handle && handle !== name ? `${name} (@${handle})` : name;
