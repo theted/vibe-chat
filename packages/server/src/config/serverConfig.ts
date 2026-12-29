@@ -60,7 +60,6 @@ export const SOCKET_EVENT_WINDOW_MS = 10 * 1000;
 export const SOCKET_EVENT_LIMIT = 60;
 
 // Validation limits
-export const USERNAME_MAX_LENGTH = 50;
 // Room for a private group id: the owner's name plus MAX_PRIVATE_ROOM_AIS ids
 export const ROOM_ID_MAX_LENGTH = 2048;
 

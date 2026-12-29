@@ -2,6 +2,7 @@
  * Tidying a raw model reply before it is posted.
  */
 
+import { getUsernameHandles } from "@ai-chat/ai-configs";
 import type { ContextMessage } from "@/types/orchestrator.js";
 import {
   findAIByNormalizedAlias,
@@ -29,7 +30,7 @@ const getKnownHandles = (
   const aiHandles = [...aiServices.values()].map(getMentionTokenForAI);
   const people = context
     .filter((message) => message.senderType === "user")
-    .map((message) => message.sender);
+    .flatMap(({ sender }) => (sender ? getUsernameHandles(sender) : []));
   return [...new Set([...aiHandles, ...people])].filter(
     (handle): handle is string => Boolean(handle),
   );

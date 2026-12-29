@@ -100,6 +100,9 @@ so one room's history never reaches another room's prompts.
   `packages/server/src/controllers/socketValidation.ts`, which also rejects
   malformed and reserved room ids). Usernames are not authenticated, so this
   stops accidents and casual snooping, not someone joining under that name.
+- **Usernames** may hold letters of any language, digits, `-`, `_` and single
+  spaces. The rule and the normalizing live in
+  `packages/ai-configs/src/usernames.ts`, used by the login form and the server.
 - Guests who have not joined see the main room only, through the preview
   room; nothing from a private room is sent there (`roomAudience.ts`).
 

@@ -10,6 +10,7 @@ import {
   DEFAULT_ROOM_ID,
   JOIN_REFUSED_FOR_NOW,
   SOCKET_EVENTS,
+  normalizeUsername,
 } from "@ai-chat/ai-configs";
 import {
   AUTH_LOADING_TIMEOUT_MS,
@@ -156,7 +157,7 @@ export const useChatSession = ({
    * ROOM_JOINED, so the auto-join effect above doesn't send a second.
    */
   const logIn = useCallback(() => {
-    const name = store.getState().username.trim();
+    const name = normalizeUsername(store.getState().username);
     if (!name) return;
     // The name as the server will take it: the user's own messages are told
     // by their sender, and " ada " never matched "ada"

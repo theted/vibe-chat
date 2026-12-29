@@ -107,7 +107,7 @@ export const describeScopeProblem = ({
 
   const isSingle = unavailableAiIds.length === 1;
   if (privateAiIds.length === 0) {
-    const subject = isSingle ? "That model is" : "None of those models are";
+    const subject = isSingle ? "That model isn't" : "None of those models are";
     return `${subject} available right now, so this room behaves like the main room.`;
   }
   return `${unavailableAiIds.join(", ")} ${isSingle ? "isn't" : "aren't"} available right now, so ${

@@ -49,6 +49,13 @@ describe("getDraftMentionSuggestions", () => {
     ).toEqual([]);
   });
 
+  it("doesn't take a person's first name for a near miss", () => {
+    const withPerson = getMentionHandles(AIS, ["GPT6Astra Fan"]);
+    expect(getDraftMentionSuggestions("@GPT6Astra Fan hi", withPerson)).toEqual(
+      [],
+    );
+  });
+
   it("waits until the mention being typed is finished", () => {
     expect(getDraftMentionSuggestions("hi @gpt-6-2-astr", handles)).toEqual([]);
   });

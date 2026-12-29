@@ -12,6 +12,10 @@ export const formatUptime = (seconds: number): string => {
 export const formatTime = (timestamp: number): string =>
   new Date(timestamp).toLocaleTimeString();
 
+/** First letter of a name, whole even when it takes two code units. */
+export const getInitial = (name: string): string =>
+  ([...name][0] ?? "").toUpperCase();
+
 /** Compact HH:MM stamp used next to chat messages (locale-stable). */
 export const formatMessageTime = (timestamp: number): string =>
   new Date(timestamp).toLocaleTimeString("en-US", {
