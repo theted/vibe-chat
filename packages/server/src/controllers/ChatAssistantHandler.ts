@@ -13,7 +13,6 @@ import {
   CHAT_ASSISTANT_AI_COOLDOWN_MS,
   CHAT_ASSISTANT_BUSY_NOTICE,
   CHAT_ASSISTANT_ISSUE_CONTEXT_MESSAGES,
-  CHAT_ASSISTANT_MESSAGE_PRIORITY,
 } from "@/config/serverConfig.js";
 import { describeError } from "@/utils/socketErrors.js";
 import { buildHandoffText } from "./unansweredHandoff.js";
@@ -263,7 +262,6 @@ export class ChatAssistantHandler {
       ...this.metadata,
       senderType: "ai",
       roomId,
-      priority: CHAT_ASSISTANT_MESSAGE_PRIORITY,
       isInternalResponder: true,
       suppressAIResponses: true,
       replyToSender: null,

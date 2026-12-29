@@ -4,7 +4,6 @@ import { SOCKET_EVENTS, type UserMessageAck } from "@ai-chat/ai-configs";
 import { getClientIp } from "@/utils/httpUtils.js";
 import { toRateLimitKey } from "@/utils/rateLimitKey.js";
 import type { ChatMessage, ConnectedUser } from "@/types.js";
-import { USER_MESSAGE_PRIORITY } from "@/config/serverConfig.js";
 import { getRateLimitError, isRateLimitExempt } from "./rateLimitMessages.js";
 import { withJoinedUser } from "./socketGuards.js";
 import type { SocketHandlerContext } from "./socketHandlerContext.js";
@@ -130,7 +129,6 @@ const postToRoom = async (
     content,
     senderType: "user",
     roomId,
-    priority: USER_MESSAGE_PRIORITY,
     // @Chat takes this one, so the room's AIs don't
     suppressAIResponses: isForAssistant,
     // The server snapshots the quoted message itself, from the sender's room
@@ -140,7 +138,7 @@ const postToRoom = async (
       : null),
   };
 
-  metricsService.recordUserMessage(roomId, username, message);
+  metricsService.recordUserMessage();
   chatOrchestrator.addMessage(message);
   answer({ ok: true });
   io.to(roomId).emit(SOCKET_EVENTS.USER_TYPING_STOP, { username, roomId });

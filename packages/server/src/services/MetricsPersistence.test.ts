@@ -177,7 +177,7 @@ describe("MetricsService persistence", () => {
     await client.set(KEYS.errorLogs, "[{");
     const metrics = await start(client);
 
-    metrics.recordUserMessage("default", "Ada", {});
+    metrics.recordUserMessage();
     await metrics.flushPersistence();
 
     expect(read(KEYS.metrics)).toMatchObject({ totalUserMessages: 501 });
@@ -194,7 +194,7 @@ describe("MetricsService persistence", () => {
     };
     const metrics = await start(client);
 
-    metrics.recordUserMessage("default", "Ada", {});
+    metrics.recordUserMessage();
     await metrics.flushPersistence();
 
     expect(read(KEYS.metrics)).toEqual({ totalUserMessages: 500 });

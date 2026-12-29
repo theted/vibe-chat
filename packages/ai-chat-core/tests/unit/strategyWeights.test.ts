@@ -26,8 +26,7 @@ const strategyFor = (roll: number, aiMessages = 1) => {
     self,
     context,
     false,
-    () => null,
-    () => null,
+    new Map(),
   );
   random.mockRestore();
   return type;
@@ -70,8 +69,7 @@ describe("determineInteractionStrategy weights", () => {
       self,
       [{ ...aiMessage(0), mentionsNormalized: ["a"] }],
       false,
-      () => null,
-      () => null,
+      new Map(),
     );
     random.mockRestore();
 
@@ -84,13 +82,12 @@ describe("determineInteractionStrategy weights", () => {
     const random = spyOn(Math, "random").mockImplementation(
       () => rolls.shift() ?? 1,
     );
-    const speaker = { id: "B", alias: "bee" };
+    const speaker = { id: "B", name: "B", alias: "bee", isActive: true };
     const decision = determineInteractionStrategy(
       self,
       [aiMessage(0)],
       false,
-      () => speaker,
-      (ai) => ai.alias,
+      new Map([["B", speaker]]),
     );
     const rollCount = random.mock.calls.length;
     random.mockRestore();

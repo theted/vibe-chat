@@ -80,18 +80,12 @@ export class MetricsService {
     }
   }
 
-  // The store aggregates globally; the identifiers stay in the signature so
-  // call sites read clearly and a per-room breakdown has them to hand.
-  recordAIMessage(_roomId: string, _aiId: string, _message: unknown): void {
+  recordAIMessage(): void {
     this.store.recordAIMessage();
     this.commit();
   }
 
-  recordUserMessage(
-    _roomId: string,
-    _username: string,
-    _message: unknown,
-  ): void {
+  recordUserMessage(): void {
     this.store.recordUserMessage();
     this.commit();
   }

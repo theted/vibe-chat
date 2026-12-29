@@ -4,10 +4,7 @@ import type {
   InteractionStrategyDecision,
   UserMentionTarget,
 } from "@/types/orchestrator.js";
-import {
-  findAIFromContextMessage,
-  getMentionTokenForAI,
-} from "@/utils/orchestrator/aiLookup.js";
+import {} from "@/utils/orchestrator/aiLookup.js";
 import { determineInteractionStrategy } from "@/utils/orchestrator/interactionStrategy.js";
 import { limitMentionsInResponse } from "@/utils/orchestrator/mentionUtils.js";
 import { buildTurnInstruction } from "@/utils/orchestrator/turnInstruction.js";
@@ -38,8 +35,7 @@ describe("user mention behavior", () => {
       aiService,
       context,
       true,
-      (message) => findAIFromContextMessage(new Map(), message),
-      getMentionTokenForAI,
+      new Map(),
     );
 
     expect(strategy.shouldMention).toBe(true);

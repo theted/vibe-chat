@@ -4,10 +4,7 @@
 
 import { describe, expect, it } from "bun:test";
 import type { ContextMessage } from "@/types/orchestrator.js";
-import {
-  findAIFromContextMessage,
-  getMentionTokenForAI,
-} from "@/utils/orchestrator/aiLookup.js";
+import {} from "@/utils/orchestrator/aiLookup.js";
 import { determineInteractionStrategy } from "@/utils/orchestrator/interactionStrategy.js";
 import { limitMentionsInResponse } from "@/utils/orchestrator/mentionUtils.js";
 import {
@@ -197,14 +194,7 @@ describe("replying to the right speaker", () => {
     context: ContextMessage[],
     replyTarget: ContextMessage,
   ) =>
-    determineInteractionStrategy(
-      ai,
-      context,
-      false,
-      (message) => findAIFromContextMessage(aiServices, message),
-      (target) => getMentionTokenForAI(target),
-      replyTarget,
-    );
+    determineInteractionStrategy(ai, context, false, aiServices, replyTarget);
 
   it("aims the reply at the scheduled message, not whoever spoke last", () => {
     const question = fromPerson("Claude, is Rust worth it?");

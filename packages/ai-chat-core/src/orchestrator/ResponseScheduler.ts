@@ -269,7 +269,6 @@ export class ResponseScheduler {
       eligibleAIs,
       Math.min(min, budget),
       Math.min(max, budget),
-      eligibleAIs,
     );
 
     this.enqueueReplies(responders, budget, {
@@ -390,7 +389,6 @@ export class ResponseScheduler {
       eligibleAIs,
       1,
       1,
-      eligibleAIs,
     );
     if (!reopenerAiId) return;
 

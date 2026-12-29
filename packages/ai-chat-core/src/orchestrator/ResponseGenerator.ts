@@ -16,11 +16,7 @@ import type {
   InteractionStrategyDecision,
 } from "@/types/orchestrator.js";
 import { CONTEXT_LIMITS, FADE_OUT } from "./constants.js";
-import {
-  findAIFromContextMessage,
-  getMentionTokenForAI,
-  type OrchestratorAIService,
-} from "@/utils/orchestrator/aiLookup.js";
+import { type OrchestratorAIService } from "@/utils/orchestrator/aiLookup.js";
 import {
   buildAIMessage,
   getSpeakerName,
@@ -265,13 +261,11 @@ export class ResponseGenerator {
 
   private chooseStrategy(turn: Turn): InteractionStrategyDecision {
     const { aiService, context, isUserResponse, replyTarget, roomId } = turn;
-    const aiServices = this.deps.registry.services;
     const strategy = determineInteractionStrategy(
       aiService,
       context,
       isUserResponse,
-      (message) => findAIFromContextMessage(aiServices, message),
-      (ai) => getMentionTokenForAI(ai),
+      this.deps.registry.services,
       replyTarget,
     );
     return scopeStrategy(strategy, {

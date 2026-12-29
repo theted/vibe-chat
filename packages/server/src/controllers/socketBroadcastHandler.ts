@@ -33,11 +33,7 @@ export const handleBroadcastMessage = async (
   }
 
   if (message.senderType !== "ai") return;
-  metricsService.recordAIMessage(
-    roomId,
-    message.aiId || message.sender,
-    message,
-  );
+  metricsService.recordAIMessage();
 
   // @Chat's own messages: one that says "@Chat" is not a question to itself
   if (message.isInternalResponder) return;

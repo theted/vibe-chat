@@ -17,18 +17,14 @@ import type {
   InteractionStrategyDecision,
   MentionTarget,
 } from "@/types/orchestrator.js";
-import type { OrchestratorAIService } from "@/utils/orchestrator/aiLookup.js";
+import {
+  findAIFromContextMessage,
+  getMentionTokenForAI,
+  type OrchestratorAIService,
+} from "@/utils/orchestrator/aiLookup.js";
 import { pickWeighted } from "@/utils/orchestrator/random.js";
 
 type StrategyOption = Pick<InteractionStrategyDecision, "type" | "weight">;
-
-type FindAIFromContextMessage = (
-  message: ContextMessage,
-) => OrchestratorAIService | null | undefined;
-
-type GetMentionTokenForAI = (
-  ai: OrchestratorAIService,
-) => string | null | undefined;
 
 const DIRECT_RESPONSE: StrategyOption = {
   type: "direct",
@@ -120,8 +116,7 @@ export const determineInteractionStrategy = (
   aiService: OrchestratorAIService,
   context: ContextMessage[],
   isUserResponse: boolean,
-  findAIFromContextMessage: FindAIFromContextMessage,
-  getMentionTokenForAI: GetMentionTokenForAI,
+  aiServices: Map<string, OrchestratorAIService>,
   replyTarget?: ContextMessage | null,
 ): InteractionStrategyDecision => {
   const recentMessages = context.slice(
@@ -153,7 +148,7 @@ export const determineInteractionStrategy = (
     // Not when that AI asked us: the reply already reaches it, and a mention
     // back would summon it again and start a two-AI ping-pong. Terse replies
     // read as quick reactions, so they skip the optional mention too.
-    const speaker = findAIFromContextMessage(answered);
+    const speaker = findAIFromContextMessage(aiServices, answered);
     if (
       speaker &&
       speaker.id !== aiService.id &&

@@ -14,14 +14,14 @@ import { sampleWeighted } from "@/utils/orchestrator/random.js";
 
 type AIServiceMap = Map<string, OrchestratorAIService>;
 
+/** Draw between min and max responders from the candidates. */
 export const selectRespondingAIs = (
   aiServices: AIServiceMap,
-  activeAIs: string[],
-  minResponders = 1,
-  maxResponders = 3,
-  candidateList: string[] | null = null,
+  candidates: string[],
+  minResponders: number,
+  maxResponders: number,
 ) => {
-  const availableAIs = (candidateList ?? activeAIs).filter(
+  const availableAIs = candidates.filter(
     (aiId) => aiServices.get(aiId)?.isActive,
   );
 
