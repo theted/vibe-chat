@@ -51,12 +51,11 @@ Done 2026-12-03: `FavoritesView`, `FavoriteSnippetCard`, `StarIcon` and
 `useFavorites` had no route or entry point and were deleted
 (`GlassPlayground` had gone earlier).
 
-## 8. Same name can join twice
+## 8. Done: same name listed twice
 
-The server lets one username join several times (e.g. two tabs), so the
-People list shows duplicates and React warns about duplicate keys
-(`UserParticipantsSection` keys by username). Dedupe per name server-side, or
-key the list by socket/participant id.
+Done 2026-12-27: the server lists people, not sockets (`roomSnapshot.ts`), and
+says someone left only when their last tab closes. The client's join event
+also skips a name it already lists.
 
 ## 9. Voice colours, if 6-8 isn't enough
 
