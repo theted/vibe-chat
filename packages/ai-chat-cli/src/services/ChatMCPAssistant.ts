@@ -12,13 +12,14 @@ import type { ConversationEntry, InternalResponder } from "@/types/cli.js";
 import { getErrorMessage } from "@/utils/errors.js";
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
-const ANSWER_SCRIPT = path.resolve(
-  MODULE_DIR,
-  "../dist/scripts/run-mcp-chat.js",
-);
-const ANSWER_TIMEOUT_MS = 15_000;
-/** A mention; the rest of the message is the question. */
-const MENTION_REGEX = /@Chat\b[\s,:-]*([\s\S]*)/i;
+const ANSWER_SCRIPT = path.resolve(MODULE_DIR, "../../scripts/run-mcp-chat.ts");
+// @Chat is an agent that may search several times before it answers
+const ANSWER_TIMEOUT_MS = 120_000;
+/**
+ * A mention; the rest of the message is the question. Not inside another
+ * token: "bob@chat.io" is an address.
+ */
+const MENTION_REGEX = /(?<![\w@.])@Chat\b[\s,:-]*([\s\S]*)/i;
 
 const runScript = promisify(execFile);
 
@@ -26,13 +27,18 @@ const askChat = async (question: string): Promise<string> => {
   try {
     const { stdout } = await runScript(
       process.execPath,
-      [ANSWER_SCRIPT, "--question", question],
+      // "=" because a question may start with a dash
+      [ANSWER_SCRIPT, `--question=${question}`],
       { cwd: path.dirname(ANSWER_SCRIPT), timeout: ANSWER_TIMEOUT_MS },
     );
     return stdout.trim();
   } catch (error) {
-    // The script explains itself on stderr; Node's message is the command line
-    const { stderr } = error as { stderr?: string };
+    // Node's own message is the whole command line; the script explains itself
+    // on stderr
+    const { killed, stderr } = error as { killed?: boolean; stderr?: string };
+    if (killed) {
+      throw new Error(`no answer within ${ANSWER_TIMEOUT_MS / 1000} s`);
+    }
     throw stderr?.trim() ? new Error(stderr.trim()) : error;
   }
 };

@@ -153,6 +153,38 @@ describe("a conversation between two models", () => {
     expect(calls.length).toBeLessThan(50);
   });
 
+  it("hands a message that mentions @Chat to the assistant script", async () => {
+    // Nothing listens on this port, so the script stops before any paid call
+    const env = {
+      CHROMA_URL: "http://127.0.0.1:1",
+      ANTHROPIC_API_KEY: "fake",
+      OPENAI_API_KEY: "fake",
+    };
+    const { stdout, calls, saved } = await sandbox.run(
+      [...PAIR, "@Chat, where are the prompts?", "1"],
+      { env },
+    );
+    expect(stdout).toContain(
+      "[Chat]: @Chat: I could not retrieve code details right now (MCP embedding lookup failed: could not reach Chroma",
+    );
+    expect(calls[0].messages).toHaveLength(3);
+    expect(saved[0].messages.map(({ from }) => from)).toEqual([
+      "User",
+      "Chat",
+      GPT_4O,
+    ]);
+  });
+
+  it("doesn't take an e-mail address for a mention", async () => {
+    const { stdout, stderr } = await sandbox.run([
+      ...PAIR,
+      "Mail bob@chat.io about it",
+      "1",
+    ]);
+    expect(stdout).not.toContain("[Chat]");
+    expect(stderr).toBe("");
+  });
+
   it("points at the .env file when an API key is missing", async () => {
     const { stdout, stderr, calls } = await sandbox.run([...PAIR, "Hi"], {
       env: { FAKE_AI_MISSING_KEY: "ANTHROPIC_API_KEY" },
