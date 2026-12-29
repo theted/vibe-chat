@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ChatAssistantService } from "./ChatAssistantService";
+import { ChatAssistantService } from "./ChatAssistantService.js";
 
 describe("ChatAssistantService.extractQuestion", () => {
   const service = new ChatAssistantService();

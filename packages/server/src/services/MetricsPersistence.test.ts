@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import type { Server } from "socket.io";
 
+import { stub } from "@/controllers/socketTestUtils.js";
+
 import { MetricsService } from "./MetricsService.js";
 import type { RedisClient } from "./RedisClient.js";
 
@@ -10,9 +12,9 @@ const KEYS = {
   history: "metrics-service:history",
   providerStats: "metrics-service:provider-stats",
   errorLogs: "metrics-service:error-logs",
-};
+} as const;
 
-const io = { to: () => ({ emit: () => undefined }) } as Partial<Server>;
+const io = stub<Server>({ to: () => ({ emit: () => undefined }) });
 
 const makeRedis = (initial: Record<string, unknown>) => {
   const values = new Map(

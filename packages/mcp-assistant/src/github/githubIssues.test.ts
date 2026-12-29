@@ -11,7 +11,7 @@ describe("GitHubIssuesClient", () => {
   });
 
   test("searches only its own repo, whatever the query says", async () => {
-    const fetchFn = mock(async () => respond(200, { items: [] }));
+    const fetchFn = mock(async (_url: string) => respond(200, { items: [] }));
     const client = new GitHubIssuesClient(
       "t",
       "theted/vibe-chat",

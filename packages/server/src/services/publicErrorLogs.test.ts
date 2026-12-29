@@ -1,9 +1,10 @@
 import { describe, expect, it } from "bun:test";
 
+import type { ProviderErrorKind } from "@/types.js";
 import { classifyProviderError, toPublicErrorLog } from "./publicErrorLogs.js";
 
 describe("classifyProviderError", () => {
-  it.each([
+  it.each<[string, ProviderErrorKind]>([
     ["Request timed out after 150000ms", "timeout"],
     ["This operation was aborted", "timeout"],
     ["402 Payment Required: insufficient credits", "billing"],
