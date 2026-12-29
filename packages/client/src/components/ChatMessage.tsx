@@ -4,7 +4,7 @@
  * (Body markdown and AI metadata are extracted.)
  */
 
-import { memo, useCallback, useMemo } from "react";
+import { memo } from "react";
 import { formatMessageTime } from "@/utils/formatters";
 import { messageElementId } from "@/utils/messageAnchor";
 import { getMessageVoiceKey } from "@/utils/messageSender";
@@ -15,6 +15,7 @@ import Icon from "./Icon";
 import MessageAvatar from "./MessageAvatar";
 import MessageMarkdown from "./MessageMarkdown";
 import ReplyQuote from "./ReplyQuote";
+import SystemMessage from "./SystemMessage";
 import type { ChatMessageProps } from "@/types";
 
 // Shown on hover, and on touch once a tap focuses the row; it ignores taps
@@ -43,34 +44,16 @@ const ChatMessage = ({
     aiParticipants,
   );
   const isAI = message.senderType === "ai";
-
   const voice = useVoiceStyle(voiceKey);
-  const quotedVoiceKey = useMemo(
-    () =>
-      quotedMessage ? getMessageVoiceKey(quotedMessage, aiParticipants) : null,
-    [quotedMessage, aiParticipants],
-  );
-  const handleReply = useCallback(() => onReply?.(message), [onReply, message]);
-  const handleJumpToQuote = useMemo(
-    () =>
-      quotedMessage && onJumpToMessage
-        ? () => onJumpToMessage(quotedMessage.id)
-        : undefined,
-    [quotedMessage, onJumpToMessage],
-  );
 
   if (message.senderType === "system") {
-    return (
-      <div className="flex items-center gap-3 px-4 py-5 sm:px-6 animate-fade-in">
-        <span className="h-px flex-1 bg-line" aria-hidden="true" />
-        <span className="max-w-[60ch] text-center font-display text-[13px] font-medium text-muted">
-          {message.content}
-        </span>
-        <span className="h-px flex-1 bg-line" aria-hidden="true" />
-      </div>
-    );
+    return <SystemMessage content={message.content} />;
   }
 
+  const jumpToQuote =
+    quotedMessage && onJumpToMessage
+      ? () => onJumpToMessage(quotedMessage.id)
+      : undefined;
   const time = formatMessageTime(message.timestamp);
   const body = (
     <div className={BODY_CLASSES}>
@@ -104,7 +87,7 @@ const ChatMessage = ({
           <button
             type="button"
             className={REPLY_BUTTON_CLASSES}
-            onClick={handleReply}
+            onClick={() => onReply(message)}
             aria-label={`Reply to ${senderName}`}
             title="Reply"
           >
@@ -142,8 +125,11 @@ const ChatMessage = ({
               quotedMessage={quotedMessage}
               fallbackSender={message.replyToSender}
               fallbackExcerpt={message.replyToExcerpt}
-              voiceKey={quotedVoiceKey}
-              onJump={handleJumpToQuote}
+              voiceKey={
+                quotedMessage &&
+                getMessageVoiceKey(quotedMessage, aiParticipants)
+              }
+              onJump={jumpToQuote}
             />
           )}
 

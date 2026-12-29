@@ -4,7 +4,6 @@
  * for the reader. Clicking goes to the first one, so it reads in order.
  */
 
-import { useMemo } from "react";
 import { useVoiceStyle } from "@/context/VoiceContext";
 import { useAIMetadata } from "@/hooks/useAIMetadata";
 import { isAddressedTo } from "@/utils/addressed";
@@ -56,18 +55,14 @@ const NewMessagesPill = ({
       ?.scrollIntoView({ block: "start" });
 
   // One face per sender, the latest talkers first
-  const speakers = useMemo(
-    () => [
-      ...new Map(
-        [...unread].reverse().map((message) => [message.sender, message]),
-      ).values(),
-    ],
-    [unread],
-  );
-  const forReader = useMemo(
-    () => unread.filter((message) => isAddressedTo(message, username)).length,
-    [unread, username],
-  );
+  const speakers = [
+    ...new Map(
+      [...unread].reverse().map((message) => [message.sender, message]),
+    ).values(),
+  ];
+  const forReader = unread.filter((message) =>
+    isAddressedTo(message, username),
+  ).length;
 
   return (
     <button type="button" className="new-pill" onClick={jumpToFirst}>

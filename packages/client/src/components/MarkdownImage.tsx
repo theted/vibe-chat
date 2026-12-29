@@ -5,6 +5,7 @@
 
 import { useContext } from "react";
 import { InLinkContext } from "@/context/MarkdownContext";
+import MarkdownLink from "./MarkdownLink";
 
 interface MarkdownImageProps {
   src?: string;
@@ -15,16 +16,7 @@ const MarkdownImage = ({ src, alt }: MarkdownImageProps) => {
   const isInLink = useContext(InLinkContext);
   const label = `Image: ${alt || src || "no address"}`;
   if (isInLink || !src) return <span>{label}</span>;
-  return (
-    <a
-      href={src}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="markdown-link"
-    >
-      {label}
-    </a>
-  );
+  return <MarkdownLink href={src}>{label}</MarkdownLink>;
 };
 
 export default MarkdownImage;
