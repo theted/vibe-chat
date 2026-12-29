@@ -32,11 +32,6 @@ class FakeAIService implements IAIService {
   async initialize(
     ...[options]: Parameters<IAIService["initialize"]>
   ): Promise<void> {
-    if (process.env.FAKE_AI_MISSING_KEY === this.config.provider.apiKeyEnvVar) {
-      throw new Error(
-        `Failed to initialize ${this.name}: ${this.config.provider.apiKeyEnvVar} environment variable is not set`,
-      );
-    }
     if (options?.validateOnInit !== false) {
       throw new Error("The CLI must not pay for a health check");
     }
@@ -63,7 +58,9 @@ class FakeAIService implements IAIService {
   }
 
   isConfigured(): boolean {
-    return true;
+    return (
+      process.env.FAKE_AI_MISSING_KEY !== this.config.provider.apiKeyEnvVar
+    );
   }
 
   getName(): string {

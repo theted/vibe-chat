@@ -87,6 +87,10 @@ const resolveParticipant = async (
   const service = AIServiceFactory.createService({ provider, model });
   // Reads the API key; validating would cost a model call
   await service.initialize({ validateOnInit: false });
+  // Not every service checks its key by itself
+  if (!service.isConfigured()) {
+    throw new Error(`${provider.apiKeyEnvVar} environment variable is not set`);
+  }
   const name = `${service.getName()} (${service.getModel()})`;
   return { providerKey, provider, modelKey, model, service, name };
 };
