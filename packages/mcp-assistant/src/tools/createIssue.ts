@@ -20,6 +20,7 @@ import {
 import {
   describeLimit,
   type IssueToolContext,
+  oneAtATime,
   PRIVATE_ROOM_REFUSAL,
 } from "./issueToolContext.js";
 
@@ -101,7 +102,7 @@ export const createIssueTool = ({
   filed,
 }: IssueToolContext): AgentTool => ({
   definition,
-  run: async (input) => {
+  run: oneAtATime(async (input) => {
     if (!origin) return fail(PRIVATE_ROOM_REFUSAL);
     if (filed.length >= MAX_ISSUES_PER_QUESTION) {
       return fail(
@@ -128,5 +129,5 @@ export const createIssueTool = ({
     return succeed(
       `Filed #${issue.number}: ${issue.url}. Share this link in your reply.`,
     );
-  },
+  }),
 });

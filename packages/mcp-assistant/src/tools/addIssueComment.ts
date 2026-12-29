@@ -15,6 +15,7 @@ import {
 import {
   describeLimit,
   type IssueToolContext,
+  oneAtATime,
   PRIVATE_ROOM_REFUSAL,
 } from "./issueToolContext.js";
 
@@ -64,7 +65,7 @@ export const addIssueCommentTool = ({
   commented,
 }: IssueToolContext): AgentTool => ({
   definition,
-  run: async (input) => {
+  run: oneAtATime(async (input) => {
     if (!origin) return fail(PRIVATE_ROOM_REFUSAL);
     if (commented.length >= MAX_COMMENTS_PER_QUESTION) {
       return fail(
@@ -95,5 +96,5 @@ export const addIssueCommentTool = ({
     return succeed(
       `Commented on #${issueNumber}: ${posted.url}. Share this link in your reply.`,
     );
-  },
+  }),
 });

@@ -12,6 +12,7 @@ import type {
 } from "../github/githubIssues.js";
 import type { IssueOrigin } from "../github/issueFormat.js";
 import type { IssueLimiter } from "../github/issueLimiter.js";
+import type { AgentTool } from "./agentTool.js";
 
 /** Lives as long as the server: the limits are shared across rooms. */
 export type IssueServices = {
@@ -46,4 +47,19 @@ export const describeLimit = (
   const minutes = Math.ceil(block.retryAfterMs / MINUTE_MS);
   const hours = block.limit.windowMs / MINUTE_MS / 60;
   return `The ${what} limit is reached (${block.limit.maxCount} per ${hours} h). Don't retry: tell the room it's paused for about ${minutes} minutes.`;
+};
+
+/**
+ * Makes parallel calls to a tool take turns. The agent runs one round's calls
+ * concurrently, so without this two calls would both pass the per-question
+ * cap before either has recorded what it posted.
+ */
+export const oneAtATime = (run: AgentTool["run"]): AgentTool["run"] => {
+  let previous: Promise<unknown> = Promise.resolve();
+  return (input) => {
+    const turn = previous.then(() => run(input));
+    // The caller handles a failed turn; here it only lets the next one start
+    previous = turn.catch(() => undefined);
+    return turn;
+  };
 };

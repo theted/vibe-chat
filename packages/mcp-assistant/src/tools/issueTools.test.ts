@@ -102,6 +102,39 @@ describe("create_github_issue", () => {
     expect(created).toHaveLength(1);
   });
 
+  test("files one issue even when the model asks for two in parallel", async () => {
+    const { context, created } = makeContext();
+    const tool = createIssueTool(context);
+
+    const [first, second] = await Promise.all([
+      tool.run(input),
+      tool.run(input),
+    ]);
+
+    expect(first.isError).toBe(false);
+    expect(second.content).toContain("already filed #42");
+    expect(created).toHaveLength(1);
+  });
+
+  test("a failed filing doesn't block the next one", async () => {
+    const { context, created } = makeContext();
+    const { create } = context.client;
+    context.client.create = async () => {
+      context.client.create = create;
+      throw new Error("GitHub is down");
+    };
+    const tool = createIssueTool(context);
+
+    const [first, second] = await Promise.allSettled([
+      tool.run(input),
+      tool.run(input),
+    ]);
+
+    expect(first.status).toBe("rejected");
+    expect(second.status).toBe("fulfilled");
+    expect(created).toHaveLength(1);
+  });
+
   test("refuses in private rooms", async () => {
     const { context, created } = makeContext({ origin: null });
     const result = await runCreateIssue(input, context);
@@ -168,6 +201,19 @@ describe("add_github_issue_comment", () => {
     const result = await runAddIssueComment(commentInput, context);
     expect(result.isError).toBe(true);
     expect(comments).toHaveLength(0);
+  });
+
+  test("comments once even when the model asks for two in parallel", async () => {
+    const { context, comments } = makeContext();
+    const tool = addIssueCommentTool(context);
+
+    const [, second] = await Promise.all([
+      tool.run(commentInput),
+      tool.run(commentInput),
+    ]);
+
+    expect(second.content).toContain("already commented on #42");
+    expect(comments).toHaveLength(1);
   });
 
   test("has its own limit, apart from filing", async () => {
