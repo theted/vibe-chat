@@ -3,10 +3,12 @@
  * right on screens too narrow for the sidebar.
  */
 
+import { useRef } from "react";
 import ParticipantsList, {
   type ParticipantsListProps,
 } from "./ParticipantsList";
 import { MODAL_BACKDROP_CLASSES } from "@/constants/modalStyles";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import type { AiParticipant } from "@ai-chat/ai-configs";
 
 interface ParticipantsDrawerProps extends Omit<
@@ -25,6 +27,9 @@ const ParticipantsDrawer = ({
   onAISelect,
   ...listProps
 }: ParticipantsDrawerProps) => {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(panelRef, isOpen && isVisible);
+
   if (!isVisible) return null;
 
   // Picking a model opens a private chat or changes its cast, which the user
@@ -46,10 +51,12 @@ const ParticipantsDrawer = ({
         aria-hidden="true"
       />
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="People and models in the room"
-        className={`absolute inset-y-0 right-0 w-[min(20rem,85vw)] border-l border-line shadow-2xl shadow-black/40 transition-transform duration-200 ease-out animate-slide-in-right ${
+        className={`outline-none absolute inset-y-0 right-0 w-[min(20rem,85vw)] border-l border-line shadow-2xl shadow-black/40 transition-transform duration-200 ease-out animate-slide-in-right ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
