@@ -92,24 +92,18 @@ export const suggestMentionHandle = (
     return null;
   }
 
+  // Two spellings of one key are one candidate, not a tie. Reversed so the
+  // first spelling is the one suggested.
+  const candidates = [
+    ...new Map([...keyed].reverse().map((c) => [c.key, c.handle])),
+  ];
   const maxEdits = maxEditsFor(tokenKey);
-  let best: string | null = null;
-  let bestDistance = maxEdits + 1;
-  let isTied = false;
-  const seenKeys = new Set<string>();
-  for (const { handle, key } of keyed) {
-    if (seenKeys.has(key)) continue;
-    seenKeys.add(key);
-    const distance = getEditDistance(tokenKey, key, maxEdits);
-    if (distance < bestDistance) {
-      best = handle;
-      bestDistance = distance;
-      isTied = false;
-    } else if (distance === bestDistance) {
-      isTied = true;
-    }
-  }
-  return best && !isTied ? best : null;
+  const distances = candidates.map(([key]) =>
+    getEditDistance(tokenKey, key, maxEdits),
+  );
+  const closest = Math.min(...distances);
+  const matches = candidates.filter((_, i) => distances[i] === closest);
+  return closest <= maxEdits && matches.length === 1 ? matches[0][1] : null;
 };
 
 /**

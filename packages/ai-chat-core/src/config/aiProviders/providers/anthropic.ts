@@ -28,7 +28,7 @@ export const ANTHROPIC: AIProvider = {
     CLAUDE_HAIKU_4_5: model("claude-haiku-4-5-20251001"),
     // claude-opus-4-1-20250805 retired 2026-08-05 (API returns errors) — removed 2026-10-07.
     // claude-sonnet-4-5-20250929 retired 2026-11-30 (Anthropic model deprecations page) — removed
-    //   2026-12-18. Its alias resolves to Sonnet 5.5 (lookups.ts).
+    //   2026-12-18. Its alias resolves to Sonnet 5.5 (mentionMappings.ts).
     // claude-3-7-sonnet and claude-3-5-haiku retired Feb 19, 2026 (API returns 404) — removed
     // claude-sonnet-4 and claude-opus-4 retire 2026-06-15; claude-opus-4-5 inactive — removed 2026-06-10
     // claude-fable-5 / claude-mythos-5 suspended 2026-06-12 by US export-control directive — removed.

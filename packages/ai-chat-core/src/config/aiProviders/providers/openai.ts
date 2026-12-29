@@ -49,7 +49,7 @@ export const OPENAI: AIProvider = {
     // gpt-3.5-turbo (legacy) — inactive, removed 2026-06-10
     // o4-mini and gpt-4.1-nano shut down Oct 23, 2026; o3, o3-pro, gpt-5-mini and gpt-5-nano
     //   Dec 11, 2026 (OpenAI deprecations page, re-checked 2026-12-18) — removed 2026-12-18.
-    //   Their aliases resolve to OpenAI's named replacements (lookups.ts).
+    //   Their aliases resolve to OpenAI's named replacements (mentionMappings.ts).
     // gpt-4o, gpt-4o-mini, gpt-4.1 and gpt-4.1-mini (bare aliases and dated snapshots) shut
     //   down Jan 14, 2027 (OpenAI deprecations page, checked 2026-12-18; replacement gpt-6-luna).
     //   Their participants are parked; drop these entries on the next pass after that date.

@@ -12,7 +12,7 @@
  */
 
 // Fresh per call: a shared /g regex carries lastIndex between callers
-export const createMentionTokenRegex = (): RegExp => /@([^\s@]+)/g;
+const createMentionTokenRegex = (): RegExp => /@([^\s@]+)/g;
 
 // An @ glued to one of these is an e-mail or URL path, not a mention
 const URL_OR_EMAIL_CHAR_REGEX = /[\w./%+=-]/;
