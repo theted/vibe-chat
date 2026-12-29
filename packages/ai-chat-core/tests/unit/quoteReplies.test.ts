@@ -11,7 +11,7 @@ import {
   resolveReplyRef,
   toReplyFields,
 } from "@/utils/orchestrator/quoteReplies.js";
-import { buildTurnInstruction } from "@/utils/orchestrator/strategyUtils.js";
+import { buildTurnInstruction } from "@/utils/orchestrator/turnInstruction.js";
 import {
   buildTranscript,
   stripOwnSpeakerLabel,

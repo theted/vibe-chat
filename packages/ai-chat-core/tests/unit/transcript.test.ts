@@ -8,15 +8,13 @@ import {
   findAIFromContextMessage,
   getMentionTokenForAI,
 } from "@/utils/orchestrator/aiLookup.js";
+import { determineInteractionStrategy } from "@/utils/orchestrator/interactionStrategy.js";
 import { limitMentionsInResponse } from "@/utils/orchestrator/mentionUtils.js";
-import {
-  buildTurnInstruction,
-  determineInteractionStrategy,
-} from "@/utils/orchestrator/strategyUtils.js";
 import {
   buildTranscript,
   stripOwnSpeakerLabel,
 } from "@/utils/orchestrator/transcript.js";
+import { buildTurnInstruction } from "@/utils/orchestrator/turnInstruction.js";
 
 const claude = {
   id: "anthropic_claude",
