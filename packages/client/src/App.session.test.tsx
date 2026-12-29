@@ -362,6 +362,23 @@ describe("switching rooms", () => {
     expect(screen.getByTestId("draft")).toHaveValue("half a thought");
   });
 
+  // The server drops a join sent too fast, and says so. The user is still
+  // in the room they were leaving, whose messages used to be ignored from
+  // then on, their own included
+  it("stays with the room it was in when the switch is refused", async () => {
+    await joinAs("ada", { aiParticipants: [AI] });
+
+    await user(() => view().onModelSelect?.(AI));
+    await receive("error", { message: "You're sending too fast." });
+    await receive("new-message", message("main room talk"));
+
+    expect(view()).toMatchObject({
+      isAuthenticated: true,
+      isPrivateChat: false,
+    });
+    expect(transcript()).toEqual(["main room talk"]);
+  });
+
   it("moves to the new cast's room, taking the transcript along", async () => {
     const other = { ...AI, id: "OTHER", alias: "other", name: "Other" };
     await joinAs("ada", {

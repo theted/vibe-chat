@@ -79,15 +79,15 @@ const asGuest = (state: SessionState): SessionState => ({
  * name stops auto-joining: otherwise every change to the name field re-sent
  * the join that had just failed. A refused rejoin leaves the user a guest,
  * with the chat (and its draft) still on screen, instead of waiting to
- * rejoin forever. A refused room switch leaves them joined.
+ * rejoin forever. A refused room switch leaves them in the room they meant
+ * to leave, so that is the room to listen to again.
  */
 const joinRefused = (state: SessionState): SessionState => {
   const isStillJoined = state.isJoined && !state.isRejoining;
-  return {
-    ...(isStillJoined ? state : asGuest(state)),
-    isJoinPending: false,
-    isAuthLoading: false,
-  };
+  const next = isStillJoined
+    ? { ...state, currentRoomId: state.roomInfo.roomId ?? DEFAULT_ROOM_ID }
+    : asGuest(state);
+  return { ...next, isJoinPending: false, isAuthLoading: false };
 };
 
 /**

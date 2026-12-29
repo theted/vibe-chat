@@ -223,6 +223,10 @@ describe("a refused join", () => {
       isJoinPending: false,
       hasSavedUsername: true,
     });
+    // Still in the main room, so its messages are theirs to see
+    expect(shown(after(refused, live("main talk", "default")))).toEqual([
+      "main talk",
+    ]);
   });
 
   it("drops someone rejoining to the guest view, as it is by then", () => {
