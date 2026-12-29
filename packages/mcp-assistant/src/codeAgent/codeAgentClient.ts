@@ -4,9 +4,14 @@
  * without changes here. A down server only costs @Chat those tools: it
  * answers without them and reconnects on a later question.
  */
-import type Anthropic from "@anthropic-ai/sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+
+import type {
+  AgentTool,
+  ToolDefinition,
+  ToolResult,
+} from "../tools/agentTool.js";
 
 export const CODE_AGENT_URL_ENV = "CODE_AGENT_URL";
 
@@ -17,27 +22,13 @@ const CODE_AGENT_TOOL_TIMEOUT_MS = 30_000;
 const CODE_AGENT_CONNECT_TIMEOUT_MS = 10_000;
 const CLIENT_INFO = { name: "vibe-chat-assistant", version: "0.1.0" };
 
-type BetaTool = Anthropic.Beta.BetaTool;
-
-export type CodeAgentToolResult = { content: string; isError: boolean };
-
-/** What one @Chat run gets: the tool definitions and a way to call them. */
-export type CodeAgentToolset = {
-  tools: BetaTool[];
-  call: (name: string, input: unknown) => Promise<CodeAgentToolResult>;
-};
-
 type McpTool = Awaited<ReturnType<Client["listTools"]>>["tools"][number];
 
-/**
- * MCP tool -> Anthropic tool. Sorted by name by the caller: tools render
- * first in the prompt, so a stable order keeps the prompt-cache prefix.
- */
-export const toAnthropicTool = ({
+const toDefinition = ({
   name,
   description,
   inputSchema,
-}: McpTool): BetaTool => {
+}: McpTool): ToolDefinition => {
   const { $schema: _ignored, ...schema } = inputSchema as Record<
     string,
     unknown
@@ -45,7 +36,7 @@ export const toAnthropicTool = ({
   return {
     name,
     description: description ?? name,
-    input_schema: schema as BetaTool["input_schema"],
+    input_schema: schema as ToolDefinition["input_schema"],
   };
 };
 
@@ -59,8 +50,8 @@ const textOf = (content: unknown): string =>
     : "";
 
 export class CodeAgentClient {
-  private toolset: CodeAgentToolset | null = null;
-  private connecting: Promise<CodeAgentToolset | null> | null = null;
+  private tools: AgentTool[] | null = null;
+  private connecting: Promise<AgentTool[]> | null = null;
   private lastFailureAt = Number.NEGATIVE_INFINITY;
 
   constructor(
@@ -68,17 +59,17 @@ export class CodeAgentClient {
     private readonly now: () => number = Date.now,
   ) {}
 
-  /** The toolset, connecting first if needed; null while the server is unreachable. */
-  async getToolset(): Promise<CodeAgentToolset | null> {
-    if (this.toolset) return this.toolset;
-    if (this.now() - this.lastFailureAt < RECONNECT_BACKOFF_MS) return null;
+  /** The server's tools, connecting first if needed; none while it is unreachable. */
+  async getTools(): Promise<AgentTool[]> {
+    if (this.tools) return this.tools;
+    if (this.now() - this.lastFailureAt < RECONNECT_BACKOFF_MS) return [];
     this.connecting ??= this.connect().finally(() => {
       this.connecting = null;
     });
     return this.connecting;
   }
 
-  private async connect(): Promise<CodeAgentToolset | null> {
+  private async connect(): Promise<AgentTool[]> {
     try {
       const client = new Client(CLIENT_INFO);
       await client.connect(
@@ -88,23 +79,25 @@ export class CodeAgentClient {
       const { tools } = await client.listTools(undefined, {
         timeout: CODE_AGENT_CONNECT_TIMEOUT_MS,
       });
+      // Sorted by name: tools render first in the prompt, so a stable order
+      // keeps the prompt-cache prefix
       const definitions = tools
-        .map(toAnthropicTool)
+        .map(toDefinition)
         .sort((a, b) => a.name.localeCompare(b.name));
-      this.toolset = {
-        tools: definitions,
-        call: (name, input) => this.call(client, name, input),
-      };
       console.info(
         `[ChatAgent] Code agent connected: ${definitions.map(({ name }) => name).join(", ")}`,
       );
-      return this.toolset;
+      this.tools = definitions.map((definition) => ({
+        definition,
+        run: (input) => this.call(client, definition.name, input),
+      }));
+      return this.tools;
     } catch (error) {
       this.lastFailureAt = this.now();
       console.warn(
         `[ChatAgent] Code agent at ${this.url} unreachable: ${(error as Error).message}`,
       );
-      return null;
+      return [];
     }
   }
 
@@ -112,7 +105,7 @@ export class CodeAgentClient {
     client: Client,
     name: string,
     input: unknown,
-  ): Promise<CodeAgentToolResult> {
+  ): Promise<ToolResult> {
     try {
       const result = await client.callTool(
         { name, arguments: (input ?? {}) as Record<string, unknown> },
@@ -125,7 +118,7 @@ export class CodeAgentClient {
       };
     } catch (error) {
       // Connection lost (container restarted): reconnect on the next question
-      this.toolset = null;
+      this.tools = null;
       throw new Error(`code agent unavailable (${(error as Error).message})`);
     }
   }

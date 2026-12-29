@@ -8,8 +8,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
+import { CodeIndexStore } from "../codeIndexStore.js";
 import { CodebaseSearch } from "../codeSearch.js";
-import { DEFAULT_CHROMA_URL, DEFAULT_COLLECTION_NAME } from "../constants.js";
 import { createEmbedder } from "../embeddings.js";
 import { createWorkspaceIndexer } from "../indexer.js";
 import { findWorkspaceRoot } from "../workspaceRoot.js";
@@ -35,11 +35,10 @@ const main = async (): Promise<void> => {
     process.loadEnvFile(envFile);
   }
 
-  const chromaUrl = process.env.CHROMA_URL || DEFAULT_CHROMA_URL;
-  const collectionName =
-    process.env.CHAT_ASSISTANT_COLLECTION || DEFAULT_COLLECTION_NAME;
+  const index = new CodeIndexStore();
+  const { chromaUrl, collectionName } = index;
   const embedder = createEmbedder();
-  const codebase = new CodebaseSearch({ chromaUrl, collectionName, embedder });
+  const codebase = new CodebaseSearch(index, embedder);
   const indexer = createWorkspaceIndexer({
     rootDir: workspaceRoot,
     chromaUrl,

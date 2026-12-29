@@ -1,15 +1,18 @@
 import { describe, expect, test } from "bun:test";
 
 import type { GitHubIssuesClient, IssueDetails } from "../github/githubIssues";
+import { ISSUE_COMMENT_LIMITS, ISSUE_CREATE_LIMITS } from "../github/constants";
 import { IssueLimiter } from "../github/issueLimiter";
-import {
-  type IssueToolContext,
-  readIssueSpec,
-  runAddIssueComment,
-  runCreateIssue,
-} from "./issueTools";
+import { addIssueCommentTool } from "./addIssueComment";
+import { createIssueTool, readIssueSpec } from "./createIssue";
+import type { IssueToolContext } from "./issueToolContext";
 
 const HOUR_MS = 3_600_000;
+
+const runCreateIssue = (toolInput: unknown, context: IssueToolContext) =>
+  createIssueTool(context).run(toolInput);
+const runAddIssueComment = (toolInput: unknown, context: IssueToolContext) =>
+  addIssueCommentTool(context).run(toolInput);
 
 const input = {
   kind: "feature",
@@ -57,8 +60,8 @@ const makeContext = (
   } as unknown as GitHubIssuesClient;
   const context: IssueToolContext = {
     client,
-    limiter: new IssueLimiter(),
-    commentLimiter: new IssueLimiter(),
+    limiter: new IssueLimiter(ISSUE_CREATE_LIMITS),
+    commentLimiter: new IssueLimiter(ISSUE_COMMENT_LIMITS),
     origin: {
       requestedBy: "ada",
       requesterType: "human",
