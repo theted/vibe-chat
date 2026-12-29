@@ -6,6 +6,7 @@
  * SDK client, ask it for a reply and check that it answers.
  */
 
+import { parseBooleanFlag } from "@ai-chat/ai-configs";
 import { describeAPIError } from "./apiErrors.js";
 import type {
   AIServiceConfig,
@@ -15,7 +16,6 @@ import type {
   ServiceResponse,
 } from "@/types/index.js";
 import { ServiceError } from "@/types/services.js";
-import { getEnvFlag, parseBooleanEnvFlag } from "@/utils/stringUtils.js";
 import { resolveServiceTimeout, runWithTimeout } from "@/utils/timeout.js";
 
 type RequestInfo = {
@@ -161,7 +161,7 @@ export abstract class BaseAIService implements IAIService {
   ): Promise<T> {
     const log = (label: string, details: Record<string, unknown>) => {
       if (!isHealthCheck) return;
-      if (!parseBooleanEnvFlag(getEnvFlag("AI_CHAT_VERBOSE_CONTEXT"))) return;
+      if (!parseBooleanFlag(process.env.AI_CHAT_VERBOSE_CONTEXT)) return;
       console.info(label, { service: this.name, url, ...details });
     };
 
