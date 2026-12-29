@@ -152,6 +152,7 @@ describe("BackgroundConversationLoop", () => {
   const makeLoop = () => {
     let ticks = 0;
     const loop = new BackgroundConversationLoop({
+      delays: { minBackgroundDelay: 0, maxBackgroundDelay: 0 },
       isAsleep: () => false,
       hasActiveAIs: () => true,
       getLastAIMessageTime: () => Date.now(),
@@ -159,7 +160,6 @@ describe("BackgroundConversationLoop", () => {
         ticks += 1;
       },
       triggerReopening: () => undefined,
-      getDelays: () => ({ minBackgroundDelay: 0, maxBackgroundDelay: 0 }),
     });
     return { loop, getTicks: () => ticks };
   };

@@ -18,6 +18,7 @@ import {
   sampleConversationalDelay,
 } from "@/utils/orchestrator/responseScheduling.js";
 import {
+  makeDirectRoomScheduler,
   makeTestScheduler,
   roomMessage,
 } from "../helpers/schedulerTestUtils.js";
@@ -191,11 +192,7 @@ describe("when a scheduled reply is due", () => {
     2;
   const SLOW_TEMPO = 1.2;
 
-  const makePrivateScheduler = () =>
-    makeTestScheduler({
-      allowedByRoom: { [PRIVATE_ROOM]: ["AI_ONE"] },
-      directOnlyRooms: [PRIVATE_ROOM],
-    });
+  const makePrivateScheduler = () => makeDirectRoomScheduler(PRIVATE_ROOM);
   const question = (content = "hello") =>
     roomMessage({ senderType: "user", roomId: PRIVATE_ROOM, content });
 
