@@ -10,6 +10,7 @@ import { ContextManager } from "@/orchestrator/ContextManager.js";
 import { RoomScope } from "@/orchestrator/RoomScope.js";
 import { PRIVATE_GROUP_RESPONDERS } from "@/orchestrator/constants.js";
 import {
+  makeDirectRoomScheduler,
   makeTestScheduler,
   roomMessage,
 } from "../helpers/schedulerTestUtils.js";
@@ -18,27 +19,11 @@ const PRIVATE_ROOM = "private:ada:AI_ONE";
 const GROUP_ROOM = "private:ada:AI_ONE+AI_TWO";
 const GROUP_MEMBERS = ["AI_ONE", "AI_TWO"];
 
-const makeScheduler = (
-  roomScope: RoomScope,
-  allowedByRoom: Record<string, string[]> = {},
-) =>
-  makeTestScheduler({
-    allowedByRoom,
-    directOnlyRooms: roomScope.isDirectOnly(PRIVATE_ROOM) ? [PRIVATE_ROOM] : [],
-  });
-
 describe("private room scheduling", () => {
-  const privateScope = () => {
-    const roomScope = new RoomScope();
-    roomScope.setAllowed(PRIVATE_ROOM, ["AI_ONE"]);
-    roomScope.setDirectOnly(PRIVATE_ROOM, true);
-    return roomScope;
-  };
+  const makePrivateScheduler = () => makeDirectRoomScheduler(PRIVATE_ROOM);
 
   it("answers a user message with exactly one reply", () => {
-    const { scheduler, batches } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, batches } = makePrivateScheduler();
 
     scheduler.schedule(PRIVATE_ROOM, true);
 
@@ -49,9 +34,7 @@ describe("private room scheduling", () => {
   });
 
   it("still answers when the model is mid-reply in another room", () => {
-    const { scheduler, services, batches } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, services, batches } = makePrivateScheduler();
     // The same model is busy answering in the main room
     services.get("AI_ONE")!.isGenerating = true;
 
@@ -62,9 +45,7 @@ describe("private room scheduling", () => {
   });
 
   it("never schedules background rounds or silence-breakers", () => {
-    const { scheduler, batches } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, batches } = makePrivateScheduler();
 
     scheduler.schedule(PRIVATE_ROOM, false);
     scheduler.schedule(PRIVATE_ROOM, false, { isReopening: true });
@@ -73,9 +54,7 @@ describe("private room scheduling", () => {
   });
 
   it("lets the room's AI answer @Chat when @Chat mentions it", () => {
-    const { scheduler, batches } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, batches } = makePrivateScheduler();
 
     scheduler.scheduleMentionReplies(
       PRIVATE_ROOM,
@@ -94,9 +73,7 @@ describe("private room scheduling", () => {
   });
 
   it("never answers the room AI's own message", () => {
-    const { scheduler, batches } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, batches } = makePrivateScheduler();
 
     scheduler.scheduleMentionReplies(
       PRIVATE_ROOM,
@@ -112,9 +89,7 @@ describe("private room scheduling", () => {
   });
 
   it("folds a quick follow-up into the reply already queued", () => {
-    const { scheduler, batches, pending } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, batches, pending } = makePrivateScheduler();
     const first = roomMessage({ senderType: "user", content: "first" });
     const second = roomMessage({ senderType: "user", content: "second" });
 
@@ -127,7 +102,7 @@ describe("private room scheduling", () => {
   });
 
   it("leaves ordinary rooms free to chat in the background", () => {
-    const { scheduler, batches } = makeScheduler(privateScope());
+    const { scheduler, batches } = makePrivateScheduler();
 
     scheduler.schedule("default", true);
     scheduler.schedule("default", false);
@@ -138,10 +113,10 @@ describe("private room scheduling", () => {
   });
 
   it("clearing a room's scope also clears direct-only", () => {
-    const roomScope = privateScope();
+    const { roomScope } = makePrivateScheduler();
     expect(roomScope.isDirectOnly(PRIVATE_ROOM)).toBe(true);
 
-    roomScope.clear(PRIVATE_ROOM);
+    roomScope.clearScope(PRIVATE_ROOM);
 
     expect(roomScope.isDirectOnly(PRIVATE_ROOM)).toBe(false);
     expect(roomScope.filter(PRIVATE_ROOM, ["AI_ONE", "AI_TWO"])).toEqual([
@@ -152,11 +127,12 @@ describe("private room scheduling", () => {
 });
 
 describe("private group scheduling", () => {
-  const makeGroupScheduler = (members = GROUP_MEMBERS) =>
-    makeTestScheduler({
-      allowedByRoom: { [GROUP_ROOM]: members },
-      privateGroupRooms: [GROUP_ROOM],
-    });
+  const makeGroupScheduler = (members = GROUP_MEMBERS) => {
+    const harness = makeTestScheduler();
+    harness.roomScope.setAllowed(GROUP_ROOM, members);
+    harness.roomScope.setPrivateGroup(GROUP_ROOM, true);
+    return harness;
+  };
 
   it("answers a user message from its members only", () => {
     const { scheduler, batches, drain } = makeGroupScheduler();
@@ -249,7 +225,7 @@ describe("private group scheduling", () => {
     expect(roomScope.isDirectOnly(GROUP_ROOM)).toBe(true);
 
     roomScope.setPrivateGroup(GROUP_ROOM, true);
-    roomScope.clear(GROUP_ROOM);
+    roomScope.clearScope(GROUP_ROOM);
     expect(roomScope.isPrivateGroup(GROUP_ROOM)).toBe(false);
     expect(roomScope.isDirectOnly(GROUP_ROOM)).toBe(false);
   });

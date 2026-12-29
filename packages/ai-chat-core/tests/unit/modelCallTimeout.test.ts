@@ -9,27 +9,22 @@ import { DEFAULT_SERVICE_TIMEOUT_MS } from "@/config/aiProviders/constants.js";
 import { ChatOrchestrator } from "@/orchestrator/ChatOrchestrator.js";
 import type { ResponseQueue } from "@/orchestrator/ResponseQueue.js";
 import { AIServiceFactory } from "@/services/AIServiceFactory.js";
-import type { AIServiceConfig, IAIService } from "@/types/index.js";
+import type { AIServiceConfig } from "@/types/index.js";
 import type { ContextMessage } from "@/types/orchestrator.js";
 import { ServiceTimeoutError } from "@/types/services.js";
 import { resolveServiceTimeout, runWithTimeout } from "@/utils/timeout.js";
+import {
+  addFakeAI,
+  createGate,
+  fromPersonUnanswered,
+  wait,
+} from "../helpers/orchestratorFakes.js";
 
 const ROOM = "default";
 // Tiny so the tests never wait anywhere near the real 150 s default
 const TEST_TIMEOUT_MS = 20;
 // Covers the 600 ms simulated-typing hold plus the broker's delivery delay
 const DELIVERY_WAIT_MS = 1_500;
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** A promise that only settles when the test releases it. */
-const createGate = <T>() => {
-  let release: (value: T) => void = () => undefined;
-  const promise = new Promise<T>((resolve) => {
-    release = resolve;
-  });
-  return { promise, release };
-};
 
 describe("resolveServiceTimeout", () => {
   it("uses the configured timeout, falling back to the global default", () => {
@@ -116,28 +111,6 @@ describe("ResponseGenerator with a hung model call", () => {
 
   afterEach(() => orchestrator?.cleanup());
 
-  const addAI = (
-    id: string,
-    generateResponse: () => Promise<unknown>,
-    timeout?: number,
-  ) => {
-    const service = {
-      config: { timeout },
-      generateResponse,
-      getModel: () => `${id}-model`,
-    } as unknown as IAIService;
-    orchestrator.aiServices.set(id, {
-      id,
-      name: id,
-      displayName: id,
-      alias: id.toLowerCase(),
-      normalizedAlias: id.toLowerCase(),
-      isActive: true,
-      service,
-    });
-    orchestrator.activeAIs.push(id);
-  };
-
   const postedBy = (aiId: string) =>
     orchestrator.contextManager
       .getContext(50, ROOM)
@@ -149,21 +122,20 @@ describe("ResponseGenerator with a hung model call", () => {
     orchestrator.stopBackgroundConversation();
 
     const hungReply = createGate<string>();
-    addAI("HUNG_AI", () => hungReply.promise, TEST_TIMEOUT_MS);
-    addAI("OK_AI", async () => "I am still here.");
+    addFakeAI(orchestrator, "HUNG_AI", {
+      reply: () => hungReply.promise,
+      timeout: TEST_TIMEOUT_MS,
+    });
+    addFakeAI(orchestrator, "OK_AI", { reply: () => "I am still here." });
 
     const errors: unknown[] = [];
     orchestrator.on("ai-error", ({ error }: { error: unknown }) =>
       errors.push(error),
     );
 
-    await orchestrator.handleMessage({
-      sender: "Ada",
-      senderType: "user",
-      content: "Anyone there?",
-      roomId: ROOM,
-      suppressAIResponses: true,
-    });
+    await orchestrator.handleMessage(
+      fromPersonUnanswered("Anyone there?", ROOM),
+    );
 
     const queue = (orchestrator as unknown as { responseQueue: ResponseQueue })
       .responseQueue;

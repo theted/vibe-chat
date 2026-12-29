@@ -178,9 +178,8 @@ describe("AI message budget and holds", () => {
   });
 
   it("starts no AI-driven rounds while @Chat is answering, but still answers people", () => {
-    const { scheduler, pending } = makeTestScheduler({
-      heldRooms: ["default"],
-    });
+    const { scheduler, pending, roomScope } = makeTestScheduler();
+    roomScope.setOnHold("default", true);
 
     scheduler.schedule("default", false, {
       trigger: roomMessage({ senderType: "ai", aiId: "AI_ONE" }),

@@ -8,12 +8,17 @@ import { describe, expect, it, spyOn } from "bun:test";
 import {
   DEFAULTS,
   FADE_OUT,
+  REOPENING,
   TIMING,
   TRAIT_DEFAULTS,
 } from "@/orchestrator/constants.js";
 import { resolveOrchestratorOptions } from "@/orchestrator/orchestratorOptions.js";
-import { calculateResponseDelay } from "@/utils/orchestrator/responseScheduling.js";
 import {
+  calculateResponseDelay,
+  sampleConversationalDelay,
+} from "@/utils/orchestrator/responseScheduling.js";
+import {
+  makeDirectRoomScheduler,
   makeTestScheduler,
   roomMessage,
 } from "../helpers/schedulerTestUtils.js";
@@ -175,6 +180,114 @@ describe("typing awareness", () => {
   it("still waits for another AI that is typing", () => {
     expect(mentionReplyDelay(["AI_ONE", "AI_TWO"])).toBe(
       mentionReplyDelay([]) + TIMING.TYPING_AWARENESS_DELAY,
+    );
+  });
+});
+
+describe("when a scheduled reply is due", () => {
+  const PRIVATE_ROOM = "private:ada:AI_ONE";
+  // With every random draw at 0.5 the first-responder delay is mid-band
+  const FIRST_RESPONDER_MIDPOINT_MS =
+    (DEFAULTS.MIN_FIRST_RESPONDER_DELAY + DEFAULTS.MAX_FIRST_RESPONDER_DELAY) /
+    2;
+  const SLOW_TEMPO = 1.2;
+
+  const makePrivateScheduler = () => makeDirectRoomScheduler(PRIVATE_ROOM);
+  const question = (content = "hello") =>
+    roomMessage({ senderType: "user", roomId: PRIVATE_ROOM, content });
+
+  it("a 1-1 reply takes the first-responder delay, even if its AI is typing elsewhere", () => {
+    const { scheduler, services, pending } = makePrivateScheduler();
+    services.get("AI_ONE")!.isGenerating = true;
+
+    const trigger = question();
+    withStubs(
+      () => 0.5,
+      () => scheduler.schedule(PRIVATE_ROOM, true, { trigger }),
+      NOW,
+    );
+
+    expect(pending[0].scheduledTime - NOW).toBe(FIRST_RESPONDER_MIDPOINT_MS);
+  });
+
+  it("an AI's tempo stretches its delay", () => {
+    const { scheduler, services, pending } = makePrivateScheduler();
+    services.get("AI_ONE")!.traits.tempo = SLOW_TEMPO;
+
+    const trigger = question();
+    withStubs(
+      () => 0.5,
+      () => scheduler.schedule(PRIVATE_ROOM, true, { trigger }),
+      NOW,
+    );
+
+    expect(pending[0].scheduledTime - NOW).toBe(
+      Math.floor(FIRST_RESPONDER_MIDPOINT_MS * SLOW_TEMPO),
+    );
+  });
+
+  it("a follow-up folded into a queued 1-1 reply keeps the sooner time", () => {
+    const { scheduler, pending } = makePrivateScheduler();
+    const first = question();
+    const followUp = question("and another thing");
+    const LATER = NOW + 1_000;
+
+    withStubs(
+      () => 0.5,
+      () => scheduler.schedule(PRIVATE_ROOM, true, { trigger: first }),
+      NOW,
+    );
+    withStubs(
+      () => 0.5,
+      () => scheduler.schedule(PRIVATE_ROOM, true, { trigger: followUp }),
+      LATER,
+    );
+
+    expect(pending).toHaveLength(1);
+    expect(pending[0].options.triggerMessage).toBe(followUp);
+    expect(pending[0].scheduledTime - NOW).toBe(FIRST_RESPONDER_MIDPOINT_MS);
+  });
+
+  it("a silence-breaker waits the reopening delay", () => {
+    const { scheduler, pending } = makeTestScheduler();
+
+    const expected = withStubs(
+      () => 0.5,
+      () => {
+        scheduler.schedule("default", false, { isReopening: true });
+        return Math.floor(
+          sampleConversationalDelay(
+            REOPENING.MIN_DELAY_MS,
+            REOPENING.MAX_DELAY_MS,
+          ),
+        );
+      },
+      NOW,
+    );
+
+    expect(pending).toHaveLength(1);
+    expect(pending[0].scheduledTime - NOW).toBe(expected);
+    expect(expected).toBeGreaterThanOrEqual(REOPENING.MIN_DELAY_MS);
+  });
+
+  it("a tired room's background replies are stretched", () => {
+    // The first draw of a fading round decides whether it is skipped: low
+    // enough to go ahead. Every other draw is 0.5, as in a fresh room.
+    const backgroundDelay = (fatigue: number) => {
+      const { scheduler, pending } = makeTestScheduler({ fatigue });
+      const trigger = roomMessage({ senderType: "ai", aiId: "AI_ONE" });
+      let draws = 0;
+      withStubs(
+        () => (fatigue > 0 && draws++ === 0 ? 0 : 0.5),
+        () => scheduler.schedule("default", false, { trigger }),
+        NOW,
+      );
+      expect(pending).toHaveLength(1);
+      return pending[0].scheduledTime - NOW;
+    };
+
+    expect(backgroundDelay(1)).toBe(
+      Math.floor(backgroundDelay(0) * FADE_OUT.MAX_DELAY_STRETCH),
     );
   });
 });

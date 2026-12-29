@@ -21,7 +21,7 @@ export type ChatOrchestratorOptions = Partial<ResponseDelays> & {
   unansweredRecheckMs?: number;
 };
 
-export type ResolvedOrchestratorOptions = {
+type ResolvedOrchestratorOptions = {
   maxMessages: number;
   maxAIMessages: number;
   maxConcurrentResponses: number;

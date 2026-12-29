@@ -8,11 +8,7 @@
  * never evicts a private chat's messages.
  */
 
-import {
-  IContextManager,
-  ContextMessage,
-  ContextManagerConfig,
-} from "@/types/orchestrator.js";
+import type { ContextMessage } from "@/types/orchestrator.js";
 import { normalizeRoomId } from "@ai-chat/ai-configs";
 import { CONVERSATION_DIGEST } from "./constants.js";
 import type { MessageSender } from "@/utils/orchestrator/aiLookup.js";
@@ -31,10 +27,9 @@ type DigestEntry = { line: string; speaker: DigestSpeaker };
 /** Messages a context read returns when the caller names no limit. */
 const DEFAULT_CONTEXT_LIMIT = 50;
 
-export class ContextManager implements IContextManager {
+export class ContextManager {
   /** Each room's window, oldest first, keyed by normalized room id. */
   private rooms: Map<string, ContextMessage[]> = new Map();
-  private config: ContextManagerConfig;
   /**
    * One-liners of messages evicted from the window, per room - see
    * getConversationDigest.
@@ -43,9 +38,11 @@ export class ContextManager implements IContextManager {
   /** When each room was last cleared - see wasClearedSince. */
   private clearedAtByRoom: Map<string, number> = new Map();
 
-  constructor(maxMessages = 100) {
-    this.config = { maxMessages };
-  }
+  /**
+   * @param maxMessages - messages each room keeps before the oldest folds
+   *   into its digest
+   */
+  constructor(readonly maxMessages = 100) {}
 
   /**
    * Add a message to its room's window, evicting the room's oldest message
@@ -83,7 +80,7 @@ export class ContextManager implements IContextManager {
     };
 
     const window = this.windowFor(room);
-    if (window.length >= this.config.maxMessages) {
+    if (window.length >= this.maxMessages) {
       const evicted = window.shift();
       if (evicted) this.addToDigest(evicted);
     }
@@ -256,10 +253,6 @@ export class ContextManager implements IContextManager {
       total += window.length;
     });
     return total;
-  }
-
-  getConfig(): ContextManagerConfig {
-    return { ...this.config };
   }
 
   private messagesFor(roomId: string | undefined): ContextMessage[] {

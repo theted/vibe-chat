@@ -1,5 +1,24 @@
 /**
- * Chat Orchestrator - Manages multi-AI conversations
+ * Chat Orchestrator - Manages multi-AI conversations.
+ *
+ * A message's way through:
+ * 1. addMessage() queues it on the MessageBroker, which hands messages to
+ *    handleMessage() one at a time, people's first.
+ * 2. handleMessage() stores it in its room's ContextManager window. A
+ *    person's message gives the room a fresh AI budget and has the
+ *    ResponseScheduler pick who answers and when; an AI's message summons
+ *    whoever it @mentions. Then "message-broadcast" is emitted.
+ * 3. Each scheduled reply waits in the ResponseQueue until it is due and a
+ *    concurrency slot is free.
+ * 4. The ResponseGenerator writes the reply, claims one message of the
+ *    room's budget (AIStreakTracker; a room at its limit drops the reply)
+ *    and posts it through addMessage(), back at step 1.
+ * On the side, BackgroundConversationLoop starts rounds of its own in the
+ * main room, and UnansweredWatch reports a person's message nobody answered.
+ *
+ * Events: "message-broadcast", "ai-generating-start", "ai-generating-stop",
+ * "ai-response", "ai-error", "ai-status-changed", "ais-sleeping",
+ * "ais-awakened", "message-unanswered" and "error".
  */
 
 import { EventEmitter } from "events";
@@ -17,7 +36,7 @@ import { PromptLog, type PromptRecord } from "./PromptLog.js";
 import { ResponseQueue } from "./ResponseQueue.js";
 import type { GenerateResponseOptions } from "./ResponseQueue.js";
 import { RoomScope } from "./RoomScope.js";
-import { ResponseScheduler, type ResponseDelays } from "./ResponseScheduler.js";
+import { ResponseScheduler } from "./ResponseScheduler.js";
 import { ResponseGenerator } from "./ResponseGenerator.js";
 import { BackgroundConversationLoop } from "./BackgroundConversationLoop.js";
 import { UnansweredWatch } from "./UnansweredWatch.js";
@@ -50,23 +69,20 @@ type ChatAssistantCapabilities = {
  * Orchestrates multi-AI conversations and background scheduling.
  */
 export class ChatOrchestrator extends EventEmitter {
-  private registry: AIRegistry;
+  /** Each room's conversation. The CLI swaps in a manager of its own. */
   contextManager: ContextManager;
-  messageBroker: MessageBroker;
   /** When an AI last posted in the default room (drives background chatter). */
-  lastAIMessageTime: number;
-  private delays: ResponseDelays;
-  verboseContextLogging: boolean;
-  private responseQueue: ResponseQueue;
-  private roomScope: RoomScope;
-  private scheduler: ResponseScheduler;
-  private generator: ResponseGenerator;
-  private backgroundLoop: BackgroundConversationLoop;
-  private streak: AIStreakTracker;
-  private promptLog = new PromptLog();
-  /** Rooms waiting for an outside responder (@Chat) to post its answer. */
-  private heldRooms = new Set<string>();
-  private unanswered: UnansweredWatch;
+  lastAIMessageTime = 0;
+  private readonly registry = new AIRegistry();
+  private readonly messageBroker = new MessageBroker();
+  private readonly roomScope = new RoomScope();
+  private readonly promptLog = new PromptLog();
+  private readonly streak: AIStreakTracker;
+  private readonly responseQueue: ResponseQueue;
+  private readonly scheduler: ResponseScheduler;
+  private readonly generator: ResponseGenerator;
+  private readonly backgroundLoop: BackgroundConversationLoop;
+  private readonly unanswered: UnansweredWatch;
   /** Set by the server once @Chat is running; null means no @Chat. */
   private chatAssistant: ChatAssistantCapabilities | null = null;
 
@@ -74,140 +90,97 @@ export class ChatOrchestrator extends EventEmitter {
     super();
     const { maxMessages, maxAIMessages, maxConcurrentResponses, delays } =
       resolveOrchestratorOptions(options);
+    const isVerbose =
+      options.verboseContextLogging ??
+      parseBooleanEnvFlag(getEnvFlag("AI_CHAT_VERBOSE_CONTEXT"));
+    const { registry, roomScope } = this;
+
     this.contextManager = new ContextManager(maxMessages);
-    this.messageBroker = new MessageBroker();
-    this.registry = new AIRegistry();
-    this.streak = new AIStreakTracker(maxAIMessages, {
+    const streak = new AIStreakTracker(maxAIMessages, {
       onSleep: (roomId, reason) =>
         this.emit("ais-sleeping", { roomId, reason }),
       onWake: (roomId) => this.emit("ais-awakened", { roomId }),
       onChange: (status) => this.emit("ai-status-changed", status),
     });
-    this.lastAIMessageTime = 0;
-    this.delays = delays;
-
-    this.roomScope = new RoomScope();
-
-    this.generator = new ResponseGenerator({
-      registry: this.registry,
-      contextManager: this.contextManager,
-      emit: (event, payload) => this.emit(event, payload),
-      enqueueMessage: (message) => this.messageBroker.enqueueMessage(message),
-      recordPrompt: (record) => this.promptLog.record(record),
-      onResponseComplete: (roomId) =>
-        this.responseQueue.onResponseComplete(roomId),
-      canSpeak: (roomId) => this.streak.canSpeak(roomId),
-      claimTurn: (roomId) => this.streak.claim(roomId),
-      getFatigue: (roomId) => this.streak.getFatigue(roomId),
-      isDirectOnly: (roomId) => this.isRoomDirectOnly(roomId),
-      isPrivateGroup: (roomId) => this.isRoomPrivateGroup(roomId),
-      getRoomAIs: (roomId) =>
-        this.filterAIsForRoom(roomId, this.activeAIs)
-          .map((aiId) => this.aiServices.get(aiId))
-          .filter((ai): ai is OrchestratorAIService => Boolean(ai)),
-      getChatAssistantInfo: (roomId) => this.getChatAssistantInfo(roomId),
-      isVerbose: () => this.verboseContextLogging,
-    });
+    this.streak = streak;
 
     this.responseQueue = new ResponseQueue({
       maxConcurrent: maxConcurrentResponses,
       // A room that hit its limit since scheduling drops what it had queued
-      canDispatch: ({ roomId }) => this.streak.canSpeak(roomId),
+      canDispatch: ({ roomId }) => streak.canSpeak(roomId),
       onDispatch: (aiId, roomId, isUserResponse, opts) =>
         this.generateAIResponse(aiId, roomId, isUserResponse, opts),
     });
 
     this.scheduler = new ResponseScheduler({
-      registry: this.registry,
+      registry,
+      roomScope,
+      streak,
+      queue: this.responseQueue,
       getLastMessage: (roomId) =>
         this.contextManager.getLastMessage(roomId) ?? undefined,
-      filterAIsForRoom: (roomId, aiIds) => this.filterAIsForRoom(roomId, aiIds),
-      isDirectOnly: (roomId) => this.isRoomDirectOnly(roomId),
-      isPrivateGroup: (roomId) => this.isRoomPrivateGroup(roomId),
-      isOnHold: (roomId) => this.heldRooms.has(roomId),
-      getAvailableBudget: (roomId) =>
-        this.streak.remaining(roomId) - this.responseQueue.countForRoom(roomId),
-      getFatigue: (roomId) => this.streak.getFatigue(roomId),
-      enqueueBatch: (responses) => this.responseQueue.enqueueBatch(responses),
-      findPending: (roomId, aiId) =>
-        this.responseQueue.findPending(roomId, aiId),
-      retarget: (pending, update) =>
-        this.responseQueue.retarget(pending, update),
-      getDelays: () => this.delays,
+      delays,
+    });
+
+    this.generator = new ResponseGenerator({
+      registry,
+      contextManager: this.contextManager,
+      emit: (event, payload) => this.emit(event, payload),
+      enqueueMessage: (message) => this.addMessage(message),
+      recordPrompt: (record) => this.promptLog.record(record),
+      onResponseComplete: (roomId) =>
+        this.responseQueue.onResponseComplete(roomId),
+      canSpeak: (roomId) => streak.canSpeak(roomId),
+      claimTurn: (roomId) => streak.claim(roomId),
+      getFatigue: (roomId) => streak.getFatigue(roomId),
+      isDirectOnly: (roomId) => roomScope.isDirectOnly(roomId),
+      isPrivateGroup: (roomId) => roomScope.isPrivateGroup(roomId),
+      getRoomAIs: (roomId) => this.getRoomAIs(roomId),
+      getChatAssistantInfo: (roomId) => this.getChatAssistantInfo(roomId),
+      isVerbose: () => isVerbose,
     });
 
     this.unanswered = new UnansweredWatch({
       quietMs: options.unansweredQuietMs,
       recheckMs: options.unansweredRecheckMs,
       isBusy: (roomId) => this.isRoomBusy(roomId),
-      canSpeak: (roomId) => this.streak.canSpeak(roomId),
+      canSpeak: (roomId) => streak.canSpeak(roomId),
       onUnanswered: (roomId, message) => this.reportUnanswered(roomId, message),
     });
 
     // Background chatter only ever happens in the shared default room
     this.backgroundLoop = new BackgroundConversationLoop({
-      isAsleep: () => !this.streak.canSpeak(DEFAULT_ROOM_ID),
+      delays,
+      isAsleep: () => !streak.canSpeak(DEFAULT_ROOM_ID),
       hasActiveAIs: () => this.activeAIs.length > 0,
       getLastAIMessageTime: () => this.lastAIMessageTime,
       triggerBackgroundResponses: () =>
         this.scheduler.schedule(DEFAULT_ROOM_ID, false),
       triggerReopening: () =>
         this.scheduler.schedule(DEFAULT_ROOM_ID, false, { isReopening: true }),
-      getDelays: () => this.delays,
     });
 
-    const envVerboseFlag = parseBooleanEnvFlag(
-      getEnvFlag("AI_CHAT_VERBOSE_CONTEXT"),
-    );
-    this.verboseContextLogging =
-      typeof options.verboseContextLogging === "boolean"
-        ? options.verboseContextLogging
-        : envVerboseFlag;
-
-    this.setupMessageBroker();
-    this.startBackgroundConversation();
+    this.messageBroker.on("message-ready", (message) => {
+      this.handleMessage(message).catch((error) => {
+        this.reportError(message, error);
+      });
+    });
+    this.messageBroker.on("message-error", ({ message, error }) => {
+      this.reportError(message, error);
+    });
+    this.backgroundLoop.start();
   }
+
+  // --- AIs ---
 
   /** Live AI service map (mutated directly by some callers). */
   get aiServices(): Map<string, OrchestratorAIService> {
     return this.registry.services;
   }
 
-  /** Live list of active AI ids. */
+  /** Ids of the AIs taking part, in registration order (a fresh copy). */
   get activeAIs(): string[] {
     return this.registry.activeIds;
-  }
-
-  setupMessageBroker() {
-    this.messageBroker.on("message-ready", (message) => {
-      this.handleMessage(message).catch((error) => {
-        this.reportError(message, error);
-      });
-    });
-
-    this.messageBroker.on("broadcast", ({ message, roomId }) => {
-      this.emit("message-broadcast", { message, roomId });
-    });
-
-    this.messageBroker.on("message-error", ({ message, error }) => {
-      this.reportError(message, error);
-    });
-  }
-
-  /**
-   * A message could not be handled. Emitted as "error" for whoever listens;
-   * EventEmitter throws on an "error" nobody listens for, so without a
-   * listener it is logged instead.
-   */
-  private reportError(message: ContextMessage, error: unknown): void {
-    if (this.listenerCount("error") > 0) {
-      this.emit("error", { message, error });
-      return;
-    }
-    console.error(
-      `[Orchestrator] Failed to handle message ${message.id ?? "(no id)"}:`,
-      error,
-    );
   }
 
   async initializeAIs(
@@ -229,16 +202,35 @@ export class ChatOrchestrator extends EventEmitter {
     return this.registry.remove(aiId);
   }
 
+  /** The AIs that may speak in a room: active, and on its allowlist if any. */
+  private getRoomAIs(roomId: string): OrchestratorAIService[] {
+    return this.roomScope
+      .filter(roomId, this.activeAIs)
+      .flatMap((aiId) => this.aiServices.get(aiId) ?? []);
+  }
+
+  // --- A message's way through ---
+
+  /** Queue a message for handling; people's messages go first. */
+  addMessage(message: ContextMessage) {
+    this.messageBroker.enqueueMessage(message);
+  }
+
+  /**
+   * Store a message, schedule the replies it calls for, and broadcast it.
+   * The broker calls this for queued messages; the server calls it directly
+   * for @Chat's answers.
+   */
   async handleMessage(message: ContextMessage) {
     const stored = this.contextManager.addMessage(message);
 
-    if (stored?.senderType === "user") {
+    if (stored.senderType === "user") {
       this.handleUserMessage(stored, message.suppressAIResponses);
-    } else if (stored?.senderType === "ai") {
+    } else if (stored.senderType === "ai") {
       this.handleAIMessage(stored);
     }
 
-    this.messageBroker.broadcastMessage(message, message.roomId);
+    this.emit("message-broadcast", { message, roomId: message.roomId });
   }
 
   /**
@@ -279,36 +271,7 @@ export class ChatOrchestrator extends EventEmitter {
     this.scheduler.scheduleMentionReplies(roomId, message);
   }
 
-  /**
-   * Whether a reply may still be on its way: queued, generating, "typing"
-   * (an AI keeps isGenerating through the typing hold, after its queue slot
-   * is freed), waiting in the broker, or held for @Chat. A room AI busy in
-   * another room counts too; that only delays the check.
-   */
-  private isRoomBusy(roomId: string): boolean {
-    if (this.heldRooms.has(roomId)) return true;
-    if (this.responseQueue.countForRoom(roomId) > 0) return true;
-    if (this.messageBroker.getQueueStatus().queueLength > 0) return true;
-    return this.filterAIsForRoom(roomId, this.activeAIs).some(
-      (aiId) => this.aiServices.get(aiId)?.isGenerating,
-    );
-  }
-
-  /**
-   * Nobody answered a person's message: tell the server who to hand it to.
-   * Emits "message-unanswered" with an UnansweredMessage.
-   */
-  private reportUnanswered(roomId: string, message: ContextMessage) {
-    const roomAIs = this.filterAIsForRoom(roomId, this.activeAIs)
-      .map((aiId) => this.aiServices.get(aiId))
-      .filter((ai): ai is OrchestratorAIService => Boolean(ai?.isActive));
-    const unanswered = describeUnanswered(roomId, message, roomAIs);
-    console.info(
-      `[Orchestrator] Message ${message.id ?? "(no id)"} in ${roomId} went unanswered (${unanswered.reason}); handing it to ${unanswered.handoffAIId ?? "nobody"}.`,
-    );
-    this.emit("message-unanswered", unanswered);
-  }
-
+  /** Write and post one AI's reply now. The response queue's dispatch target. */
   async generateAIResponse(
     aiId: string,
     roomId: string,
@@ -318,14 +281,60 @@ export class ChatOrchestrator extends EventEmitter {
     return this.generator.generate(aiId, roomId, isUserResponse, options);
   }
 
-  // --- Room AI filtering ---
+  /**
+   * A message could not be handled. Emitted as "error" for whoever listens;
+   * EventEmitter throws on an "error" nobody listens for, so without a
+   * listener it is logged instead.
+   */
+  private reportError(message: ContextMessage, error: unknown): void {
+    if (this.listenerCount("error") > 0) {
+      this.emit("error", { message, error });
+      return;
+    }
+    console.error(
+      `[Orchestrator] Failed to handle message ${message.id ?? "(no id)"}:`,
+      error,
+    );
+  }
+
+  /**
+   * Whether a reply may still be on its way: queued, generating, "typing"
+   * (an AI keeps isGenerating through the typing hold, after its queue slot
+   * is freed), waiting in the broker, or held for @Chat. A room AI busy in
+   * another room counts too; that only delays the check.
+   */
+  private isRoomBusy(roomId: string): boolean {
+    if (this.roomScope.isOnHold(roomId)) return true;
+    if (this.responseQueue.countForRoom(roomId) > 0) return true;
+    if (this.messageBroker.getQueueStatus().queueLength > 0) return true;
+    return this.getRoomAIs(roomId).some((ai) => ai.isGenerating);
+  }
+
+  /**
+   * Nobody answered a person's message: tell the server who to hand it to.
+   * Emits "message-unanswered" with an UnansweredMessage.
+   */
+  private reportUnanswered(roomId: string, message: ContextMessage) {
+    const unanswered = describeUnanswered(
+      roomId,
+      message,
+      this.getRoomAIs(roomId),
+    );
+    console.info(
+      `[Orchestrator] Message ${message.id ?? "(no id)"} in ${roomId} went unanswered (${unanswered.reason}); handing it to ${unanswered.handoffAIId ?? "nobody"}.`,
+    );
+    this.emit("message-unanswered", unanswered);
+  }
+
+  // --- Room scope (see RoomScope) ---
 
   setRoomAllowedAIs(roomId: string, aiIds: string[]): void {
     this.roomScope.setAllowed(roomId, aiIds);
   }
 
+  /** Back to an ordinary room: every AI may speak, no private mode. */
   clearRoomAllowedAIs(roomId: string): void {
-    this.roomScope.clear(roomId);
+    this.roomScope.clearScope(roomId);
   }
 
   /**
@@ -334,10 +343,6 @@ export class ChatOrchestrator extends EventEmitter {
    */
   setRoomDirectOnly(roomId: string, directOnly = true): void {
     this.roomScope.setDirectOnly(roomId, directOnly);
-  }
-
-  isRoomDirectOnly(roomId: string): boolean {
-    return this.roomScope.isDirectOnly(roomId);
   }
 
   /**
@@ -349,8 +354,13 @@ export class ChatOrchestrator extends EventEmitter {
     this.roomScope.setPrivateGroup(roomId, isGroup);
   }
 
-  isRoomPrivateGroup(roomId: string): boolean {
-    return this.roomScope.isPrivateGroup(roomId);
+  /**
+   * While @Chat works on an answer, AIs don't start rounds of their own in
+   * the room - otherwise one of them answers the question meant for @Chat.
+   * Replies to people still go out.
+   */
+  setRoomOnHold(roomId: string | undefined, onHold: boolean): void {
+    this.roomScope.setOnHold(normalizeRoomId(roomId), onHold);
   }
 
   /**
@@ -360,14 +370,7 @@ export class ChatOrchestrator extends EventEmitter {
    * messages were copied.
    */
   copyRoomContext(fromRoomId: string, toRoomId: string): number {
-    return this.contextManager.copyRoom(
-      normalizeRoomId(fromRoomId),
-      normalizeRoomId(toRoomId),
-    );
-  }
-
-  filterAIsForRoom(roomId: string, aiIds: string[]): string[] {
-    return this.roomScope.filter(roomId, aiIds);
+    return this.contextManager.copyRoom(fromRoomId, toRoomId);
   }
 
   // --- Lookups the server uses ---
@@ -398,19 +401,11 @@ export class ChatOrchestrator extends EventEmitter {
     return this.streak.canSpeak(normalizeRoomId(roomId));
   }
 
-  /**
-   * While @Chat works on an answer, AIs don't start rounds of their own in
-   * the room - otherwise one of them answers the question meant for @Chat.
-   * Replies to people still go out.
-   */
-  setRoomOnHold(roomId: string | undefined, onHold: boolean): void {
-    const room = normalizeRoomId(roomId);
-    if (onHold) {
-      this.heldRooms.add(room);
-    } else {
-      this.heldRooms.delete(room);
-    }
+  getRoomAIStatus(roomId?: string): RoomAIStatus {
+    return this.streak.getStatus(normalizeRoomId(roomId));
   }
+
+  // --- @Chat ---
 
   /**
    * Tell the room AIs' prompts whether @Chat can answer. The orchestrator
@@ -433,10 +428,6 @@ export class ChatOrchestrator extends EventEmitter {
         this.chatAssistant.canFileIssues && !isPrivateRoomId(roomId),
       canReadCode: this.chatAssistant.canReadCode ?? false,
     };
-  }
-
-  getRoomAIStatus(roomId?: string): RoomAIStatus {
-    return this.streak.getStatus(normalizeRoomId(roomId));
   }
 
   // --- Room reset and debugging ---
@@ -471,21 +462,16 @@ export class ChatOrchestrator extends EventEmitter {
    */
   getLatestPrompt(roomId?: string): PromptRecord | null {
     const room = normalizeRoomId(roomId);
-    const { maxMessages } = this.contextManager.getConfig();
     return (
       this.contextManager
-        .getContext(maxMessages, room)
-        .filter((message) => message.senderType === "ai" && message.aiId)
+        .getContext(this.contextManager.maxMessages, room)
+        .flatMap(({ senderType, aiId }) =>
+          senderType === "ai" && aiId ? [aiId] : [],
+        )
         .reverse()
-        .map((message) => this.promptLog.get(room, message.aiId as string))
+        .map((aiId) => this.promptLog.get(room, aiId))
         .find((record) => record !== undefined) ?? null
     );
-  }
-
-  // --- Public API ---
-
-  addMessage(message: ContextMessage) {
-    this.messageBroker.enqueueMessage(message);
   }
 
   /**
@@ -502,6 +488,8 @@ export class ChatOrchestrator extends EventEmitter {
       ? toReplyFields(quoted)
       : null;
   }
+
+  // --- Status and lifecycle ---
 
   getStatus() {
     return {
@@ -521,8 +509,6 @@ export class ChatOrchestrator extends EventEmitter {
     return this.responseQueue.activeResponseCount;
   }
 
-  // --- Background conversation ---
-
   startBackgroundConversation() {
     this.backgroundLoop.start();
   }
@@ -541,7 +527,7 @@ export class ChatOrchestrator extends EventEmitter {
     this.messageBroker.clearQueue();
     this.responseQueue.clear();
     this.streak.clear();
-    this.heldRooms.clear();
+    this.roomScope.clear();
     this.unanswered.clear();
   }
 }

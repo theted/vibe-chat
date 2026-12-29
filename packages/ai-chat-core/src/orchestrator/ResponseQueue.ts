@@ -1,18 +1,20 @@
 /**
- * ResponseQueue - Manages queued AI responses with concurrency limiting
+ * ResponseQueue - Holds scheduled AI responses until they are due, and
+ * limits how many are generated at once.
  */
 
 import type { ContextMessage } from "@/types/orchestrator.js";
 
-type QueuedResponse = {
+export type QueuedResponse = {
   aiId: string;
   roomId: string;
   isUserResponse: boolean;
   options: GenerateResponseOptions;
+  /** Ms epoch from which the response may be dispatched. */
   scheduledTime: number;
 };
 
-type GenerateResponseOptions = {
+export type GenerateResponseOptions = {
   /** The message this response answers was @mentioning this AI. */
   isMentioned?: boolean;
   /**
@@ -32,7 +34,12 @@ type ResponseHandler = (
   options: GenerateResponseOptions,
 ) => void | Promise<void>;
 
-export type { QueuedResponse, GenerateResponseOptions };
+type ResponseQueueOptions = {
+  maxConcurrent: number;
+  /** Checked at dispatch time; a false answer drops the response. */
+  canDispatch: (response: QueuedResponse) => boolean;
+  onDispatch: ResponseHandler;
+};
 
 /**
  * Manages a time-ordered queue of AI responses, dispatching each once it is
@@ -42,30 +49,12 @@ export class ResponseQueue {
   private queue: QueuedResponse[] = [];
   private activeCount = 0;
   private activeByRoom = new Map<string, number>();
-  private maxConcurrent: number;
-  private isCleared = false;
-  private canDispatch: (response: QueuedResponse) => boolean;
-  private onDispatch: ResponseHandler;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(options: {
-    maxConcurrent: number;
-    /** Checked at dispatch time; a false answer drops the response. */
-    canDispatch: (response: QueuedResponse) => boolean;
-    onDispatch: ResponseHandler;
-  }) {
-    this.maxConcurrent = options.maxConcurrent;
-    this.canDispatch = options.canDispatch;
-    this.onDispatch = options.onDispatch;
-  }
-
-  enqueue(response: QueuedResponse): void {
-    this.enqueueBatch([response]);
-  }
+  constructor(private readonly options: ResponseQueueOptions) {}
 
   enqueueBatch(responses: QueuedResponse[]): void {
     if (responses.length === 0) return;
-    this.isCleared = false;
     this.queue.push(...responses);
     this.sortQueue();
     this.process();
@@ -127,9 +116,9 @@ export class ResponseQueue {
     return queued + (this.activeByRoom.get(roomId) ?? 0);
   }
 
+  /** Drop everything queued. Responses already generating finish as usual. */
   clear(): void {
     this.queue = [];
-    this.isCleared = true;
     this.clearTimer();
   }
 
@@ -158,7 +147,7 @@ export class ResponseQueue {
     };
     try {
       Promise.resolve(
-        this.onDispatch(aiId, roomId, isUserResponse, options),
+        this.options.onDispatch(aiId, roomId, isUserResponse, options),
       ).catch(release);
     } catch (error) {
       release(error);
@@ -183,16 +172,14 @@ export class ResponseQueue {
    */
   private process(): void {
     this.clearTimer();
-    if (this.isCleared) return;
+    const { maxConcurrent, canDispatch } = this.options;
 
     const now = Date.now();
-    while (
-      this.queue.length > 0 &&
-      this.activeCount < this.maxConcurrent &&
-      this.queue[0].scheduledTime <= now
-    ) {
-      const response = this.queue.shift() as QueuedResponse;
-      if (!this.canDispatch(response)) continue;
+    while (this.activeCount < maxConcurrent) {
+      const response = this.queue[0];
+      if (!response || response.scheduledTime > now) break;
+      this.queue.shift();
+      if (!canDispatch(response)) continue;
 
       this.activeCount += 1;
       this.activeByRoom.set(
@@ -202,7 +189,7 @@ export class ResponseQueue {
       this.dispatch(response);
     }
 
-    if (this.queue.length === 0 || this.activeCount >= this.maxConcurrent) {
+    if (this.queue.length === 0 || this.activeCount >= maxConcurrent) {
       return;
     }
 

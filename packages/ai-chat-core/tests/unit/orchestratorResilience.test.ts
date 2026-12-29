@@ -7,23 +7,15 @@
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { BackgroundConversationLoop } from "@/orchestrator/BackgroundConversationLoop.js";
 import { ChatOrchestrator } from "@/orchestrator/ChatOrchestrator.js";
-import type { IAIService } from "@/types/index.js";
-import type { ContextMessage } from "@/types/orchestrator.js";
+import {
+  addFakeAI,
+  fromPersonUnanswered,
+  wait,
+} from "../helpers/orchestratorFakes.js";
 
 const MAIN_ROOM = "default";
 const PRIVATE_ROOM = "private:ada:TEST_AI";
 const AI_ID = "TEST_AI";
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const userMessage = (content: string, roomId = MAIN_ROOM): ContextMessage => ({
-  sender: "Ada",
-  senderType: "user",
-  content,
-  roomId,
-  // Keeps handleMessage from scheduling replies; tests generate them directly
-  suppressAIResponses: true,
-});
 
 describe("ChatOrchestrator resilience", () => {
   let orchestrator: ChatOrchestrator;
@@ -34,26 +26,15 @@ describe("ChatOrchestrator resilience", () => {
     orchestrator.stopBackgroundConversation();
     const releases: Array<() => void> = [];
     let heldCalls = 0;
-    const service = {
-      generateResponse: async () => {
+    addFakeAI(orchestrator, AI_ID, {
+      reply: async () => {
         if (heldCalls > 0) {
           heldCalls -= 1;
           await new Promise<void>((resolve) => releases.push(resolve));
         }
         return "Hi.";
       },
-      getModel: () => "test-model-1",
-    } as unknown as IAIService;
-    orchestrator.aiServices.set(AI_ID, {
-      id: AI_ID,
-      name: "Test AI",
-      displayName: "Test AI",
-      alias: "test-ai",
-      normalizedAlias: "testai",
-      isActive: true,
-      service,
     });
-    orchestrator.activeAIs.push(AI_ID);
     return {
       /** Make the next `count` replies wait until released. */
       holdNext: (count = 1) => {
@@ -70,8 +51,10 @@ describe("ChatOrchestrator resilience", () => {
 
   it("keeps an AI marked as generating until its last reply is done", async () => {
     const { holdNext, releaseAll } = setup();
-    await orchestrator.handleMessage(userMessage("main"));
-    await orchestrator.handleMessage(userMessage("private", PRIVATE_ROOM));
+    await orchestrator.handleMessage(fromPersonUnanswered("main"));
+    await orchestrator.handleMessage(
+      fromPersonUnanswered("private", PRIVATE_ROOM),
+    );
 
     holdNext(1);
     const slow = orchestrator.generateAIResponse(AI_ID, MAIN_ROOM);
@@ -98,7 +81,7 @@ describe("ChatOrchestrator resilience", () => {
       throw new Error("listener blew up again");
     });
     orchestrator.on("ai-response", () => events.push("response"));
-    await orchestrator.handleMessage(userMessage("hello"));
+    await orchestrator.handleMessage(fromPersonUnanswered("hello"));
 
     await orchestrator.generateAIResponse(AI_ID, MAIN_ROOM);
 
@@ -110,7 +93,7 @@ describe("ChatOrchestrator resilience", () => {
 
   it("does not spend a room's AI budget on a reply dropped by /clear", async () => {
     const { holdNext, releaseAll } = setup();
-    await orchestrator.handleMessage(userMessage("old topic"));
+    await orchestrator.handleMessage(fromPersonUnanswered("old topic"));
 
     holdNext(1);
     const generating = orchestrator.generateAIResponse(AI_ID, MAIN_ROOM);
@@ -129,7 +112,7 @@ describe("ChatOrchestrator resilience", () => {
       orchestrator as unknown as { backgroundLoop: BackgroundConversationLoop }
     ).backgroundLoop;
 
-    await orchestrator.handleMessage(userMessage("anyone there?"));
+    await orchestrator.handleMessage(fromPersonUnanswered("anyone there?"));
 
     expect(loop.isRunning).toBe(false);
   });
@@ -141,7 +124,7 @@ describe("ChatOrchestrator resilience", () => {
       throw new Error("context is broken");
     };
 
-    orchestrator.addMessage(userMessage("hello"));
+    orchestrator.addMessage(fromPersonUnanswered("hello"));
     await wait(30);
 
     expect(logged).toHaveBeenCalled();
@@ -153,6 +136,7 @@ describe("BackgroundConversationLoop", () => {
   const makeLoop = () => {
     let ticks = 0;
     const loop = new BackgroundConversationLoop({
+      delays: { minBackgroundDelay: 0, maxBackgroundDelay: 0 },
       isAsleep: () => false,
       hasActiveAIs: () => true,
       getLastAIMessageTime: () => Date.now(),
@@ -160,7 +144,6 @@ describe("BackgroundConversationLoop", () => {
         ticks += 1;
       },
       triggerReopening: () => undefined,
-      getDelays: () => ({ minBackgroundDelay: 0, maxBackgroundDelay: 0 }),
     });
     return { loop, getTicks: () => ticks };
   };

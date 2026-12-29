@@ -1,27 +1,36 @@
 /**
  * Message Broker - Delivers messages to the orchestrator one at a time, in
- * priority order (people before AIs), and fans delivered messages out.
+ * priority order (people before AIs).
  *
  * Events:
  * - "message-ready" (QueuedMessage): the message's turn to be handled.
- * - "broadcast" ({ message, roomId }): a handled message, for the transport.
  * - "message-error" ({ message, error }): a "message-ready" listener threw.
  */
 
 import { EventEmitter } from "events";
-import {
-  ContextMessage,
-  MessageBrokerConfig,
-  QueuedMessage,
-  QueueStatus,
-} from "@/types/orchestrator.js";
+import type { ContextMessage } from "@/types/orchestrator.js";
 import { MESSAGE_PRIORITY } from "./constants.js";
+
+type MessageBrokerConfig = {
+  maxQueueSize: number;
+  /** Pause between two deliveries, so a burst can't monopolise the loop. */
+  processingDelayMs: number;
+};
+
+type QueuedMessage = ContextMessage & {
+  priority: number;
+  queuedAt: number;
+};
+
+type QueueStatus = {
+  queueLength: number;
+  isProcessing: boolean;
+  maxQueueSize: number;
+};
 
 const DEFAULT_CONFIG: MessageBrokerConfig = {
   maxQueueSize: 1000,
   processingDelayMs: 10,
-  defaultUserPriority: MESSAGE_PRIORITY.USER,
-  defaultAIPriority: MESSAGE_PRIORITY.AI_BACKGROUND,
 };
 
 const sleep = (ms: number): Promise<void> =>
@@ -50,7 +59,7 @@ export class MessageBroker extends EventEmitter {
    * full is dropped (and logged): refusing one message beats growing without
    * bound when nothing is draining the queue.
    */
-  enqueueMessage(message: ContextMessage, priority?: number): void {
+  enqueueMessage(message: ContextMessage): void {
     if (this.messageQueue.length >= this.config.maxQueueSize) {
       console.error(
         `[MessageBroker] Queue is full (${this.config.maxQueueSize}); dropping a message from ${message.sender ?? "unknown"}`,
@@ -62,7 +71,12 @@ export class MessageBroker extends EventEmitter {
       ...message,
       timestamp: message.timestamp || Date.now(),
       id: message.id || generateMessageId(),
-      priority: this.determinePriority(message, priority),
+      // A person's message always goes first; an AI's carries its own
+      // priority (a reply to a person outranks background chatter)
+      priority:
+        message.senderType === "user"
+          ? MESSAGE_PRIORITY.USER
+          : (message.priority ?? MESSAGE_PRIORITY.AI_BACKGROUND),
       queuedAt: Date.now(),
     });
 
@@ -75,7 +89,7 @@ export class MessageBroker extends EventEmitter {
    * on, and `isProcessing` is always cleared, so one bad message can't stop
    * every later one from being delivered.
    */
-  async processQueue(): Promise<void> {
+  private async processQueue(): Promise<void> {
     if (this.isProcessing) return;
 
     this.isProcessing = true;
@@ -89,11 +103,6 @@ export class MessageBroker extends EventEmitter {
     } finally {
       this.isProcessing = false;
     }
-  }
-
-  /** Hand a handled message to the transport. */
-  broadcastMessage(message: ContextMessage, roomId?: string): void {
-    this.emit("broadcast", { message, roomId });
   }
 
   getQueueStatus(): QueueStatus {
@@ -146,14 +155,5 @@ export class MessageBroker extends EventEmitter {
     } else {
       this.messageQueue.splice(index, 0, message);
     }
-  }
-
-  private determinePriority(
-    message: ContextMessage,
-    explicitPriority?: number,
-  ): number {
-    if (explicitPriority !== undefined) return explicitPriority;
-    if (message.senderType === "user") return this.config.defaultUserPriority;
-    return message.priority ?? this.config.defaultAIPriority;
   }
 }

@@ -8,21 +8,17 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type FakeTimers from "@sinonjs/fake-timers";
 import type { ChatOrchestrator } from "@ai-chat/core";
 import {
-  createEventCollector,
   createTestOrchestrator,
+  findMockAI,
   installFakeClock,
   installMockRegistry,
+  NO_BACKGROUND,
   tickUntil,
   type CollectedEvents,
   type MockAIService,
 } from "../helpers/orchestratorTestUtils.js";
 
 const ROOM = "default";
-// Long enough that background chatter never interferes
-const NO_BACKGROUND = {
-  minBackgroundDelay: 10_000_000,
-  maxBackgroundDelay: 10_000_000,
-};
 
 type BroadcastMessage = {
   id?: string;
@@ -42,11 +38,10 @@ let broadcasts: BroadcastMessage[];
 beforeEach(async () => {
   clock = installFakeClock();
   restoreRegistry = installMockRegistry();
-  ({ orchestrator } = await createTestOrchestrator({
+  ({ orchestrator, events } = await createTestOrchestrator({
     aiCount: 4,
     ...NO_BACKGROUND,
   }));
-  events = createEventCollector(orchestrator);
   broadcasts = [];
   orchestrator.on("message-broadcast", ({ message }) =>
     broadcasts.push(message),
@@ -59,13 +54,7 @@ afterEach(() => {
   clock.uninstall();
 });
 
-const aiByName = (displayName: string) => {
-  const ai = [...orchestrator.aiServices.values()].find(
-    (candidate) => candidate.displayName === displayName,
-  );
-  if (!ai) throw new Error(`No AI named ${displayName}`);
-  return ai;
-};
+const aiByName = (displayName: string) => findMockAI(orchestrator, displayName);
 
 const aiReplies = () =>
   broadcasts.filter((message) => message.senderType === "ai");
