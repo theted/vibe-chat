@@ -50,6 +50,14 @@ describe("play", () => {
     );
   });
 
+  it("types emoji whole", async () => {
+    sandbox.writeConversation("old.json", {
+      messages: [{ from: "User", content: "Hi 👋🏽 there" }],
+    });
+    const { stdout } = await play("conversations/old.json");
+    expect(stdout).toContain("Hi 👋🏽 there");
+  });
+
   it("fails without a file, with a missing one and with a broken one", async () => {
     sandbox.writeConversation("broken.json", { topic: "No messages" });
     const runs = [

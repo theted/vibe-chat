@@ -54,8 +54,9 @@ const colorForName = (name: string): string =>
   ANSI_COLORS[hashString(name) % ANSI_COLORS.length];
 
 const typeOut = async (text: string): Promise<void> => {
-  for (let i = 0; i < text.length; i++) {
-    process.stdout.write(text[i]);
+  // By code point: half an emoji prints as garbage
+  for (const character of text) {
+    process.stdout.write(character);
     await sleep(TYPING_DELAY_MS);
   }
 };
