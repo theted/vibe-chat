@@ -7,6 +7,7 @@
 import {
   findMentionSuggestions,
   getActiveParticipants,
+  getUsernameHandles,
   replaceMentions,
   toMentionHandle,
   type MentionSuggestion,
@@ -28,7 +29,7 @@ export const getMentionHandles = (
   return [
     ...new Set([
       ...models.map(({ alias }) => toMentionHandle(alias)),
-      ...usernames,
+      ...usernames.flatMap(getUsernameHandles),
     ]),
   ].filter(Boolean);
 };

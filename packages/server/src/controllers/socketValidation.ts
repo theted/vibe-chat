@@ -8,63 +8,44 @@ import {
   DEFAULT_ROOM_ID,
   MAX_PRIVATE_ROOM_AIS,
   MESSAGE_MAX_LENGTH,
+  USERNAME_RULE,
   getPrivateRoomAiIds,
   getPrivateRoomOwner,
   isPrivateRoomId,
+  isValidUsername,
+  normalizeUsername,
 } from "@ai-chat/ai-configs";
 
 import {
   RESERVED_ROOM_IDS,
   ROOM_ID_MAX_LENGTH,
-  USERNAME_MAX_LENGTH,
 } from "@/config/serverConfig.js";
 
 /** What came of checking a payload: a value to trust, or what to reply. */
 type Parsed<T> = { valid: true; value: T } | { valid: false; message: string };
 
-type TextRules = {
-  /** Names the field in the "is required" reply. */
-  label: string;
-  maxLength: number;
-  /** Reply for a value over maxLength or not matching `pattern`. */
-  invalidMessage: string;
-  pattern?: RegExp;
-};
-
-const USERNAME_PATTERN = /^[a-zA-Z0-9_-]+$/;
-// Everything a room id is built from: usernames, AI ids and aliases, and the
-// ":" and "+" that join them in a private room id
+// Room names, AI ids and aliases, and the ":" and "+" that join them in a
+// private room id. Its owner's name follows the username rule instead.
 const ROOM_ID_PATTERN = /^[a-zA-Z0-9_.:+-]+$/;
 
-/** A trimmed, non-empty string within the length cap (and pattern, if any). */
-const validateText = (
-  input: unknown,
-  { label, maxLength, invalidMessage, pattern }: TextRules,
-): Parsed<string> => {
-  const value = typeof input === "string" ? input.trim() : "";
-  if (!value) {
-    return { valid: false, message: `${label} is required` };
-  }
-  if (value.length > maxLength || (pattern && !pattern.test(value))) {
-    return { valid: false, message: invalidMessage };
-  }
-  return { valid: true, value };
+const validateUsername = (input: unknown): Parsed<string> => {
+  const value = typeof input === "string" ? normalizeUsername(input) : "";
+  if (!value) return { valid: false, message: "Username is required" };
+  return isValidUsername(value)
+    ? { valid: true, value }
+    : { valid: false, message: `That name can't be used. ${USERNAME_RULE}` };
 };
 
-const validateUsername = (username: unknown): Parsed<string> =>
-  validateText(username, {
-    label: "Username",
-    maxLength: USERNAME_MAX_LENGTH,
-    pattern: USERNAME_PATTERN,
-    invalidMessage: `Username must be 1-${USERNAME_MAX_LENGTH} characters, letters, numbers, dash, underscore only`,
-  });
-
-const validateMessageContent = (content: unknown): Parsed<string> =>
-  validateText(content, {
-    label: "Message content",
-    maxLength: MESSAGE_MAX_LENGTH,
-    invalidMessage: `Message too long (max ${MESSAGE_MAX_LENGTH} characters)`,
-  });
+const validateMessageContent = (input: unknown): Parsed<string> => {
+  const value = typeof input === "string" ? input.trim() : "";
+  if (!value) return { valid: false, message: "Message content is required" };
+  return value.length <= MESSAGE_MAX_LENGTH
+    ? { valid: true, value }
+    : {
+        valid: false,
+        message: `Message too long (max ${MESSAGE_MAX_LENGTH} characters)`,
+      };
+};
 
 // Longer than any id the client makes (a UUID), short enough to keep as a key
 const CLIENT_MESSAGE_ID_MAX_LENGTH = 64;
@@ -118,6 +99,15 @@ export type JoinRequest = {
 
 const INVALID_ROOM_MESSAGE = "That room can't be joined.";
 
+const isWellFormedRoomId = (roomId: string): boolean => {
+  if (roomId.length > ROOM_ID_MAX_LENGTH) return false;
+  const owner = getPrivateRoomOwner(roomId);
+  if (!owner) return ROOM_ID_PATTERN.test(roomId);
+  return (
+    isValidUsername(owner) && ROOM_ID_PATTERN.test(roomId.replace(owner, ""))
+  );
+};
+
 /**
  * Why this user can't join a private room, or null. A private room belongs to
  * the user its id names, and holds a bounded number of AIs. Usernames are not
@@ -160,8 +150,7 @@ export const parseJoinRoomPayload = (
   const roomId = rawRoomId.trim() || DEFAULT_ROOM_ID;
 
   if (
-    roomId.length > ROOM_ID_MAX_LENGTH ||
-    !ROOM_ID_PATTERN.test(roomId) ||
+    !isWellFormedRoomId(roomId) ||
     RESERVED_ROOM_IDS.has(roomId) ||
     isReservedRoomId(roomId)
   ) {

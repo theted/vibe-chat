@@ -4,6 +4,7 @@
 
 import Spinner from "./Spinner";
 import { HUMAN_VOICE_HUE } from "@/config/voices";
+import { getInitial } from "@/utils/formatters";
 import type { Participant } from "@/types";
 
 const HUMAN_HUES = [HUMAN_VOICE_HUE];
@@ -34,7 +35,7 @@ const UserParticipantsSection = ({
             className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-sm"
           >
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-raised font-display text-xs font-bold text-muted">
-              {participant.username.charAt(0).toUpperCase()}
+              {getInitial(participant.username)}
             </span>
             <span className="min-w-0 flex-1 truncate text-fg">
               {participant.username}

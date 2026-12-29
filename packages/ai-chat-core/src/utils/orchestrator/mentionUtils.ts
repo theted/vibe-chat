@@ -44,9 +44,14 @@ export const responseIncludesMention = (
   response: string,
   mentionHandle: string,
 ): boolean => {
+  // A token ends at a space, so a person's "Ada Lovelace" is looked up whole
+  const name = mentionHandle.replace(/^@/, "");
+  if (name.includes(" ")) {
+    return response.toLowerCase().includes(`@${name.toLowerCase()}`);
+  }
   // Same alias-resolution pipeline parseMentions applies to response tokens,
   // so "@chatgpt" in the response matches a "@GPT" target and vice versa
-  const targetKey = toMentionKey(mentionHandle.replace(/^@/, ""));
+  const targetKey = toMentionKey(name);
   return parseMentions(response).normalized.includes(targetKey);
 };
 

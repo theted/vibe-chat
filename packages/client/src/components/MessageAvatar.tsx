@@ -3,6 +3,8 @@
  * on its voice tint and hairline, or a human's initial on a neutral tile.
  */
 
+import { getInitial } from "@/utils/formatters";
+
 interface MessageAvatarProps {
   isAI: boolean;
   emoji?: string;
@@ -22,7 +24,7 @@ const MessageAvatar = ({ isAI, emoji, name }: MessageAvatarProps) =>
       className={`${TILE_CLASSES} bg-raised font-display text-sm font-bold text-muted`}
       aria-hidden="true"
     >
-      {name.charAt(0).toUpperCase()}
+      {getInitial(name)}
     </div>
   );
 

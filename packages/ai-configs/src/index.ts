@@ -57,6 +57,15 @@ export {
   normalizeRoomId,
 } from "./rooms.js";
 
+// The rule for people's names
+export {
+  USERNAME_MAX_LENGTH,
+  USERNAME_RULE,
+  getUsernameHandles,
+  isValidUsername,
+  normalizeUsername,
+} from "./usernames.js";
+
 // Limits shared by client and server
 export { MESSAGE_MAX_LENGTH } from "./limits.js";
 

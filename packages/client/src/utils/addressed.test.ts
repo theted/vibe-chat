@@ -32,6 +32,13 @@ describe("isAddressedTo", () => {
     expect(isAddressedTo(message(extra), "Ada")).toBe(false);
   });
 
+  it("finds a name with a space, whole", () => {
+    const isForAsa = (content: string) =>
+      isAddressedTo(message({ content }), "Åsa Öberg");
+    expect(isForAsa("nice one, @åsa öberg!")).toBe(true);
+    expect(isForAsa("nice one, @Åsa Öbergsson")).toBe(false);
+  });
+
   it("is false for a guest", () => {
     expect(isAddressedTo(message({ content: "@Ada" }), "")).toBe(false);
   });

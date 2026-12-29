@@ -76,6 +76,8 @@ describe("handleJoinRoom", () => {
     ["an id with spaces inside", "my room"],
     ["an oversized id", "r".repeat(5000)],
     ["a private id naming no model", "private:Ada:"],
+    ["a private id with a space in a model", "private:Ada:my model"],
+    ["a private id with a padded owner", `private: Ada:${AI}`],
   ])("refuses %s as the room", async (_label, roomId) => {
     const { context, connectedUsers, roomManager } = makeFakeContext({
       sockets: [makeFakeSocket("socket-1"), makeFakeSocket("socket-2")],
@@ -101,6 +103,35 @@ describe("handleJoinRoom", () => {
 
     expect(connectedUsers.get(socket.id)?.roomId).toBe("default");
     expect(socket.rooms.has(" default ")).toBe(false);
+  });
+
+  it("takes a name with a space and accents into its private room", async () => {
+    const { context, connectedUsers } = makeFakeContext({ aiIds: [AI] });
+    const socket = makeFakeSocket();
+    const roomId = `private:Åsa Öberg:${AI}`;
+
+    await handleJoinRoom(context, socket, {
+      username: "Åsa  Öberg ",
+      roomId,
+    });
+
+    expect(errorsOf(socket)).toEqual([]);
+    expect(connectedUsers.get(socket.id)).toMatchObject({
+      username: "Åsa Öberg",
+      roomId,
+    });
+  });
+
+  it("refuses a name that breaks the rule", async () => {
+    const { context, connectedUsers } = makeFakeContext();
+    const socket = makeFakeSocket();
+
+    await handleJoinRoom(context, socket, { username: "Ada\u200B" });
+
+    expect(errorsOf(socket)).toEqual([
+      expect.stringContaining("That name can't be used."),
+    ]);
+    expect(connectedUsers.size).toBe(0);
   });
 
   it("refuses somebody else's private room", async () => {

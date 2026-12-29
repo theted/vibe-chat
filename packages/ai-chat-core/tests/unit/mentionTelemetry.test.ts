@@ -35,6 +35,13 @@ describe("responseIncludesMention", () => {
     );
   });
 
+  it("finds a person's name with a space, whole", () => {
+    const names = (response: string) =>
+      responseIncludesMention(response, "@Ada Lovelace");
+    expect(names("Fair, @ada lovelace!")).toBeTrue();
+    expect(names("Fair, @Ada!")).toBeFalse();
+  });
+
   it("handles empty inputs", () => {
     expect(responseIncludesMention("", "@Bob")).toBeFalse();
     expect(responseIncludesMention("hello @Bob", "")).toBeFalse();

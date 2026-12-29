@@ -7,6 +7,7 @@
 import { useVoiceStyle } from "@/context/VoiceContext";
 import { useAIMetadata } from "@/hooks/useAIMetadata";
 import { isAddressedTo } from "@/utils/addressed";
+import { getInitial } from "@/utils/formatters";
 import { messageElementId } from "@/utils/messageAnchor";
 import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { Message } from "@/types";
@@ -32,7 +33,7 @@ const SenderFace = ({ message, aiParticipants }: SenderFaceProps) => {
       style={voice}
       title={senderName}
     >
-      {isAI ? senderEmoji || "🤖" : senderName.charAt(0).toUpperCase()}
+      {isAI ? senderEmoji || "🤖" : getInitial(senderName)}
     </span>
   );
 };
