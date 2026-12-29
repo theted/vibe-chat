@@ -6,20 +6,11 @@
 
 import {
   findMentionTokens,
-  normalizeAliasKey,
   replaceMentions,
-  resolveMentionTarget,
   suggestMentionHandle,
+  toMentionKey,
 } from "@ai-chat/ai-configs";
 import { MENTION_LIMITS } from "@/orchestrator/constants.js";
-
-/**
- * The canonical key a mention handle routes by: generic aliases resolve to
- * their participant alias first (`chatgpt` -> the GPT flagship), then
- * everything but letters and digits is dropped.
- */
-const toMentionKey = (handle: string): string =>
-  normalizeAliasKey(resolveMentionTarget(handle));
 
 /**
  * Parse @mentions from message content.

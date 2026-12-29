@@ -99,7 +99,7 @@ describe("MessageHistoryService", () => {
 
     it("getRecentMessages uses contextManager fallback", async () => {
       const mockContextManager = {
-        getContextForAI: (_limit: number) => [
+        getContext: (_limit: number) => [
           {
             id: "ctx-1",
             sender: "user1",
@@ -124,7 +124,7 @@ describe("MessageHistoryService", () => {
 
     it("handles missing fields in context entries", async () => {
       const mockContextManager = {
-        getContextForAI: () => [
+        getContext: () => [
           {
             content: "Minimal message",
           },
@@ -311,7 +311,7 @@ describe("MessageHistoryService", () => {
       const service = new MessageHistoryService({ redisClient: null });
 
       const mockContextManager = {
-        getContextForAI: (limit: number) => {
+        getContext: (limit: number) => {
           expect(limit).toBe(20);
           return [];
         },

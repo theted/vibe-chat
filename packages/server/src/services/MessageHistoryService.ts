@@ -183,7 +183,7 @@ export class MessageHistoryService {
     if (!contextManager) return [];
 
     return contextManager
-      .getContextForAI(this.recentMessageLimit, roomId)
+      .getContext(this.recentMessageLimit, roomId)
       .map((entry) => {
         const sender = entry.sender || "unknown";
         return {

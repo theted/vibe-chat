@@ -26,6 +26,7 @@ import {
   DEFAULT_ROOM_ID,
   isPrivateRoomId,
   normalizeRoomId,
+  parseBooleanFlag,
 } from "@ai-chat/ai-configs";
 import { AIRegistry } from "./AIRegistry.js";
 import { AIStreakTracker, type RoomAIStatus } from "./AIStreakTracker.js";
@@ -57,7 +58,6 @@ import {
   type ReplyFields,
 } from "@/utils/orchestrator/quoteReplies.js";
 import { describeUnanswered } from "@/utils/orchestrator/unanswered.js";
-import { getEnvFlag, parseBooleanEnvFlag } from "@/utils/stringUtils.js";
 
 /** What the server's @Chat can do, set once it starts (see setChatAssistant). */
 type ChatAssistantCapabilities = {
@@ -69,8 +69,8 @@ type ChatAssistantCapabilities = {
  * Orchestrates multi-AI conversations and background scheduling.
  */
 export class ChatOrchestrator extends EventEmitter {
-  /** Each room's conversation. The CLI swaps in a manager of its own. */
-  contextManager: ContextManager;
+  /** Each room's conversation. */
+  readonly contextManager: ContextManager;
   /** When an AI last posted in the default room (drives background chatter). */
   lastAIMessageTime = 0;
   private readonly registry = new AIRegistry();
@@ -92,7 +92,7 @@ export class ChatOrchestrator extends EventEmitter {
       resolveOrchestratorOptions(options);
     const isVerbose =
       options.verboseContextLogging ??
-      parseBooleanEnvFlag(getEnvFlag("AI_CHAT_VERBOSE_CONTEXT"));
+      parseBooleanFlag(process.env.AI_CHAT_VERBOSE_CONTEXT);
     const { registry, roomScope } = this;
 
     this.contextManager = new ContextManager(maxMessages);
@@ -189,7 +189,7 @@ export class ChatOrchestrator extends EventEmitter {
   ): Promise<ModelInitResult[]> {
     const skipHealthCheck =
       options?.skipHealthCheck ??
-      parseBooleanEnvFlag(getEnvFlag("AI_CHAT_SKIP_HEALTHCHECK"));
+      parseBooleanFlag(process.env.AI_CHAT_SKIP_HEALTHCHECK);
     return this.registry.initialize(aiConfigs, { skipHealthCheck });
   }
 

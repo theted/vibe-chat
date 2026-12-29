@@ -36,6 +36,7 @@ export {
   findMentionSuggestions,
   suggestMentionHandle,
   toMentionHandle,
+  toMentionKey,
 } from "./mentionHandles.js";
 export type { MentionSuggestion } from "./mentionHandles.js";
 

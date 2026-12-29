@@ -65,8 +65,12 @@ const maxEditsFor = (key: string) =>
     ? LONG_KEY_MAX_EDITS
     : SHORT_KEY_MAX_EDITS;
 
-/** Strict key a mention token routes by, after alias resolution. */
-const toRoutingKey = (token: string) =>
+/**
+ * The key a mention handle routes by: generic aliases resolve to their
+ * participant alias first (`chatgpt` -> the GPT flagship), then everything but
+ * letters and digits is dropped.
+ */
+export const toMentionKey = (token: string): string =>
   normalizeAliasKey(resolveMentionTarget(token));
 
 /**
@@ -84,7 +88,7 @@ export const suggestMentionHandle = (
   if (tokenKey.length < MENTION_SUGGESTION_MIN_KEY_LENGTH) return null;
   if (isKnownMentionAlias(token)) return null;
 
-  const routingKey = toRoutingKey(token);
+  const routingKey = toMentionKey(token);
   const keyed = handles
     .map((handle) => ({ handle, key: normalizeAliasKey(handle) }))
     .filter(({ key }) => key);

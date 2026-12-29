@@ -117,7 +117,7 @@ export const makeFakeOrchestrator = ({
     new EventEmitter(),
     stub<ChatOrchestrator>({
       aiServices: services,
-      contextManager: { getContextForAI: () => [] },
+      contextManager: { getContext: () => [] },
       findAIByNormalizedAlias: (normalized: string | null | undefined) =>
         [...services.values()].find(
           ({ id }) => id.toLowerCase().replace(/[^a-z0-9]/g, "") === normalized,

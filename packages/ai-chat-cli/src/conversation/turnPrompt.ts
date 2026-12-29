@@ -1,6 +1,11 @@
 /** The system prompt for one turn: core's group chat prompt plus the turn. */
 
-import { createEnhancedSystemPrompt, normalizeAliasKey } from "@ai-chat/core";
+import {
+  createEnhancedSystemPrompt,
+  normalizeAliasKey,
+  type ContextMessage,
+  type OrchestratorAIService,
+} from "@ai-chat/core";
 import type { ConversationEntry, Participant } from "@/types/cli.js";
 
 interface TurnPromptOptions {
@@ -11,10 +16,6 @@ interface TurnPromptOptions {
   turn: number;
   maxTurns: number;
 }
-
-// Core doesn't export the types of its prompt builder's arguments
-type PromptAI = Parameters<typeof createEnhancedSystemPrompt>[0];
-type PromptContext = Parameters<typeof createEnhancedSystemPrompt>[1];
 
 /** How many messages back a model counts as having taken part. */
 const ACTIVE_WINDOW = 50;
@@ -29,14 +30,14 @@ const buildGroupPrompt = ({
   // Ids by position, because one model can take part twice
   const idOf = (participant: Participant): string =>
     `participant-${participants.indexOf(participant)}`;
-  const toPromptAI = (participant: Participant): PromptAI => ({
+  const toPromptAI = (participant: Participant): OrchestratorAIService => ({
     id: idOf(participant),
     name: participant.name,
     displayName: participant.name,
     // Without the "@", which the prompt puts in front itself
     alias: normalizeAliasKey(participant.name),
   });
-  const context: PromptContext = entries
+  const context: ContextMessage[] = entries
     .slice(-ACTIVE_WINDOW)
     .map(({ content, from, speaker }) => ({
       content,

@@ -32,8 +32,6 @@ export {
   AI_DISPLAY_INFO,
   getActiveParticipants,
   normalizeAliasKey,
-  type AiDisplayInfo,
-  type AiDisplayInfoMap,
 } from "@ai-chat/ai-configs";
 
 // Shared utilities
@@ -45,20 +43,13 @@ export {
 } from "./utils/logger.js";
 
 // Orchestrator utilities (for CLI/consumer usage)
-export {
-  createEnhancedSystemPrompt,
-  type ChatAssistantPromptInfo,
-} from "./utils/orchestrator/promptBuilder.js";
+export { createEnhancedSystemPrompt } from "./utils/orchestrator/promptBuilder.js";
+export type { OrchestratorAIService } from "./utils/orchestrator/aiLookup.js";
+export type { ContextMessage } from "./types/orchestrator.js";
 export { replaceLongDashes } from "./utils/orchestrator/dashes.js";
 
 // Orchestrator components
 export { ChatOrchestrator } from "./orchestrator/ChatOrchestrator.js";
-export type {
-  UnansweredMessage,
-  UnansweredReason,
-} from "./utils/orchestrator/unanswered.js";
+export type { UnansweredMessage } from "./utils/orchestrator/unanswered.js";
 export { runWithConcurrencyLimit } from "./utils/concurrency.js";
-export type { ModelInitResult } from "./orchestrator/AIRegistry.js";
 export type { RoomAIStatus } from "./orchestrator/AIStreakTracker.js";
-export type { PromptRecord } from "./orchestrator/PromptLog.js";
-export { ContextManager } from "./orchestrator/ContextManager.js";

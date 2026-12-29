@@ -2,17 +2,17 @@
  * AIRegistry - Owns the set of initialized AI services.
  *
  * Holds the live `services` Map that the orchestrator exposes (and that the
- * server, CLI and tests read and mutate directly), so its identity is
- * preserved across the orchestrator's lifetime.
+ * server and tests read and mutate directly), so its identity is preserved
+ * across the orchestrator's lifetime.
  */
 
+import { normalizeAliasKey, toMentionHandle } from "@ai-chat/ai-configs";
 import { AIServiceFactory } from "@/services/AIServiceFactory.js";
 import type { OrchestratorAIService } from "@/utils/orchestrator/aiLookup.js";
 import {
   resolveTraits,
   type ConfiguredTraits,
 } from "@/utils/orchestrator/traits.js";
-import { normalizeAlias, toMentionAlias } from "@/utils/stringUtils.js";
 import { runWithConcurrencyLimit } from "@/utils/concurrency.js";
 
 const MAX_PARALLEL_AI_INITIALIZATIONS = 8;
@@ -48,7 +48,7 @@ const createServiceRecord = async (
   const displayName =
     config.displayName || `${service.getName()} ${service.getModel()}`;
   const rawAlias = config.alias || displayName;
-  const alias = toMentionAlias(rawAlias, displayName);
+  const alias = toMentionHandle(rawAlias, displayName);
 
   return {
     service,
@@ -58,7 +58,7 @@ const createServiceRecord = async (
     displayName,
     displayAlias: rawAlias,
     alias,
-    normalizedAlias: normalizeAlias(alias),
+    normalizedAlias: normalizeAliasKey(alias),
     emoji: config.emoji || "🤖",
     isActive: true,
     traits: resolveTraits(aiId, config.traits),

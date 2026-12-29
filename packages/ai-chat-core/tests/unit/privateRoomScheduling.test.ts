@@ -250,11 +250,11 @@ describe("room-scoped context", () => {
     addMessage(manager, "default", "public hello");
     addMessage(manager, PRIVATE_ROOM, "private secret");
 
-    const privateContext = manager.getContextForAI(50, PRIVATE_ROOM);
+    const privateContext = manager.getContext(50, PRIVATE_ROOM);
     expect(privateContext).toHaveLength(1);
     expect(privateContext[0].content).toBe("private secret");
 
-    const publicContext = manager.getContextForAI(50, "default");
+    const publicContext = manager.getContext(50, "default");
     expect(publicContext).toHaveLength(1);
     expect(publicContext[0].content).toBe("public hello");
   });
@@ -263,8 +263,8 @@ describe("room-scoped context", () => {
     const manager = new ContextManager();
     addMessage(manager, undefined, "legacy message");
 
-    expect(manager.getContextForAI(50, "default")).toHaveLength(1);
-    expect(manager.getContextForAI(50, PRIVATE_ROOM)).toHaveLength(0);
+    expect(manager.getContext(50, "default")).toHaveLength(1);
+    expect(manager.getContext(50, PRIVATE_ROOM)).toHaveLength(0);
   });
 
   it("scopes the last message used for mention targeting", () => {
@@ -284,10 +284,10 @@ describe("room-scoped context", () => {
       addMessage(manager, "default", `public ${index}`);
     }
 
-    const privateContext = manager.getContextForAI(50, PRIVATE_ROOM);
+    const privateContext = manager.getContext(50, PRIVATE_ROOM);
     expect(privateContext).toHaveLength(1);
     expect(privateContext[0].content).toBe("keep me");
-    expect(manager.getContextForAI(50, "default")).toHaveLength(3);
+    expect(manager.getContext(50, "default")).toHaveLength(3);
   });
 
   it("keeps the evicted-message digest per room", () => {
@@ -331,7 +331,7 @@ describe("copying a room's context", () => {
 
     expect(manager.copyRoom(PRIVATE_ROOM, GROUP_ROOM)).toBe(2);
 
-    const groupContext = manager.getContextForAI(50, GROUP_ROOM);
+    const groupContext = manager.getContext(50, GROUP_ROOM);
     expect(groupContext.map((message) => message.content)).toEqual([
       "first",
       "second",
@@ -343,7 +343,7 @@ describe("copying a room's context", () => {
       "evicted earlier",
     );
     // The source room keeps its own conversation
-    expect(manager.getContextForAI(50, PRIVATE_ROOM)).toHaveLength(2);
+    expect(manager.getContext(50, PRIVATE_ROOM)).toHaveLength(2);
   });
 
   it("leaves a room that already has a conversation alone", () => {
@@ -353,7 +353,7 @@ describe("copying a room's context", () => {
 
     expect(manager.copyRoom(PRIVATE_ROOM, GROUP_ROOM)).toBe(0);
     expect(
-      manager.getContextForAI(50, GROUP_ROOM).map((message) => message.content),
+      manager.getContext(50, GROUP_ROOM).map((message) => message.content),
     ).toEqual(["the group's own"]);
   });
 });

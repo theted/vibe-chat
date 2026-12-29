@@ -8,13 +8,13 @@
  * never evicts a private chat's messages.
  */
 
+import { normalizeAliasKey, normalizeRoomId } from "@ai-chat/ai-configs";
 import type { ContextMessage } from "@/types/orchestrator.js";
-import { normalizeRoomId } from "@ai-chat/ai-configs";
 import { CONVERSATION_DIGEST } from "./constants.js";
 import type { MessageSender } from "@/utils/orchestrator/aiLookup.js";
+import { parseMentions } from "@/utils/orchestrator/mentionUtils.js";
 import { excerptForQuote } from "@/utils/orchestrator/responseUtils.js";
 import { formatDateTime } from "@/utils/orchestrator/timestamps.js";
-import { normalizeAlias, parseMentions } from "@/utils/stringUtils.js";
 
 /**
  * Who wrote a digest line, so the roster can tell which AIs have spoken even
@@ -56,7 +56,7 @@ export class ContextManager {
     const displayName = message.displayName || message.sender;
     const alias = message.alias || displayName;
     const normalizedAlias =
-      message.normalizedAlias || normalizeAlias(alias ?? "");
+      message.normalizedAlias || normalizeAliasKey(alias ?? "");
 
     const contextMessage: ContextMessage = {
       roomId: room,
@@ -197,25 +197,9 @@ export class ContextManager {
     return copies.length;
   }
 
-  /**
-   * The latest `limit` messages, oldest first. Scoped to a room when one is
-   * given; omitting roomId returns messages from every room, which is what
-   * the single-room CLI wants.
-   */
+  /** The latest `limit` messages of a room (the main one by default), oldest first. */
   getContext(limit = DEFAULT_CONTEXT_LIMIT, roomId?: string): ContextMessage[] {
-    const pool =
-      roomId === undefined
-        ? [...this.rooms.values()].flat()
-        : this.messagesFor(roomId);
-    return pool.slice(-limit);
-  }
-
-  /** Same as getContext; the name the server, CLI and tests use. */
-  getContextForAI(
-    limit = DEFAULT_CONTEXT_LIMIT,
-    roomId?: string,
-  ): ContextMessage[] {
-    return this.getContext(limit, roomId);
+    return this.messagesFor(roomId).slice(-limit);
   }
 
   /** The room's newest message, or null for an empty room. */

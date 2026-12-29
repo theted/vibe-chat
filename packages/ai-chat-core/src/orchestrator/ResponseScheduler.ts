@@ -32,16 +32,8 @@ import {
   calculateResponseDelay,
   sampleConversationalDelay,
   selectRespondingAIs,
+  type ResponseDelays,
 } from "@/utils/orchestrator/responseScheduling.js";
-
-export type ResponseDelays = {
-  minUserResponseDelay: number;
-  maxUserResponseDelay: number;
-  minBackgroundDelay: number;
-  maxBackgroundDelay: number;
-  minDelayBetweenAI: number;
-  maxDelayBetweenAI: number;
-};
 
 type ResponseSchedulerDeps = {
   registry: AIRegistry;

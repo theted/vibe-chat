@@ -3,11 +3,9 @@ import {
   findAIFromContextMessage,
   getMentionTokenForAI,
 } from "@/utils/orchestrator/aiLookup.js";
+import { determineInteractionStrategy } from "@/utils/orchestrator/interactionStrategy.js";
 import { limitMentionsInResponse } from "@/utils/orchestrator/mentionUtils.js";
-import {
-  buildTurnInstruction,
-  determineInteractionStrategy,
-} from "@/utils/orchestrator/strategyUtils.js";
+import { buildTurnInstruction } from "@/utils/orchestrator/turnInstruction.js";
 
 describe("user mention behavior", () => {
   it("marks the active user as the mention target when responding", () => {

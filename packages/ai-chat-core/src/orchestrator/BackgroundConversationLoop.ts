@@ -10,7 +10,7 @@
  */
 
 import { REOPENING, TIMING } from "./constants.js";
-import type { ResponseDelays } from "./ResponseScheduler.js";
+import type { ResponseDelays } from "@/utils/orchestrator/responseScheduling.js";
 
 type BackgroundLoopDeps = {
   delays: Pick<ResponseDelays, "minBackgroundDelay" | "maxBackgroundDelay">;

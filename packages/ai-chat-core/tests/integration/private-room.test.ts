@@ -96,18 +96,17 @@ describe("private room conversations", () => {
     // wait on the message landing in context rather than on an answer
     await tickUntil(
       clock,
-      () =>
-        orchestrator.contextManager.getContextForAI(50, "default").length > 0,
+      () => orchestrator.contextManager.getContext(50, "default").length > 0,
     );
 
     expect(
-      orchestrator.contextManager.getContextForAI(50, PRIVATE_ROOM),
+      orchestrator.contextManager.getContext(50, PRIVATE_ROOM),
     ).toHaveLength(0);
 
     simulateUserMessage(orchestrator, PRIVATE_ROOM, "private question");
     await tickUntil(clock, () => privateReplies().length > 0);
 
-    const privateContext = orchestrator.contextManager.getContextForAI(
+    const privateContext = orchestrator.contextManager.getContext(
       50,
       PRIVATE_ROOM,
     );
@@ -147,10 +146,7 @@ describe("private room conversations", () => {
     await tickUntil(clock, () => privateReplies().length > 0);
     await clock.tickAsync(2_000);
 
-    const publicContext = orchestrator.contextManager.getContextForAI(
-      50,
-      "default",
-    );
+    const publicContext = orchestrator.contextManager.getContext(50, "default");
     expect(
       publicContext.some((message) => message.content.includes(PRIVATE_SECRET)),
     ).toBe(false);
@@ -186,7 +182,7 @@ describe("private group conversations", () => {
     await clock.tickAsync(2_000);
 
     for (const roomId of ["default", PRIVATE_ROOM]) {
-      const context = orchestrator.contextManager.getContextForAI(50, roomId);
+      const context = orchestrator.contextManager.getContext(50, roomId);
       expect(
         context.some((message) => message.content.includes(PRIVATE_SECRET)),
       ).toBe(false);
@@ -199,10 +195,7 @@ describe("private group conversations", () => {
 
     orchestrator.copyRoomContext(PRIVATE_ROOM, GROUP_ROOM);
 
-    const groupContext = orchestrator.contextManager.getContextForAI(
-      50,
-      GROUP_ROOM,
-    );
+    const groupContext = orchestrator.contextManager.getContext(50, GROUP_ROOM);
     expect(groupContext[0]?.content).toBe("said before the group");
     // Copying never triggers replies of its own
     expect(repliesIn(GROUP_ROOM)).toHaveLength(0);

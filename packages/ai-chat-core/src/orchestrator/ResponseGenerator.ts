@@ -25,6 +25,7 @@ import {
   buildAIMessage,
   getSpeakerName,
 } from "@/utils/orchestrator/aiMessage.js";
+import { determineInteractionStrategy } from "@/utils/orchestrator/interactionStrategy.js";
 import { logAIContext } from "@/utils/orchestrator/logging.js";
 import { responseIncludesMention } from "@/utils/orchestrator/mentionUtils.js";
 import {
@@ -42,11 +43,8 @@ import {
   truncateResponse,
 } from "@/utils/orchestrator/responseUtils.js";
 import { scopeStrategy } from "@/utils/orchestrator/strategyScope.js";
-import {
-  buildTurnInstruction,
-  determineInteractionStrategy,
-} from "@/utils/orchestrator/strategyUtils.js";
 import { buildTranscript } from "@/utils/orchestrator/transcript.js";
+import { buildTurnInstruction } from "@/utils/orchestrator/turnInstruction.js";
 import { resolveServiceTimeout, runWithTimeout } from "@/utils/timeout.js";
 
 const LOG_EXCERPT_LENGTH = 100;
@@ -245,7 +243,7 @@ export class ResponseGenerator {
 
     // Scoped to the room so a private 1-1 chat never sees the main room's
     // conversation (and its replies never leak back into it)
-    const context = this.deps.contextManager.getContextForAI(
+    const context = this.deps.contextManager.getContext(
       CONTEXT_LIMITS.AI_CONTEXT_SIZE,
       roomId,
     );
