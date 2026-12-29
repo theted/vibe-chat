@@ -29,8 +29,8 @@ then match the client on normalized text too.
 
 Done 2026-12-29: guests get one "Join to talk" bar (`JoinBar`) where the
 notice and the disabled composer were. The composer only shows under it when
-it holds a draft, after a refused rejoin or a logout. Left: hide the header's
-join button on phones (`ChatHeader.tsx`).
+it holds a draft, after a refused rejoin or a logout. The header's join button
+is hidden on phones.
 
 ## 5. Done: empty room starters
 
