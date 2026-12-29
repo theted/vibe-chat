@@ -26,9 +26,12 @@ export interface SessionState {
   connection: ConnectionStatus;
   /** The login form's text; the user's name once joined. */
   username: string;
+  /** The name the last join-room request was sent under. */
+  joinUsername: string;
   /**
    * There is a name to join with as soon as the socket connects: saved by an
-   * earlier visit, or taken by the server in this one.
+   * earlier visit, or taken by the server in this one. Not one a guest is
+   * still typing.
    */
   hasSavedUsername: boolean;
   /** The "checking your session" overlay covers the app. */
@@ -84,6 +87,7 @@ const EMPTY_ROOM: RoomView = { messages: [], participants: [] };
 export const createInitialSession = (isConnected: boolean): SessionState => ({
   connection: { connected: isConnected },
   username: "",
+  joinUsername: "",
   hasSavedUsername: false,
   isAuthLoading: true,
   isJoined: false,

@@ -178,6 +178,8 @@ export const ROOM_EVENT_REDUCERS: EventReducers<RoomEventPayloads> = {
         : state.preview.messages;
     return {
       ...withAIStatus(state, payload.aiStatus),
+      // The form may have been edited while the join was under way
+      username: state.joinUsername || state.username,
       isJoined: true,
       isRejoining: false,
       isJoinPending: false,

@@ -57,6 +57,7 @@ const joinRequested = (
   // switch the connection dropped on
   ...(isRoomSwitch ? state : undoRoomSwitch(state)),
   currentRoomId: roomId,
+  joinUsername: state.username,
   isJoinPending: true,
   // Only a first join covers the app with the loading overlay: switching
   // rooms, or rejoining after a dropped connection, keeps the chat on
@@ -135,7 +136,13 @@ export const sessionReducer = (
         ? { ...state, username: action.username, hasSavedUsername: true }
         : { ...state, isAuthLoading: false };
     case "usernameChanged":
-      return { ...state, username: action.username };
+      return {
+        ...state,
+        username: action.username,
+        // A guest editing the name joins by submitting it. Left on, the
+        // saved-name join went out under whatever was typed so far
+        hasSavedUsername: state.isJoined && state.hasSavedUsername,
+      };
     case "authLoadingTimedOut":
       return { ...state, isAuthLoading: false };
     case "joinRequested":
