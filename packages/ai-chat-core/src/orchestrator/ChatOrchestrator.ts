@@ -10,8 +10,9 @@
  *    whoever it @mentions. Then "message-broadcast" is emitted.
  * 3. Each scheduled reply waits in the ResponseQueue until it is due and a
  *    concurrency slot is free.
- * 4. The ResponseGenerator writes the reply and posts it through
- *    addMessage(), back at step 1.
+ * 4. The ResponseGenerator writes the reply, claims one message of the
+ *    room's budget (AIStreakTracker; a room at its limit drops the reply)
+ *    and posts it through addMessage(), back at step 1.
  * On the side, BackgroundConversationLoop starts rounds of its own in the
  * main room, and UnansweredWatch reports a person's message nobody answered.
  *
