@@ -22,7 +22,6 @@ const ParticipantsList = ({
   aiParticipants = [],
   typingUsers = [],
   typingAIs = [],
-  isVisible = true,
   onAISelect,
   privateRoster = null,
   variant = "sidebar",
@@ -32,11 +31,6 @@ const ParticipantsList = ({
     typingUsers,
     typingAIs,
   );
-
-  if (!isVisible) return null;
-
-  // ChatView already resolved the placeholder-vs-server distinction
-  const aiList = toPanelAiParticipants(aiParticipants);
 
   return (
     <aside className={VARIANT_CLASSES[variant]}>
@@ -59,7 +53,8 @@ const ParticipantsList = ({
           isUserTyping={isUserTyping}
         />
         <AIParticipantsSection
-          aiList={aiList}
+          // ChatView already resolved the placeholder-vs-server distinction
+          aiList={toPanelAiParticipants(aiParticipants)}
           isAITyping={isAITyping}
           onAISelect={onAISelect}
           privateRoster={privateRoster}
