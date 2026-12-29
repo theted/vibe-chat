@@ -195,6 +195,13 @@ describe("logging out", () => {
     expect(shown(state)).toEqual(["main talk"]);
   });
 
+  it("turns back to the main room from a private chat", () => {
+    const state = after(adaInPrivate, { type: "loggedOut" });
+
+    expect(state.currentRoomId).toBe("default");
+    expect(state.roomInfo.roomId).toBeUndefined();
+  });
+
   it("isn't mistaken for a drop when the socket restarts", () => {
     const state = after(ada, { type: "loggedOut" }, connection(false));
 
