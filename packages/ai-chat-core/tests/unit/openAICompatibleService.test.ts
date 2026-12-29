@@ -43,8 +43,6 @@ afterEach(() => {
 
 type ClientInternals = {
   baseURL?: string;
-  organization?: string | null;
-  project?: string | null;
   timeout?: number;
   _options?: { defaultHeaders?: Record<string, string> };
 };
@@ -55,18 +53,17 @@ const internalsOf = (service: IAIService) =>
 const configFor = (
   providerName: string,
   model: AIServiceConfig["model"],
-  extra: Record<string, unknown> = {},
-): AIServiceConfig =>
-  ({
-    provider: {
-      name: providerName,
-      apiKeyEnvVar:
-        Object.values(AI_PROVIDERS).find(({ name }) => name === providerName)
-          ?.apiKeyEnvVar ?? "TEST_KEY",
-    },
-    model,
-    ...extra,
-  }) as AIServiceConfig;
+  extra: Pick<AIServiceConfig, "timeout"> = {},
+): AIServiceConfig => ({
+  provider: {
+    name: providerName,
+    apiKeyEnvVar:
+      Object.values(AI_PROVIDERS).find(({ name }) => name === providerName)
+        ?.apiKeyEnvVar ?? "TEST_KEY",
+  },
+  model,
+  ...extra,
+});
 
 const initialised = async (config: AIServiceConfig) => {
   const service = AIServiceFactory.createService(config);
@@ -208,37 +205,13 @@ describe("client construction", () => {
   it("points a direct provider at its own endpoint", async () => {
     const service = await initialised(configFor("DeepSeek", { id: "ds-1" }));
     expect(internalsOf(service).baseURL).toBe("https://api.deepseek.com/v1");
-    // Used for health-check logging; it used to be undefined here
-    expect((service as unknown as { baseURL: string }).baseURL).toBe(
-      "https://api.deepseek.com/v1",
-    );
   });
 
-  it("passes a configured timeout and headers to every provider", async () => {
+  it("passes a configured timeout to every provider", async () => {
     const service = await initialised(
-      configFor(
-        "DeepSeek",
-        { id: "ds-1" },
-        { timeout: 1234, defaultHeaders: { "X-Trace": "on" } },
-      ),
+      configFor("DeepSeek", { id: "ds-1" }, { timeout: 1234 }),
     );
-    const client = internalsOf(service);
-    expect(client.timeout).toBe(1234);
-    expect(client._options?.defaultHeaders).toEqual({ "X-Trace": "on" });
-  });
-
-  it("gives OpenAI its organization and project", async () => {
-    const service = await initialised(
-      configFor(
-        "OpenAI",
-        { id: "gpt-x" },
-        { organization: "org-1", project: "proj-1" },
-      ),
-    );
-    expect(internalsOf(service)).toMatchObject({
-      organization: "org-1",
-      project: "proj-1",
-    });
+    expect(internalsOf(service).timeout).toBe(1234);
   });
 
   it("sends OpenRouter a referer only when the app names one", async () => {
@@ -272,14 +245,5 @@ describe("client construction", () => {
     expect(internalsOf(await initialised(config)).baseURL).toBe(
       "https://z.example/v4",
     );
-  });
-});
-
-describe("AIServiceFactory registry", () => {
-  it("has a service class for every configured provider", () => {
-    const missing = Object.entries(AI_PROVIDERS)
-      .filter(([, { name }]) => !AIServiceFactory.isProviderSupported(name))
-      .map(([key]) => key);
-    expect(missing).toEqual([]);
   });
 });

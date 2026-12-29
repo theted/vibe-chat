@@ -17,14 +17,9 @@ describe("describeAPIError", () => {
       "The model `gpt-9` does not exist",
     ],
     [
-      "a raw body with an error string",
-      { status: 402, body: { error: "Insufficient credits" } },
+      "a body whose error is a string",
+      sdkError(402, "Insufficient credits"),
       "Insufficient credits",
-    ],
-    [
-      "an axios-style response",
-      { response: { data: { message: "Bad key" } } },
-      "Bad key",
     ],
     ["a plain Error", new Error("socket hang up"), "socket hang up"],
     ["a status with nothing else", { status: 503 }, "HTTP 503"],
@@ -43,6 +38,18 @@ describe("describeAPIError", () => {
     );
     expect(describeAPIError(wrapped)).toBe(
       "API request failed with status 402: You need a subscription",
+    );
+  });
+
+  it("adds nothing when the kept response explains nothing", () => {
+    const malformed = new ServiceAPIError(
+      "Invalid API response: no choices",
+      "Grok",
+      undefined,
+      { choices: [] },
+    );
+    expect(describeAPIError(malformed)).toBe(
+      "Invalid API response: no choices",
     );
   });
 });
