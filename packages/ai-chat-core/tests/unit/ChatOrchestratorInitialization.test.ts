@@ -114,4 +114,22 @@ describe("ChatOrchestrator initialization", () => {
 
     orchestrator.cleanup();
   });
+
+  it("keeps one entry for a model that is initialized twice", async () => {
+    const configs = buildConfigs(3);
+    const orchestrator = new ChatOrchestrator({
+      minBackgroundDelay: 1_000_000,
+      maxBackgroundDelay: 1_000_000,
+    });
+
+    await orchestrator.initializeAIs(configs);
+    const idsAfterFirst = [...orchestrator.activeAIs];
+    const results = await orchestrator.initializeAIs([configs[1]]);
+
+    expect(results.map((result) => result.status)).toEqual(["ok"]);
+    expect(orchestrator.activeAIs).toEqual(idsAfterFirst);
+    expect([...orchestrator.aiServices.keys()]).toEqual(idsAfterFirst);
+
+    orchestrator.cleanup();
+  });
 });

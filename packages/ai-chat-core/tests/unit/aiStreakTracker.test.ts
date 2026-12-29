@@ -35,6 +35,12 @@ describe("AIStreakTracker", () => {
       "sleep:default:message-limit-reached",
       "wake:default",
     ]);
+    expect(tracker.getStatus("default")).toMatchObject({
+      messageCount: 0,
+      remaining: 3,
+      isAsleep: false,
+      sleepReason: null,
+    });
     expect(tracker.claim("default")).toBe(true);
   });
 
