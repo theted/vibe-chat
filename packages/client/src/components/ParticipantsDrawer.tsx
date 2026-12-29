@@ -10,7 +10,7 @@ import type { ParticipantsListProps } from "@/types";
 
 interface ParticipantsDrawerProps extends Omit<
   ParticipantsListProps,
-  "variant" | "onClose" | "isVisible"
+  "variant" | "onClose"
 > {
   isOpen: boolean;
   isVisible: boolean;

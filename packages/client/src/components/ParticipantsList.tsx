@@ -4,11 +4,10 @@
  */
 
 import { useParticipantTyping } from "@/hooks/useParticipantTyping";
-import { MODAL_CLOSE_BUTTON_CLASSES } from "@/constants/modalStyles";
 import { toPanelAiParticipants } from "@/utils/participants";
 import UserParticipantsSection from "./UserParticipantsSection";
 import AIParticipantsSection from "./AIParticipantsSection";
-import Icon from "./Icon";
+import CloseButton from "./CloseButton";
 import type { ParticipantsListProps } from "@/types";
 
 // The sidebar only exists on wide screens; narrower ones open the drawer
@@ -23,7 +22,6 @@ const ParticipantsList = ({
   aiParticipants = [],
   typingUsers = [],
   typingAIs = [],
-  isVisible = true,
   onAISelect,
   privateRoster = null,
   variant = "sidebar",
@@ -34,11 +32,6 @@ const ParticipantsList = ({
     typingAIs,
   );
 
-  if (!isVisible) return null;
-
-  // ChatView already resolved the placeholder-vs-server distinction
-  const aiList = toPanelAiParticipants(aiParticipants);
-
   return (
     <aside className={VARIANT_CLASSES[variant]}>
       <div className="flex h-16 shrink-0 items-center justify-between px-5">
@@ -46,14 +39,11 @@ const ParticipantsList = ({
           In the room
         </h2>
         {onClose && (
-          <button
-            type="button"
+          <CloseButton
+            label="Close participants"
             onClick={onClose}
-            className={`${MODAL_CLOSE_BUTTON_CLASSES} -mr-2`}
-            aria-label="Close participants"
-          >
-            <Icon name="x-mark" className="h-4 w-4" />
-          </button>
+            className="-mr-2"
+          />
         )}
       </div>
 
@@ -63,7 +53,8 @@ const ParticipantsList = ({
           isUserTyping={isUserTyping}
         />
         <AIParticipantsSection
-          aiList={aiList}
+          // ChatView already resolved the placeholder-vs-server distinction
+          aiList={toPanelAiParticipants(aiParticipants)}
           isAITyping={isAITyping}
           onAISelect={onAISelect}
           privateRoster={privateRoster}

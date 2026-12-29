@@ -12,7 +12,7 @@ interface ErrorLogsPanelProps {
 }
 
 const ErrorLogsPanel = ({ errorLogs }: ErrorLogsPanelProps) =>
-  (errorLogs || []).length === 0 ? (
+  errorLogs.length === 0 ? (
     <p className={`${DASHBOARD_STYLES.panel} px-5 py-4 text-sm text-muted`}>
       No recent AI errors.
     </p>

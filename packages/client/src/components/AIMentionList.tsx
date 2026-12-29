@@ -11,8 +11,12 @@ import { useHueFor } from "@/context/VoiceContext";
 import { getModelVoiceKey, voiceStyle } from "@/utils/voice";
 import type { MentionOption } from "@/utils/aiSearch";
 
-const KBD_CLASSES =
-  "rounded border border-line bg-surface px-1 font-sans text-[10px] leading-4 text-muted";
+const KEY_HINTS = [
+  { keys: ["↑", "↓"], action: "move" },
+  { keys: ["Enter"], action: "mention" },
+  { keys: ["→"], action: "info" },
+  { keys: ["Esc"], action: "close" },
+];
 const INFO_BUTTON_CLASSES =
   "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-faint transition-colors hover:bg-raised hover:text-fg";
 
@@ -39,7 +43,6 @@ const AIMentionList = ({
 
   return (
     <motion.div
-      key="list"
       initial={SLIDE_VARIANTS.list.enter}
       animate={SLIDE_VARIANTS.list.center}
       exit={SLIDE_VARIANTS.list.exit}
@@ -115,19 +118,19 @@ const AIMentionList = ({
       </div>
 
       <div className="flex items-center gap-3 border-t border-line px-4 py-2 text-[11px] text-faint">
-        <span className="flex items-center gap-1">
-          <kbd className={KBD_CLASSES}>↑</kbd>
-          <kbd className={KBD_CLASSES}>↓</kbd> move
-        </span>
-        <span className="flex items-center gap-1">
-          <kbd className={KBD_CLASSES}>Enter</kbd> mention
-        </span>
-        <span className="flex items-center gap-1">
-          <kbd className={KBD_CLASSES}>→</kbd> info
-        </span>
-        <span className="flex items-center gap-1">
-          <kbd className={KBD_CLASSES}>Esc</kbd> close
-        </span>
+        {KEY_HINTS.map(({ keys, action }) => (
+          <span key={action} className="flex items-center gap-1">
+            {keys.map((key) => (
+              <kbd
+                key={key}
+                className="rounded border border-line bg-surface px-1 font-sans text-[10px] leading-4 text-muted"
+              >
+                {key}
+              </kbd>
+            ))}{" "}
+            {action}
+          </span>
+        ))}
       </div>
     </motion.div>
   );

@@ -1,8 +1,12 @@
+/**
+ * ToastContainer - short-lived notices stacked above the composer.
+ */
+
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import Icon from "./Icon";
 import type { ToastContainerProps, ToastType, IconName } from "@/types";
 
-const variants: Variants = {
+const VARIANTS: Variants = {
   initial: { opacity: 0, y: 12, scale: 0.98 },
   animate: {
     opacity: 1,
@@ -19,33 +23,23 @@ const variants: Variants = {
 };
 
 // Only the icon carries the tone; the toast itself stays a quiet surface
-const typeStyles: Record<ToastType, string> = {
-  success: "text-emerald-400",
-  info: "text-muted",
-  warning: "text-accent",
-  error: "text-danger",
+const TONES: Record<ToastType, { icon: IconName; className: string }> = {
+  success: { icon: "sparkle", className: "text-emerald-400" },
+  info: { icon: "chat", className: "text-muted" },
+  warning: { icon: "alert", className: "text-accent" },
+  error: { icon: "alert", className: "text-danger" },
 };
-
-const typeIcon: Record<ToastType, IconName> = {
-  success: "sparkle",
-  info: "chat",
-  warning: "alert",
-  error: "alert",
-};
-
-const resolveType = (type: string): ToastType =>
-  typeStyles[type as ToastType] ? (type as ToastType) : "info";
 
 const ToastContainer = ({ toasts }: ToastContainerProps) => (
   <div className="pointer-events-none fixed inset-x-0 bottom-28 z-[9999] flex justify-center px-4">
     <div className="flex w-full max-w-sm flex-col items-center gap-2">
       <AnimatePresence>
         {toasts.map((toast) => {
-          const tone = resolveType(toast.type);
+          const tone = TONES[toast.type];
           return (
             <motion.div
               key={toast.id}
-              variants={variants}
+              variants={VARIANTS}
               initial="initial"
               animate="animate"
               exit="exit"
@@ -53,8 +47,8 @@ const ToastContainer = ({ toasts }: ToastContainerProps) => (
               role="status"
             >
               <Icon
-                name={typeIcon[tone] || "sparkle"}
-                className={`h-4 w-4 shrink-0 ${typeStyles[tone]}`}
+                name={tone.icon}
+                className={`h-4 w-4 shrink-0 ${tone.className}`}
               />
               {toast.message}
             </motion.div>

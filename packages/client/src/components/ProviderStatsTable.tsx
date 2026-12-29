@@ -3,65 +3,86 @@
  */
 
 import { useState } from "react";
-import SortIndicator from "./SortIndicator";
-import type { SortColumn, SortDirection } from "./SortIndicator";
 import { formatResponseTime } from "@/utils/formatters";
 import { voiceStyleFor } from "@/utils/voice";
 import type { ProviderModelStat } from "@/types";
+
+type SortDirection = "ascending" | "descending";
+
+interface Column {
+  key: keyof ProviderModelStat;
+  label: string;
+  /** Right-aligned, so its digits line up down the column */
+  isNumeric?: boolean;
+}
+
+const COLUMNS: Column[] = [
+  { key: "provider", label: "Provider" },
+  { key: "model", label: "Model" },
+  { key: "requests", label: "Requests", isNumeric: true },
+  { key: "errors", label: "Errors", isNumeric: true },
+  { key: "meanResponseTimeMs", label: "Mean response", isNumeric: true },
+];
+
+const compareBy =
+  (key: Column["key"]) =>
+  (first: ProviderModelStat, second: ProviderModelStat): number => {
+    const [a, b] = [first[key], second[key]];
+    return typeof a === "string" ? a.localeCompare(String(b)) : a - Number(b);
+  };
+
+/** An arrow for the sorted column, a faint hint on the others. */
+const SortIndicator = ({ direction }: { direction?: SortDirection }) =>
+  direction ? (
+    <span className="ml-1 text-accent">
+      {direction === "ascending" ? "↑" : "↓"}
+    </span>
+  ) : (
+    <span className="ml-1 text-faint opacity-50">↕</span>
+  );
+
+const StatsRow = ({ stat }: { stat: ProviderModelStat }) => (
+  <tr style={voiceStyleFor(stat.provider)}>
+    <td className="py-2.5 pr-4">
+      <span className="flex items-center gap-2 font-medium text-fg">
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-voice" />
+        {stat.provider}
+      </span>
+    </td>
+    <td className="py-2.5 pr-4 text-muted">{stat.model}</td>
+    <td className="py-2.5 pr-4 text-right tabular-nums text-fg">
+      {stat.requests}
+    </td>
+    <td
+      className={`py-2.5 pr-4 text-right tabular-nums ${stat.errors > 0 ? "text-danger" : "text-faint"}`}
+    >
+      {stat.errors}
+    </td>
+    <td className="py-2.5 text-right tabular-nums text-fg">
+      {formatResponseTime(stat.meanResponseTimeMs)}
+    </td>
+  </tr>
+);
 
 interface ProviderStatsTableProps {
   providerModelStats: ProviderModelStat[];
 }
 
-const COLUMN_LABELS: Record<SortColumn, string> = {
-  provider: "Provider",
-  model: "Model",
-  requests: "Requests",
-  errors: "Errors",
-  meanResponseTimeMs: "Mean response",
-};
-
-// Numbers right-align so their digits line up down the column
-const NUMERIC_COLUMNS = new Set<SortColumn>([
-  "requests",
-  "errors",
-  "meanResponseTimeMs",
-]);
-
-const SORTABLE_COLUMNS = [
-  "provider",
-  "model",
-  "requests",
-  "errors",
-  "meanResponseTimeMs",
-] as const;
-
 const ProviderStatsTable = ({
   providerModelStats,
 }: ProviderStatsTableProps) => {
-  const [sortColumn, setSortColumn] = useState<SortColumn>("provider");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [sortKey, setSortKey] = useState<Column["key"]>("provider");
+  const [direction, setDirection] = useState<SortDirection>("ascending");
 
-  const handleSort = (column: SortColumn) => {
-    if (sortColumn === column) {
-      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
-    } else {
-      setSortColumn(column);
-      setSortDirection("asc");
-    }
+  const handleSort = (key: Column["key"]) => {
+    const isReversing = key === sortKey && direction === "ascending";
+    setSortKey(key);
+    setDirection(isReversing ? "descending" : "ascending");
   };
 
-  const sortedProviderStats = [...providerModelStats].sort(
-    (a: ProviderModelStat, b: ProviderModelStat) => {
-      const multiplier = sortDirection === "asc" ? 1 : -1;
-      const aVal = a[sortColumn];
-      const bVal = b[sortColumn];
-
-      if (typeof aVal === "string" && typeof bVal === "string") {
-        return multiplier * aVal.localeCompare(bVal);
-      }
-      return multiplier * ((aVal as number) - (bVal as number));
-    },
+  const compare = compareBy(sortKey);
+  const sortedStats = [...providerModelStats].sort((a, b) =>
+    direction === "ascending" ? compare(a, b) : -compare(a, b),
   );
 
   return (
@@ -69,68 +90,38 @@ const ProviderStatsTable = ({
       <table className="min-w-full text-left text-sm">
         <thead>
           <tr className="border-b border-line text-xs text-muted">
-            {SORTABLE_COLUMNS.map((col) => (
-              <th
-                key={col}
-                className={`py-2.5 pr-4 font-medium last:pr-0 ${NUMERIC_COLUMNS.has(col) ? "text-right" : ""}`}
-                aria-sort={
-                  sortColumn === col
-                    ? sortDirection === "asc"
-                      ? "ascending"
-                      : "descending"
-                    : undefined
-                }
-              >
-                <button
-                  type="button"
-                  onClick={() => handleSort(col)}
-                  className="select-none transition-colors hover:text-fg"
+            {COLUMNS.map(({ key, label, isNumeric }) => {
+              const sorted = key === sortKey ? direction : undefined;
+              return (
+                <th
+                  key={key}
+                  className={`py-2.5 pr-4 font-medium last:pr-0 ${isNumeric ? "text-right" : ""}`}
+                  aria-sort={sorted}
                 >
-                  {COLUMN_LABELS[col]}
-                  <SortIndicator
-                    column={col}
-                    activeColumn={sortColumn}
-                    direction={sortDirection}
-                  />
-                </button>
-              </th>
-            ))}
+                  <button
+                    type="button"
+                    onClick={() => handleSort(key)}
+                    className="select-none transition-colors hover:text-fg"
+                  >
+                    {label}
+                    <SortIndicator direction={sorted} />
+                  </button>
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
-          {sortedProviderStats.length === 0 ? (
+          {sortedStats.length === 0 && (
             <tr>
-              <td colSpan={SORTABLE_COLUMNS.length} className="py-4 text-muted">
+              <td colSpan={COLUMNS.length} className="py-4 text-muted">
                 No provider activity yet.
               </td>
             </tr>
-          ) : (
-            sortedProviderStats.map((stat) => (
-              <tr
-                key={`${stat.provider}-${stat.model}`}
-                style={voiceStyleFor(stat.provider)}
-              >
-                <td className="py-2.5 pr-4">
-                  <span className="flex items-center gap-2 font-medium text-fg">
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-voice" />
-                    {stat.provider}
-                  </span>
-                </td>
-                <td className="py-2.5 pr-4 text-muted">{stat.model}</td>
-                <td className="py-2.5 pr-4 text-right tabular-nums text-fg">
-                  {stat.requests}
-                </td>
-                <td
-                  className={`py-2.5 pr-4 text-right tabular-nums ${stat.errors > 0 ? "text-danger" : "text-faint"}`}
-                >
-                  {stat.errors}
-                </td>
-                <td className="py-2.5 text-right tabular-nums text-fg">
-                  {formatResponseTime(stat.meanResponseTimeMs)}
-                </td>
-              </tr>
-            ))
           )}
+          {sortedStats.map((stat) => (
+            <StatsRow key={`${stat.provider}-${stat.model}`} stat={stat} />
+          ))}
         </tbody>
       </table>
     </div>

@@ -4,10 +4,11 @@
  */
 
 import { motion } from "framer-motion";
-import Icon from "./Icon";
 import { SLIDE_VARIANTS } from "@/config/dialogAnimations";
 import { useVoiceStyle } from "@/context/VoiceContext";
 import { getModelVoiceKey } from "@/utils/voice";
+import { ACCENT_BUTTON_CLASSES } from "./buttonStyles";
+import Icon from "./Icon";
 import type { MentionOption } from "@/utils/aiSearch";
 
 interface AIDetailPreviewProps {
@@ -21,7 +22,6 @@ const AIDetailPreview = ({ item, onBack, onConfirm }: AIDetailPreviewProps) => {
 
   return (
     <motion.div
-      key="detail"
       initial={SLIDE_VARIANTS.detail.enter}
       animate={SLIDE_VARIANTS.detail.center}
       exit={SLIDE_VARIANTS.detail.exit}
@@ -60,7 +60,7 @@ const AIDetailPreview = ({ item, onBack, onConfirm }: AIDetailPreviewProps) => {
       <button
         type="button"
         onClick={onConfirm}
-        className="mt-5 w-full rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-opacity hover:opacity-90"
+        className={`${ACCENT_BUTTON_CLASSES} mt-5 w-full px-4 py-2`}
       >
         Mention @{item.name}
       </button>
