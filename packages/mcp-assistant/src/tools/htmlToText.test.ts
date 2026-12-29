@@ -49,3 +49,21 @@ describe("extractLinks", () => {
     ).toHaveLength(1);
   });
 });
+
+// browse parses up to 2 MB on the server's event loop, so a page of unclosed
+// tags must not make the parser rescan the rest of it from every "<"
+describe("hostile pages", () => {
+  const SIZE = 200_000;
+  const MAX_PARSE_MS = 1_000;
+
+  for (const unit of ["<", "<!--", "<script ", "<a ", "<title>", "a <p "]) {
+    test(`parses a page of repeated ${JSON.stringify(unit)} quickly`, () => {
+      const html = unit.repeat(Math.ceil(SIZE / unit.length));
+      const startedAt = performance.now();
+      htmlToText(html);
+      extractTitle(html);
+      extractLinks(html, new URL("https://example.com"), 25);
+      expect(performance.now() - startedAt).toBeLessThan(MAX_PARSE_MS);
+    }, 60_000);
+  }
+});
