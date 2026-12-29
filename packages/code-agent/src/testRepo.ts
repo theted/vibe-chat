@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import path from "path";
 
-export const FILES: Record<string, string> = {
+const FILES: Record<string, string> = {
   "README.md": "# Demo\n",
   "packages/server/src/app.ts": Array.from(
     { length: 30 },
