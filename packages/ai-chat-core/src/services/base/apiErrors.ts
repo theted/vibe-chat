@@ -52,9 +52,10 @@ export const describeAPIError = (error: unknown): string => {
 
   const message = readMessage(error);
   if (message) return message;
-  return typeof error.status === "number"
-    ? `HTTP ${error.status}`
-    : String(error);
+  if (typeof error.status === "number") return `HTTP ${error.status}`;
+  // A response body kept in apiError can be a plain object that explains
+  // nothing; String() would make it "[object Object]"
+  return error instanceof Error ? String(error) : "Unknown error";
 };
 
 const readStatus = (error: unknown): number | undefined =>

@@ -45,6 +45,18 @@ describe("describeAPIError", () => {
       "API request failed with status 402: You need a subscription",
     );
   });
+
+  it("adds nothing when the kept response explains nothing", () => {
+    const malformed = new ServiceAPIError(
+      "Invalid API response: no choices",
+      "Grok",
+      undefined,
+      { choices: [] },
+    );
+    expect(describeAPIError(malformed)).toBe(
+      "Invalid API response: no choices",
+    );
+  });
 });
 
 describe("toServiceAPIError", () => {
