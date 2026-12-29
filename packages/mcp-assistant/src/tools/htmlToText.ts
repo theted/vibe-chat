@@ -38,15 +38,24 @@ const decodeEntities = (text: string): string =>
  * took seconds, a full page minutes.
  */
 
-/** Replaces tags, only searching up to the last ">": no tag can end after it. */
-const replaceTags = (
+/**
+ * Replaces matches that end in `terminator`, only searching up to its last
+ * occurrence: nothing after that can be a complete match.
+ */
+const replaceEndingIn = (
+  terminator: string,
   html: string,
   pattern: RegExp,
   replacement: string,
 ): string => {
-  const end = html.lastIndexOf(">") + 1;
+  const last = html.lastIndexOf(terminator);
+  if (last === -1) return html;
+  const end = last + terminator.length;
   return html.slice(0, end).replace(pattern, replacement) + html.slice(end);
 };
+
+const replaceTags = (html: string, pattern: RegExp, replacement: string) =>
+  replaceEndingIn(">", html, pattern, replacement);
 
 type Element = {
   start: number;
@@ -104,8 +113,8 @@ const stripTags = (html: string): string =>
 // Elements whose content is never readable text
 const NON_CONTENT_OPENING =
   /<(script|style|noscript|svg|template|iframe|head)\b/gi;
-// An unclosed comment runs to the end of the page, as it does in a browser
-const COMMENT = /<!--(?:[\s\S]*?-->|[\s\S]*$)/g;
+// Closed ones only: a script may merely mention "<!--"
+const COMMENT = /<!--[\s\S]*?-->/g;
 const BLOCK_BOUNDARY =
   /<\/?(p|div|section|article|main|header|footer|li|tr|h[1-6]|pre|blockquote|table|ul|ol)\b[^>]*>|<br\s*\/?>/gi;
 
@@ -116,7 +125,7 @@ export const extractTitle = (html: string): string | null => {
 
 export const htmlToText = (html: string): string => {
   const content = removeElements(
-    html.replace(COMMENT, " "),
+    replaceEndingIn("-->", html, COMMENT, " "),
     NON_CONTENT_OPENING,
   );
   const lines = replaceTags(content, BLOCK_BOUNDARY, "\n");

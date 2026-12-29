@@ -16,6 +16,12 @@ const PAGE = `<!doctype html>
 </body></html>`;
 
 describe("htmlToText", () => {
+  test("keeps the page when a script only mentions an opening comment", () => {
+    const html = '<script>const open = "<!--";</script><p>Still here</p>';
+
+    expect(htmlToText(html)).toBe("Still here");
+  });
+
   test("keeps readable text and drops scripts, styles and comments", () => {
     const text = htmlToText(PAGE);
     expect(text).toContain("Getting started");
