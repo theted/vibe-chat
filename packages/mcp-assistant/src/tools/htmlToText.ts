@@ -32,34 +32,100 @@ const decodeEntities = (text: string): string =>
     return NAMED_ENTITIES[entity.toLowerCase()] ?? match;
   });
 
+/*
+ * The page is untrusted and parsed on the server's event loop, so nothing
+ * here may rescan the rest of it from every unclosed "<": 200 kB of those
+ * took seconds, a full page minutes.
+ */
+
+/** Replaces tags, only searching up to the last ">": no tag can end after it. */
+const replaceTags = (
+  html: string,
+  pattern: RegExp,
+  replacement: string,
+): string => {
+  const end = html.lastIndexOf(">") + 1;
+  return html.slice(0, end).replace(pattern, replacement) + html.slice(end);
+};
+
+type Element = {
+  start: number;
+  end: number;
+  openTag: string;
+  inner: string;
+};
+
+/**
+ * Each element from an opening match (group 1 is its name) to the first
+ * closing tag of that name. A name with no closer left is looked up only once.
+ */
+function* findElements(html: string, opening: RegExp): Generator<Element> {
+  const unclosed = new Set<string>();
+  let consumed = 0;
+  for (const match of html.matchAll(opening)) {
+    const name = match[1].toLowerCase();
+    if (match.index < consumed || unclosed.has(name)) continue;
+    const closing = new RegExp(`</${name}>`, "gi");
+    closing.lastIndex = match.index + match[0].length;
+    const close = closing.exec(html);
+    if (!close) {
+      unclosed.add(name);
+      continue;
+    }
+    consumed = closing.lastIndex;
+    yield {
+      start: match.index,
+      end: consumed,
+      openTag: match[0],
+      inner: html.slice(match.index + match[0].length, close.index),
+    };
+  }
+}
+
+/** Opening tags, matched only where they can still be followed by a ">". */
+const findTaggedElements = (html: string, opening: RegExp) =>
+  findElements(html.slice(0, html.lastIndexOf(">") + 1), opening);
+
+const removeElements = (html: string, opening: RegExp): string => {
+  let kept = "";
+  let from = 0;
+  for (const { start, end } of findElements(html, opening)) {
+    kept += `${html.slice(from, start)} `;
+    from = end;
+  }
+  return kept + html.slice(from);
+};
+
 const stripTags = (html: string): string =>
-  decodeEntities(html.replace(/<[^>]+>/g, " "))
+  decodeEntities(replaceTags(html, /<[^>]+>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
 
 // Elements whose content is never readable text
-const NON_CONTENT_ELEMENTS =
-  /<(script|style|noscript|svg|template|iframe|head)\b[\s\S]*?<\/\1>/gi;
+const NON_CONTENT_OPENING =
+  /<(script|style|noscript|svg|template|iframe|head)\b/gi;
+// An unclosed comment runs to the end of the page, as it does in a browser
+const COMMENT = /<!--(?:[\s\S]*?-->|[\s\S]*$)/g;
 const BLOCK_BOUNDARY =
   /<\/?(p|div|section|article|main|header|footer|li|tr|h[1-6]|pre|blockquote|table|ul|ol)\b[^>]*>|<br\s*\/?>/gi;
 
 export const extractTitle = (html: string): string | null => {
-  const match = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  return match ? stripTags(match[1]) || null : null;
+  const [title] = findTaggedElements(html, /<(title)[^>]*>/gi);
+  return title ? stripTags(title.inner) || null : null;
 };
 
-export const htmlToText = (html: string): string =>
-  decodeEntities(
-    html
-      .replace(/<!--[\s\S]*?-->/g, " ")
-      .replace(NON_CONTENT_ELEMENTS, " ")
-      .replace(BLOCK_BOUNDARY, "\n")
-      .replace(/<[^>]+>/g, " "),
-  )
+export const htmlToText = (html: string): string => {
+  const content = removeElements(
+    html.replace(COMMENT, " "),
+    NON_CONTENT_OPENING,
+  );
+  const lines = replaceTags(content, BLOCK_BOUNDARY, "\n");
+  return decodeEntities(replaceTags(lines, /<[^>]+>/g, " "))
     .split("\n")
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .join("\n");
+};
 
 export const extractLinks = (
   html: string,
@@ -68,11 +134,11 @@ export const extractLinks = (
 ): PageLink[] => {
   const links: PageLink[] = [];
   const seen = new Set<string>();
-  const anchor =
-    /<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
 
-  for (const [, href, inner] of html.matchAll(anchor)) {
+  for (const { openTag, inner } of findTaggedElements(html, /<(a)\b[^>]*>/gi)) {
     if (links.length >= limit) break;
+    const href = openTag.match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (!href) continue;
     let resolved: URL;
     try {
       resolved = new URL(decodeEntities(href), baseUrl);

@@ -80,3 +80,22 @@ it("turns an unexpected crash into a result the model can recover from", async (
     isError: true,
   });
 });
+
+// The API rejects a request holding half a surrogate pair, which would fail
+// the whole answer rather than one tool call
+it("never hands the model half an emoji from a capped result", async () => {
+  // Puts the pair astride browse's 12 000 character cap
+  const page = `${"a".repeat(11_999)}😀 and more`;
+  const fetched = spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(page, { headers: { "content-type": "text/plain" } }),
+  );
+
+  const outcome = await createToolset({ codebase }).run("browse", {
+    url: "http://93.184.215.14/",
+  });
+  fetched.mockRestore();
+
+  expect(outcome.isError).toBe(false);
+  expect(outcome.content).toContain("page truncated");
+  expect(JSON.stringify(outcome.content)).not.toContain("\\ud83d");
+});

@@ -13,6 +13,7 @@ import {
   INDEX_FORMAT_VERSION,
   INDEXED_EXTENSIONS,
 } from "./constants.js";
+import { sanitizeText } from "./sanitizeText.js";
 
 type FileInfo = {
   componentName?: string;
@@ -20,7 +21,7 @@ type FileInfo = {
   isReactComponent?: boolean;
 };
 
-type WorkspaceDocument = {
+export type WorkspaceDocument = {
   content: string;
   /** Stored in Chroma: changing a key here needs an INDEX_FORMAT_VERSION bump */
   metadata: FileInfo & Omit<ContentChunk, "content"> & { relativePath: string };
@@ -35,11 +36,6 @@ type WorkspaceFile = {
   relativePath: string;
   content: string;
 };
-
-// Lone UTF-16 surrogates break JSON serialisation of the Chroma request;
-// toWellFormed (Bun, Node 20+) swaps them for U+FFFD
-const sanitizeText = (text: string): string =>
-  (text as string & { toWellFormed: () => string }).toWellFormed();
 
 const EXPORTED_NAME =
   /(?:export\s+(?:default\s+)?(?:function|const)\s+(\w+)|const\s+(\w+)\s*=.*?(?:React\.)?(?:memo|forwardRef))/;

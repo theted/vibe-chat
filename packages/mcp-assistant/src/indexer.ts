@@ -14,6 +14,7 @@ import { createEmbedder, type Embedder } from "./embeddings.js";
 import {
   buildWorkspaceDocuments,
   computeWorkspaceFingerprint,
+  type WorkspaceDocument,
   type WorkspaceScanOptions,
 } from "./workspaceDocuments.js";
 
@@ -87,22 +88,14 @@ class WorkspaceIndexer {
     }
 
     await this.index.assertReachable();
+    // Embed everything before touching the old index: a provider that fails
+    // (quota, outage) must not leave @Chat with no code search at all
+    const batches = await this.embedInBatches(documents);
+
     await this.deleteOldIndex();
     const collection = await this.index.findOrCreate();
-
-    for (
-      let start = 0;
-      start < documents.length;
-      start += EMBEDDING_BATCH_SIZE
-    ) {
-      const batch = documents.slice(start, start + EMBEDDING_BATCH_SIZE);
-      const texts = batch.map(({ content }) => content);
-      await collection.add({
-        ids: batch.map(() => randomUUID()),
-        embeddings: await this.embedder.embed(texts),
-        documents: texts,
-        metadatas: batch.map(({ metadata }) => metadata),
-      });
+    for (const batch of batches) {
+      await collection.add(batch);
     }
 
     // Written last: a build that dies midway leaves no fingerprint, so the
@@ -116,6 +109,26 @@ class WorkspaceIndexer {
 
     const { collectionName, chromaUrl } = this.index;
     return { chunks: documents.length, collectionName, chromaUrl };
+  }
+
+  /** Every document with its vector, grouped the way Chroma receives them. */
+  private async embedInBatches(documents: WorkspaceDocument[]) {
+    const batches = [];
+    for (
+      let start = 0;
+      start < documents.length;
+      start += EMBEDDING_BATCH_SIZE
+    ) {
+      const batch = documents.slice(start, start + EMBEDDING_BATCH_SIZE);
+      const texts = batch.map(({ content }) => content);
+      batches.push({
+        ids: batch.map(() => randomUUID()),
+        embeddings: await this.embedder.embed(texts),
+        documents: texts,
+        metadatas: batch.map(({ metadata }) => metadata),
+      });
+    }
+    return batches;
   }
 
   private async deleteOldIndex(): Promise<void> {
