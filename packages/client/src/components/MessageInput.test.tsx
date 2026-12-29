@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MESSAGE_MAX_LENGTH } from "@ai-chat/ai-configs";
+import { ROOM_STARTERS } from "@/config/roomStarters";
 import MessageInput from "./MessageInput";
 
 vi.mock("./AISelectionDialog", () => ({
@@ -71,6 +72,47 @@ describe("MessageInput", () => {
         />,
       );
       expect(input.value).toBe("newer\ntoo fast");
+    });
+  });
+
+  describe("starters", () => {
+    const [first, second] = ROOM_STARTERS;
+    const getComposer = () => screen.getByRole("textbox", { name: "Message" });
+
+    it("writes a picked one into the composer without sending it", () => {
+      const { rerender } = render(<MessageInput {...defaultProps} />);
+      getComposer().blur();
+
+      rerender(<MessageInput {...defaultProps} starter={{ content: first }} />);
+
+      expect(getComposer()).toHaveValue(first);
+      expect(getComposer()).toHaveFocus();
+      expect(defaultProps.onSendMessage).not.toHaveBeenCalled();
+    });
+
+    it("swaps one for another, but keeps what was typed", () => {
+      const { rerender } = render(
+        <MessageInput {...defaultProps} starter={{ content: first }} />,
+      );
+      rerender(
+        <MessageInput {...defaultProps} starter={{ content: second }} />,
+      );
+      expect(getComposer()).toHaveValue(second);
+
+      fireEvent.change(getComposer(), { target: { value: "my own words" } });
+      rerender(<MessageInput {...defaultProps} starter={{ content: first }} />);
+      expect(getComposer()).toHaveValue(`my own words\n${first}`);
+    });
+
+    it("can be picked again after it was sent or deleted", () => {
+      const { rerender } = render(
+        <MessageInput {...defaultProps} starter={{ content: first }} />,
+      );
+      fireEvent.change(getComposer(), { target: { value: "" } });
+
+      rerender(<MessageInput {...defaultProps} starter={{ content: first }} />);
+
+      expect(getComposer()).toHaveValue(first);
     });
   });
 

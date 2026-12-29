@@ -32,10 +32,11 @@ notice and the disabled composer were. The composer only shows under it when
 it holds a draft, after a refused rejoin or a logout. Left: hide the header's
 join button on phones (`ChatHeader.tsx`).
 
-## 5. Empty room starters
+## 5. Done: empty room starters
 
-"Nothing said yet." is a dead end and the first impression. Offer 2-3 starter
-topics or quick `@model` chips (reuse `TopicControls` / mention dialog).
+Done 2026-12-29: an empty room offers three openers (`config/roomStarters.ts`)
+that go into the composer without being sent. Guests are asked to join
+instead: joining remounts the chat, so a pick made before it would be lost.
 
 ## 6. Dashboard: one per-model table
 
