@@ -1,8 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { ICON_PATHS } from "@/config/iconPaths";
+import { ICON_PATHS, type IconName } from "@/config/iconPaths";
 import Icon from "./Icon";
-import type { IconName } from "@/types";
 
 describe("Icon", () => {
   it.each(Object.keys(ICON_PATHS) as IconName[])("draws %s", (name) => {
@@ -11,7 +10,7 @@ describe("Icon", () => {
     const drawn = [...container.querySelectorAll("svg path")].map((path) =>
       path.getAttribute("d"),
     );
-    expect(drawn).toEqual(ICON_PATHS[name].modern?.paths);
+    expect(drawn).toEqual(ICON_PATHS[name].paths);
     expect(drawn.length).toBeGreaterThan(0);
   });
 

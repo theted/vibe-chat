@@ -18,6 +18,7 @@ This is a monorepo with multiple packages under `/packages/`:
 - `/packages/server/` – WebSocket-based chat server that hosts real-time AI conversations.
 - `/packages/server/src/utils/` – Server-only helpers for app startup, lifecycle, and shared state.
 - `/packages/client/` – React-based web client for the chat application.
+- `/packages/client/src/hooks/session/` – The chat session store: its state, one pure reducer per server event, and the join retries. `useChatSession` adds what the user does in it.
 - `/packages/ai-chat-cli/` – CLI tool for running AI-to-AI conversations from the terminal.
 
 ### Root-level files
@@ -148,10 +149,11 @@ without changes in `mcp-assistant`. The other models get no tools of their own: 
 
 Typed in the composer, run on the server for the sender's room, and never
 posted as messages. The list lives in `packages/client/src/config/slashCommands.ts`
-(the composer shows it on `/`); `useSlashCommands` sends them and handles
-the replies, `socketCommandHandlers.ts` runs them. A command runs only on
-its own: `/clear some text` or an unknown `/word` is refused with a toast
-and stays in the composer.
+(the composer shows it on `/`); `useSlashCommands` sends them and shows
+`/debug`'s reply, the session reducer applies `ROOM_CLEARED`, and
+`socketCommandHandlers.ts` runs them. A command runs only on its own:
+`/clear some text` or an unknown `/word` is refused with a toast and stays in
+the composer.
 
 - `/clear` (`CLEAR_ROOM`): any joined user. `ChatOrchestrator.clearRoom`
   forgets the room's context window, digest, queued replies and recorded

@@ -16,7 +16,31 @@ import MessageAvatar from "./MessageAvatar";
 import MessageMarkdown from "./MessageMarkdown";
 import ReplyQuote from "./ReplyQuote";
 import SystemMessage from "./SystemMessage";
-import type { ChatMessageProps } from "@/types";
+import type { Message } from "@/types";
+import type { AiParticipant } from "@/config/aiParticipants";
+
+interface ChatMessageProps {
+  message: Message;
+  aiParticipants?: AiParticipant[];
+  /** People whose @mentions chip (see getMentionableUsernames) */
+  participantMentions?: string[];
+  /** The message this one replies to, when still in the loaded history */
+  quotedMessage?: Message;
+  /** Same sender as the row above: render without name and avatar */
+  isContinuation?: boolean;
+  /** Starts a quote-reply to this message; no reply button without it */
+  onReply?: (message: Message) => void;
+  /** Scrolls to a loaded message, for clicking a reply's quote */
+  onJumpToMessage?: (messageId: string) => void;
+  /** Flashed after a jump landed on it */
+  isHighlighted?: boolean;
+  /** The reader is mentioned or quoted here */
+  isForReader?: boolean;
+  /** First message to arrive while the reader was scrolled up */
+  isFirstUnread?: boolean;
+  /** Very long answers are folded */
+  isFoldable?: boolean;
+}
 
 // Shown on hover, and on touch once a tap focuses the row; it ignores taps
 // while hidden so an invisible button can't start a reply by accident

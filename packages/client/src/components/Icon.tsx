@@ -4,16 +4,14 @@
  */
 
 import type { SVGProps } from "react";
-import { ICON_PATHS, DEFAULT_ICON_VARIANT } from "@/config/iconPaths";
-import type { IconName } from "@/types";
+import { ICON_PATHS, type IconName } from "@/config/iconPaths";
 
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
   name: IconName;
 }
 
 const Icon = ({ name, ...svgProps }: IconProps) => {
-  const glyph = ICON_PATHS[name][DEFAULT_ICON_VARIANT];
-  if (!glyph) return null;
+  const glyph = ICON_PATHS[name];
 
   return (
     <svg

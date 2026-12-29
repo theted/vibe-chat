@@ -10,7 +10,17 @@ import { normalizeAliasKey } from "@/utils/ai";
 import { findTypingAiParticipant } from "@/utils/participants";
 import { getModelVoiceKey, voiceStyle } from "@/utils/voice";
 import Spinner from "./Spinner";
-import type { TypingIndicatorProps, TypingParticipant } from "@/types";
+import type { TypingAI, TypingUser } from "@/types";
+import type { AiParticipant } from "@/config/aiParticipants";
+
+interface TypingIndicatorProps {
+  typingUsers?: TypingUser[];
+  typingAIs?: TypingAI[];
+  /** Resolves typing models to their voice colour */
+  aiParticipants?: AiParticipant[];
+}
+
+type TypingParticipant = TypingUser | TypingAI;
 
 interface Typer {
   name: string;

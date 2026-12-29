@@ -4,7 +4,12 @@
 
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import Icon from "./Icon";
-import type { ToastContainerProps, ToastType, IconName } from "@/types";
+import type { IconName } from "@/config/iconPaths";
+import type { Toast, ToastType } from "@/types";
+
+interface ToastContainerProps {
+  toasts: Toast[];
+}
 
 const VARIANTS: Variants = {
   initial: { opacity: 0, y: 12, scale: 0.98 },

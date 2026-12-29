@@ -8,7 +8,22 @@ import { toPanelAiParticipants } from "@/utils/participants";
 import UserParticipantsSection from "./UserParticipantsSection";
 import AIParticipantsSection from "./AIParticipantsSection";
 import CloseButton from "./CloseButton";
-import type { ParticipantsListProps } from "@/types";
+import type { Participant, PrivateRoster, TypingAI, TypingUser } from "@/types";
+import type { AiParticipant } from "@/config/aiParticipants";
+
+export interface ParticipantsListProps {
+  participants?: Participant[];
+  aiParticipants?: AiParticipant[];
+  typingUsers?: TypingUser[];
+  typingAIs?: TypingAI[];
+  onAISelect?: (ai: AiParticipant) => void;
+  /** The private chat's cast, highlighted in the list; null in the main room. */
+  privateRoster?: PrivateRoster | null;
+  /** "drawer" fills its container instead of hiding below lg */
+  variant?: "sidebar" | "drawer";
+  /** Shows a close button in the header when given */
+  onClose?: () => void;
+}
 
 // The sidebar only exists on wide screens; narrower ones open the drawer
 const VARIANT_CLASSES = {

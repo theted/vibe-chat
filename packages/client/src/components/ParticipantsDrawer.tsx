@@ -3,10 +3,11 @@
  * right on screens too narrow for the sidebar.
  */
 
-import ParticipantsList from "./ParticipantsList";
+import ParticipantsList, {
+  type ParticipantsListProps,
+} from "./ParticipantsList";
 import { MODAL_BACKDROP_CLASSES } from "@/constants/modalStyles";
 import type { AiParticipant } from "@/config/aiParticipants";
-import type { ParticipantsListProps } from "@/types";
 
 interface ParticipantsDrawerProps extends Omit<
   ParticipantsListProps,

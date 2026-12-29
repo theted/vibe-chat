@@ -3,7 +3,7 @@
  * of participants, plus the dialogs they open.
  */
 
-import { useMemo } from "react";
+import { useMemo, type FormEvent } from "react";
 import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
 import { UnfoldContext } from "@/context/UnfoldContext";
 import { VoiceContext } from "@/context/VoiceContext";
@@ -29,7 +29,59 @@ import TypingIndicator from "./TypingIndicator";
 import { useRoomColours } from "./useRoomColours";
 import { useTranscriptScroll } from "./useTranscriptScroll";
 import type { AiParticipant } from "@/config/aiParticipants";
-import type { ChatViewProps } from "@/types";
+import type {
+  AIStatus,
+  ConnectionStatus,
+  Message,
+  Participant,
+  PrivateRoster,
+  RejectedDraft,
+  RoomInfo,
+  Theme,
+  TypingAI,
+  TypingUser,
+} from "@/types";
+
+interface ChatViewProps {
+  theme: Theme;
+  toggleTheme: () => void;
+  connectionStatus: ConnectionStatus;
+  roomInfo: RoomInfo;
+  username: string;
+  isAuthenticated: boolean;
+  /** Joined, but rejoining the room after a dropped connection */
+  isRejoining?: boolean;
+  participants: Participant[];
+  /** null while the server has not reported its roster yet. */
+  aiParticipants?: AiParticipant[] | null;
+  messages: Message[];
+  typingUsers: TypingUser[];
+  typingAIs: TypingAI[];
+  /** The current room's AI reply budget, once the server has reported it */
+  aiStatus?: AIStatus | null;
+  onLogout: () => void;
+  onJoin: (event: FormEvent<HTMLFormElement>) => void;
+  onUsernameChange: (username: string) => void;
+  /** False when the message was refused before sending; the draft stays. */
+  onSendMessage: (content: string, replyToMessageId?: string) => boolean;
+  /** A sent message the server refused, to put back in the composer */
+  rejectedDraft?: RejectedDraft | null;
+  onTypingStart: () => void;
+  onTypingStop: () => void;
+  /**
+   * Picking a model in the sidebar: starts a 1-1 chat from the main room, and
+   * adds or removes the model inside a private chat.
+   */
+  onModelSelect?: (ai: AiParticipant) => void;
+  /** Leaves the current private chat and rejoins the main room. */
+  onPrivateConversationEnd?: () => void;
+  isPrivateChat?: boolean;
+  /** The models in the private chat that are known participants. */
+  privateChatAis?: AiParticipant[];
+  /** Who is in the private chat, for the sidebar; null in the main room. */
+  privateRoster?: PrivateRoster | null;
+  error: string | null;
+}
 
 // Transcript and composer share one measure so their left edges line up
 const COLUMN_CLASSES = "mx-auto w-full max-w-4xl";

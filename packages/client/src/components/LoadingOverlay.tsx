@@ -1,7 +1,11 @@
 import CircuitBackdrop from "./CircuitBackdrop";
 import LogoMark from "./LogoMark";
 import RoomAura from "./RoomAura";
-import type { LoadingOverlayProps } from "@/types";
+
+interface LoadingOverlayProps {
+  visible: boolean;
+  message?: string;
+}
 
 const LoadingOverlay = ({
   visible,
