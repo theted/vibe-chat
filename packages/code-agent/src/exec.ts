@@ -1,6 +1,6 @@
 import { execFile } from "child_process";
 
-export type ExecResult = { stdout: string; stderr: string; code: number };
+type ExecResult = { stdout: string; stderr: string; code: number };
 
 /**
  * Runs a command without a shell (arguments are never interpolated, so
