@@ -182,7 +182,7 @@ the composer.
 
 ## Quality checklist (before committing)
 
-1. Format code (`bun run format` or `bun run format:fix`) and lint (`bun run lint`).
+1. Format code (`bun run format` or `bun run format:fix`), lint (`bun run lint`) and typecheck, tests included (`bun run typecheck`).
 2. Run `bun run test` or the targeted test script for the package you're working on.
 3. Confirm log noise is minimal and error messages are actionable.
 4. Re-read new documentation or comments to ensure clarity for future automated agents.

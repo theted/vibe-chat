@@ -21,7 +21,7 @@
     "build:client": "turbo run build --filter=@ai-chat/client",
     "build": "turbo run build",
     "test": "turbo run test",
-    "typecheck": "turbo run typecheck && tsc --noEmit -p packages/client",
+    "typecheck": "turbo run typecheck",
     "validate:models": "bun scripts/validate-ai-models.ts",
     "validate:models:live": "bun scripts/validate-ai-models.ts --live",
     "test:configs": "turbo run test --filter=@ai-chat/ai-configs",

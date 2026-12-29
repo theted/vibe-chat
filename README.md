@@ -119,6 +119,7 @@ bun run chat:mcp     # The index as a stdio MCP server (wired up in .mcp.json)
 ```bash
 bun run test                   # All package tests (also test:core, test:server, …)
 bun run lint                   # ESLint over the whole repo
+bun run typecheck              # TypeScript, tests and scripts included
 bun run format                 # Prettier check (format:fix to write)
 bun run test:e2e               # CodeceptJS against a running stack on :3000
 bun run test:live grok qwen    # Ping every active model of these providers (all keyed ones if none given; --all adds parked models)

@@ -9,6 +9,7 @@
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
+    "typecheck": "tsc --noEmit",
     "test:ui": "vitest --ui"
   },
   "dependencies": {
