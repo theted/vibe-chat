@@ -6,22 +6,21 @@
 import { useHueFor } from "@/context/VoiceContext";
 import { voiceStyle } from "@/utils/voice";
 import Spinner from "./Spinner";
-import type { ReactNode } from "react";
 
 const ROW_CLASSES =
   "flex w-full items-center gap-2.5 rounded-md px-3 py-1.5 text-left text-sm transition-colors";
 
 interface ModelRowProps {
   name: string;
-  emoji?: string;
+  emoji: string;
   voiceKey: string;
   isTyping: boolean;
   /** Named in its colour; every other row shows its colour as a dot */
   isPrivatePartner: boolean;
   /** Says what picking the row does */
-  title?: string;
+  title: string;
   onSelect?: () => void;
-  testId?: string;
+  testId: string;
 }
 
 const ModelRow = ({
@@ -36,7 +35,7 @@ const ModelRow = ({
 }: ModelRowProps) => {
   const hue = useHueFor()(voiceKey);
 
-  const content: ReactNode = (
+  const content = (
     <>
       <span className="w-5 shrink-0 text-center" aria-hidden="true">
         {emoji || "🤖"}
@@ -49,15 +48,12 @@ const ModelRow = ({
       >
         {name}
       </span>
-      {isTyping ? (
-        <Spinner hue={hue} label={`${name} is typing`} />
-      ) : (
-        !isPrivatePartner && (
-          <span
-            className="h-1.5 w-1.5 shrink-0 rounded-full bg-voice"
-            aria-hidden="true"
-          />
-        )
+      {isTyping && <Spinner hues={[hue]} label={`${name} is typing`} />}
+      {!isTyping && !isPrivatePartner && (
+        <span
+          className="h-1.5 w-1.5 shrink-0 rounded-full bg-voice"
+          aria-hidden="true"
+        />
       )}
     </>
   );

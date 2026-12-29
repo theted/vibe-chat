@@ -10,10 +10,8 @@ import {
   getAIEmoji,
   getVoiceKey,
 } from "@/utils/messageSender";
-import type { ChatMessageProps } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
-
-type Message = ChatMessageProps["message"];
+import type { Message } from "@/types";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 export const useAIMetadata = (
   message: Message,

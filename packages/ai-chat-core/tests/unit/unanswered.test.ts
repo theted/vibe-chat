@@ -6,31 +6,18 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { ChatOrchestrator } from "@/orchestrator/ChatOrchestrator.js";
 import { UnansweredWatch } from "@/orchestrator/UnansweredWatch.js";
-import type { IAIService } from "@/types/index.js";
 import type { ContextMessage } from "@/types/orchestrator.js";
 import {
   describeUnanswered,
   type UnansweredMessage,
 } from "@/utils/orchestrator/unanswered.js";
+import { addFakeAI, fromPerson, wait } from "../helpers/orchestratorFakes.js";
 
 const ROOM = "default";
 const QUIET_MS = 30;
 const RECHECK_MS = 10;
 // Long enough for a scheduled reply to be generated and posted
 const MENTION_SETTLE_MS = 5_000;
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const fromPerson = (content: string, extra: Partial<ContextMessage> = {}) =>
-  ({
-    id: `msg-${content.length}`,
-    sender: "Ada",
-    displayName: "Ada",
-    senderType: "user",
-    content,
-    roomId: ROOM,
-    ...extra,
-  }) as ContextMessage;
 
 const ai = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -50,7 +37,6 @@ describe("UnansweredWatch", () => {
     const watch = new UnansweredWatch({
       quietMs: QUIET_MS,
       recheckMs: RECHECK_MS,
-      cooldownMs: 1_000,
       isBusy: overrides.busy ?? (() => false),
       canSpeak: overrides.speak ?? (() => true),
       onUnanswered: (_roomId, message) => reports.push(message),
@@ -211,16 +197,6 @@ describe("ChatOrchestrator message-unanswered", () => {
 
   afterEach(() => orchestrator?.cleanup());
 
-  const addAI = (id: string, generateResponse: () => Promise<unknown>) => {
-    const service = {
-      config: {},
-      generateResponse,
-      getModel: () => `${id}-model`,
-    } as unknown as IAIService;
-    orchestrator.aiServices.set(id, { ...ai(id), service });
-    orchestrator.activeAIs.push(id);
-  };
-
   const setup = () => {
     orchestrator = new ChatOrchestrator({
       unansweredQuietMs: 200,
@@ -245,10 +221,12 @@ describe("ChatOrchestrator message-unanswered", () => {
 
   it("reports a mention whose AI failed, naming another AI to take it", async () => {
     const events = setup();
-    addAI("broken", async () => {
-      throw new Error("provider down");
+    addFakeAI(orchestrator, "broken", {
+      reply: () => {
+        throw new Error("provider down");
+      },
     });
-    addAI("healthy", async () => "Happy to help.");
+    addFakeAI(orchestrator, "healthy", { reply: () => "Happy to help." });
 
     await orchestrator.handleMessage(
       fromPerson("@broken can you check this?", { id: "ask-1" }),
@@ -269,7 +247,7 @@ describe("ChatOrchestrator message-unanswered", () => {
 
   it("stays quiet when the room answers", async () => {
     const events = setup();
-    addAI("healthy", async () => "Here you go.");
+    addFakeAI(orchestrator, "healthy", { reply: () => "Here you go." });
 
     await orchestrator.handleMessage(fromPerson("Anyone around?"));
     await wait(MENTION_SETTLE_MS);

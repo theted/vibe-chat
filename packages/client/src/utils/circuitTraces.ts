@@ -5,7 +5,7 @@
  * readable list of routes instead of hand-written coordinates.
  */
 
-export type Direction = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
+type Direction = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";
 export type Point = readonly [x: number, y: number];
 /** Diagonal legs are measured along the axis, so corners stay on whole numbers */
 export type Leg = readonly [direction: Direction, length: number];
@@ -15,23 +15,21 @@ export interface TraceBundleSpec {
   route: readonly Leg[];
   /** Parallel tracks in the bundle */
   count?: number;
-  /** Distance between neighbouring tracks */
-  gap?: number;
   /** Each track's last leg runs this much further than its neighbour's, so
    *  the pads fan out instead of lining up. Negative fans the other way. */
   stagger?: number;
   /** Most bundles run in from the screen edge, so only the far end has pads */
   startPad?: boolean;
-  endPad?: boolean;
 }
 
-export interface TraceBundle {
+interface TraceBundle {
   /** One path per track, in bundle order */
   traces: string[];
   pads: Point[];
 }
 
-export const DEFAULT_TRACE_GAP = 10;
+// Distance between neighbouring tracks
+const TRACE_GAP = 10;
 export const PAD_RADIUS = 4;
 
 const STEPS: Record<Direction, Point> = {
@@ -106,10 +104,8 @@ export const buildTraceBundle = ({
   start,
   route,
   count = 1,
-  gap = DEFAULT_TRACE_GAP,
   stagger = 0,
   startPad = false,
-  endPad = true,
 }: TraceBundleSpec): TraceBundle => {
   if (route.length === 0) throw new Error("Trace route needs at least one leg");
 
@@ -124,22 +120,20 @@ export const buildTraceBundle = ({
     );
     return offsetPolyline(
       routePoints(start, legs),
-      (index - (count - 1) / 2) * gap,
+      (index - (count - 1) / 2) * TRACE_GAP,
     );
   });
 
   const pads = tracks.flatMap((points) => [
     ...(startPad ? [points[0]] : []),
-    ...(endPad ? [points[points.length - 1]] : []),
+    points[points.length - 1],
   ]);
 
   const traces = tracks.map((points) => {
     const trimmed = [...points];
     if (startPad) trimmed[0] = pullBack(points[0], points[1], PAD_RADIUS);
-    if (endPad) {
-      const last = points.length - 1;
-      trimmed[last] = pullBack(points[last], points[last - 1], PAD_RADIUS);
-    }
+    const last = points.length - 1;
+    trimmed[last] = pullBack(points[last], points[last - 1], PAD_RADIUS);
     return formatPath(trimmed);
   });
 
@@ -147,10 +141,12 @@ export const buildTraceBundle = ({
 };
 
 /** All pads as one path of ring outlines - one DOM node instead of dozens. */
-export const padsPath = (pads: readonly Point[], radius = PAD_RADIUS) =>
-  pads
+export const padsPath = (pads: readonly Point[]) => {
+  const r = PAD_RADIUS;
+  return pads
     .map(
       ([x, y]) =>
-        `M${round(x - radius)} ${round(y)}a${radius} ${radius} 0 1 0 ${radius * 2} 0a${radius} ${radius} 0 1 0 ${-radius * 2} 0`,
+        `M${round(x - r)} ${round(y)}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0`,
     )
     .join("");
+};

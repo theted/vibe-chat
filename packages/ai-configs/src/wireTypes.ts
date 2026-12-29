@@ -45,7 +45,7 @@ export interface ChatMessageBase {
 export interface RoomAIStatusPayload {
   roomId: string;
   status: "active" | "sleeping";
-  /** Why the AIs sleep: "message-limit-reached" or "manual". */
+  /** Why the AIs sleep: "message-limit-reached". */
   reason?: string;
   /** AI messages the room can still take before the AIs sleep. */
   remaining: number;

@@ -3,12 +3,11 @@
   "version": "0.1.0",
   "description": "Code agent service: an MCP server (Streamable HTTP) that lets @Chat read Vibe Chat's repository, and later run change jobs that end in draft PRs.",
   "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc",
     "start": "bun src/main.ts",
-    "test": "bun test"
+    "test": "bun test",
+    "typecheck": "tsc -p tsconfig.test.json"
   },
   "license": "MIT",
   "dependencies": {

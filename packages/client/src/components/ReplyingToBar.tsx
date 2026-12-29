@@ -3,11 +3,10 @@
  * written: who is being quoted, a line of what they said, and a way out.
  */
 
-import { useMemo } from "react";
 import { useVoiceStyle } from "@/context/VoiceContext";
 import { getMessageVoiceKey } from "@/utils/messageSender";
 import Icon from "./Icon";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { Message } from "@/types";
 
 interface ReplyingToBarProps {
@@ -21,10 +20,7 @@ const ReplyingToBar = ({
   aiParticipants = [],
   onCancel,
 }: ReplyingToBarProps) => {
-  const voiceKey = useMemo(
-    () => getMessageVoiceKey(message, aiParticipants),
-    [message, aiParticipants],
-  );
+  const voiceKey = getMessageVoiceKey(message, aiParticipants);
   const voice = useVoiceStyle(voiceKey);
   const sender = message.displayName || message.sender;
 

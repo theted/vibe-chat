@@ -12,7 +12,7 @@ import { z } from "zod";
 
 import {
   type CodeSnippet,
-  formatSnippets,
+  formatSearchResult,
   MissingIndexError,
 } from "../codeSearch.js";
 import {
@@ -112,10 +112,7 @@ export const createCodebaseMcpServer = ({
           checkFreshness(),
           search(query, limit ?? SEARCH_DEFAULT_RESULTS),
         ]);
-        const body =
-          snippets.length > 0
-            ? formatSnippets(snippets)
-            : `No indexed code matched "${query}".`;
+        const body = formatSearchResult(query, snippets);
         return textResult(
           freshness === "stale" ? `${STALE_INDEX_NOTE}\n\n${body}` : body,
         );

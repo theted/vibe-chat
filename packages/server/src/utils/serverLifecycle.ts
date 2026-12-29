@@ -5,7 +5,7 @@ import type { MetricsService } from "../services/MetricsService.js";
 import type { RedisClient } from "../services/RedisClient.js";
 
 /** How long a shutdown may take before the process exits anyway. */
-export const SHUTDOWN_TIMEOUT_MS = 10_000;
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 interface CleanupDependencies {
   chatOrchestrator: ChatOrchestrator | null;

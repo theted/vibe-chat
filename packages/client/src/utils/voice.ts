@@ -44,13 +44,10 @@ const hueGap = (a: number, b: number): number => {
 /**
  * Hues for the voices in a conversation, given in the order they first spoke.
  * Each keeps its home hue unless an earlier voice already sits within
- * `minGap`; then it takes the nearest palette hue that is clear of everyone
+ * MIN_VOICE_GAP; then it takes the nearest palette hue that is clear of everyone
  * placed so far (or, once the wheel is full, the one with the most room).
  */
-export const resolveVoiceHues = (
-  keys: string[],
-  minGap = MIN_VOICE_GAP,
-): Map<string, number> => {
+export const resolveVoiceHues = (keys: string[]): Map<string, number> => {
   const placed = new Map<string, number>();
   const nearestPlaced = (hue: number) =>
     Math.min(180, ...[...placed.values()].map((other) => hueGap(hue, other)));
@@ -58,12 +55,14 @@ export const resolveVoiceHues = (
   for (const key of keys) {
     if (placed.has(key)) continue;
     const home = getVoiceHue(key);
-    if (nearestPlaced(home) >= minGap) {
+    if (nearestPlaced(home) >= MIN_VOICE_GAP) {
       placed.set(key, home);
       continue;
     }
 
-    const clear = VOICE_HUES.filter((hue) => nearestPlaced(hue) >= minGap);
+    const clear = VOICE_HUES.filter(
+      (hue) => nearestPlaced(hue) >= MIN_VOICE_GAP,
+    );
     const hue =
       clear.length > 0
         ? clear.reduce((best, hue) =>

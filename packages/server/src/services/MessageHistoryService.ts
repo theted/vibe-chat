@@ -5,7 +5,10 @@
 import { DEFAULT_ROOM_ID } from "@ai-chat/ai-configs";
 import type { ChatOrchestrator } from "@ai-chat/core";
 import type { ChatMessage } from "@/types.js";
-import type { RedisClient } from "./RedisClient.js";
+import { describeError } from "@/utils/socketErrors.js";
+import { startTransaction, type RedisClient } from "./RedisClient.js";
+
+type ContextManager = ChatOrchestrator["contextManager"];
 
 type MessageHistoryOptions = {
   redisClient: RedisClient | null;
@@ -48,7 +51,6 @@ export class MessageHistoryService {
   ): Promise<void> {
     if (!this.redisClient) return;
 
-    const key = this.getRoomMessageKey(roomId);
     const storedMessage = {
       ...message,
       roomId,
@@ -57,16 +59,11 @@ export class MessageHistoryService {
     };
 
     try {
-      await this.redisClient
-        .multi()
-        .lPush(key, JSON.stringify(storedMessage))
-        .lTrim(key, 0, this.recentMessageLimit - 1)
-        .expire(key, this.messageTtlSeconds)
-        .exec();
+      await this.push(this.redisClient, roomId, [
+        JSON.stringify(storedMessage),
+      ]);
     } catch (error) {
-      const messageText =
-        error instanceof Error ? error.message : String(error);
-      console.warn("Failed to store message in Redis:", messageText);
+      console.warn("Failed to store message in Redis:", describeError(error));
     }
   }
 
@@ -75,56 +72,26 @@ export class MessageHistoryService {
    */
   async getRecentMessages(
     roomId = DEFAULT_ROOM_ID,
-    contextManager?: ChatOrchestrator["contextManager"],
+    contextManager?: ContextManager,
   ): Promise<ChatMessage[]> {
     if (!this.redisClient) {
-      // Fallback to in-memory context
-      if (!contextManager) {
-        return [];
-      }
-      return contextManager
-        .getContextForAI(this.recentMessageLimit, roomId)
-        .map((ctx) => ({
-          id:
-            ctx.id ||
-            `ctx-${ctx.timestamp || Date.now()}-${Math.random().toString(16).slice(2)}`,
-          sender: ctx.sender || "unknown",
-          displayName: ctx.displayName || ctx.sender || "unknown",
-          alias: ctx.alias || ctx.sender || "unknown",
-          normalizedAlias: ctx.normalizedAlias,
-          content: ctx.content,
-          senderType: ctx.senderType || "user",
-          timestamp: ctx.timestamp || Date.now(),
-          roomId,
-        })) as ChatMessage[];
+      return this.getContextMessages(roomId, contextManager);
     }
 
-    const key = this.getRoomMessageKey(roomId);
     try {
-      const entries = await this.redisClient.lRange(
-        key,
-        0,
-        this.recentMessageLimit - 1,
-      );
-      const parsedEntries = entries
-        .map((entry) => {
-          try {
-            const parsed = JSON.parse(entry) as ChatMessage;
-            return {
-              ...parsed,
-              timestamp: parsed.timestamp || parsed.storedAt || Date.now(),
-              roomId: parsed.roomId || roomId,
-            };
-          } catch {
-            return null;
-          }
-        })
-        .filter(Boolean) as ChatMessage[];
-      return parsedEntries.reverse();
+      const messages = await this.readEntries(this.redisClient, roomId);
+      return messages
+        .map((message) => ({
+          ...message,
+          timestamp: message.timestamp || message.storedAt || Date.now(),
+          roomId: message.roomId || roomId,
+        }))
+        .reverse();
     } catch (error) {
-      const messageText =
-        error instanceof Error ? error.message : String(error);
-      console.warn("Failed to load recent messages from Redis:", messageText);
+      console.warn(
+        "Failed to load recent messages from Redis:",
+        describeError(error),
+      );
       return [];
     }
   }
@@ -138,44 +105,27 @@ export class MessageHistoryService {
   async copyRoomHistory(fromRoomId: string, toRoomId: string): Promise<number> {
     if (!this.redisClient || fromRoomId === toRoomId) return 0;
 
-    const fromKey = this.getRoomMessageKey(fromRoomId);
-    const toKey = this.getRoomMessageKey(toRoomId);
     try {
+      const toKey = this.getRoomMessageKey(toRoomId);
       const existing = await this.redisClient.lRange(toKey, 0, 0);
       if (existing.length > 0) return 0;
 
-      // Newest first, as storeMessage pushes them
-      const entries = await this.redisClient.lRange(
-        fromKey,
-        0,
-        this.recentMessageLimit - 1,
-      );
-      const retagged = entries.flatMap((entry) => {
-        try {
-          const message = JSON.parse(entry) as ChatMessage;
-          return [JSON.stringify({ ...message, roomId: toRoomId })];
-        } catch {
-          return [];
-        }
-      });
-      if (retagged.length === 0) return 0;
+      const messages = await this.readEntries(this.redisClient, fromRoomId);
+      if (messages.length === 0) return 0;
 
       // Push oldest first so the newest message ends up at the head again
-      const transaction = this.redisClient.multi();
-      [...retagged]
-        .reverse()
-        .forEach((entry) => transaction.lPush(toKey, entry));
-      await transaction
-        .lTrim(toKey, 0, this.recentMessageLimit - 1)
-        .expire(toKey, this.messageTtlSeconds)
-        .exec();
-      return retagged.length;
+      await this.push(
+        this.redisClient,
+        toRoomId,
+        messages
+          .map((message) => JSON.stringify({ ...message, roomId: toRoomId }))
+          .reverse(),
+      );
+      return messages.length;
     } catch (error) {
-      const messageText =
-        error instanceof Error ? error.message : String(error);
       console.warn(
         `Failed to copy message history from ${fromRoomId} to ${toRoomId}:`,
-        messageText,
+        describeError(error),
       );
       return 0;
     }
@@ -190,10 +140,65 @@ export class MessageHistoryService {
     await this.redisClient.del(this.getRoomMessageKey(roomId));
   }
 
-  /**
-   * Check if Redis is available
-   */
-  isAvailable(): boolean {
-    return this.redisClient !== null;
+  /** A room's stored messages, newest first; unreadable entries are skipped. */
+  private async readEntries(
+    client: RedisClient,
+    roomId: string,
+  ): Promise<ChatMessage[]> {
+    const entries = await client.lRange(
+      this.getRoomMessageKey(roomId),
+      0,
+      this.recentMessageLimit - 1,
+    );
+    return entries.flatMap((entry) => {
+      try {
+        const parsed = JSON.parse(entry) as ChatMessage | null;
+        return parsed ? [parsed] : [];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  /** Put entries at the head of a room's list, then trim and renew it. */
+  private async push(
+    client: RedisClient,
+    roomId: string,
+    entries: string[],
+  ): Promise<void> {
+    const key = this.getRoomMessageKey(roomId);
+    const transaction = startTransaction(client);
+    entries.forEach((entry) => transaction.lPush(key, entry));
+    await transaction
+      .lTrim(key, 0, this.recentMessageLimit - 1)
+      .expire(key, this.messageTtlSeconds)
+      .exec();
+  }
+
+  /** Without Redis, the orchestrator's in-memory context stands in. */
+  private getContextMessages(
+    roomId: string,
+    contextManager?: ContextManager,
+  ): ChatMessage[] {
+    if (!contextManager) return [];
+
+    return contextManager
+      .getContext(this.recentMessageLimit, roomId)
+      .map((entry) => {
+        const sender = entry.sender || "unknown";
+        return {
+          id:
+            entry.id ||
+            `ctx-${entry.timestamp || Date.now()}-${Math.random().toString(16).slice(2)}`,
+          sender,
+          displayName: entry.displayName || sender,
+          alias: entry.alias || sender,
+          normalizedAlias: entry.normalizedAlias,
+          content: entry.content,
+          senderType: entry.senderType || "user",
+          timestamp: entry.timestamp || Date.now(),
+          roomId,
+        } as ChatMessage;
+      });
   }
 }

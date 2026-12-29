@@ -14,9 +14,9 @@ import { isKnownMentionAlias, resolveMentionTarget } from "./lookups.js";
 import { findMentionTokens } from "./mentionTokens.js";
 
 /** Below this many letters/digits a token is too short to guess from. */
-export const MENTION_SUGGESTION_MIN_KEY_LENGTH = 4;
+const MENTION_SUGGESTION_MIN_KEY_LENGTH = 4;
 /** Keys at least this long may be off by two edits; shorter ones by one. */
-export const MENTION_SUGGESTION_LONG_KEY_LENGTH = 8;
+const MENTION_SUGGESTION_LONG_KEY_LENGTH = 8;
 const SHORT_KEY_MAX_EDITS = 1;
 const LONG_KEY_MAX_EDITS = 2;
 
@@ -65,8 +65,12 @@ const maxEditsFor = (key: string) =>
     ? LONG_KEY_MAX_EDITS
     : SHORT_KEY_MAX_EDITS;
 
-/** Strict key a mention token routes by, after alias resolution. */
-const toRoutingKey = (token: string) =>
+/**
+ * The key a mention handle routes by: generic aliases resolve to their
+ * participant alias first (`chatgpt` -> the GPT flagship), then everything but
+ * letters and digits is dropped.
+ */
+export const toMentionKey = (token: string): string =>
   normalizeAliasKey(resolveMentionTarget(token));
 
 /**
@@ -84,7 +88,7 @@ export const suggestMentionHandle = (
   if (tokenKey.length < MENTION_SUGGESTION_MIN_KEY_LENGTH) return null;
   if (isKnownMentionAlias(token)) return null;
 
-  const routingKey = toRoutingKey(token);
+  const routingKey = toMentionKey(token);
   const keyed = handles
     .map((handle) => ({ handle, key: normalizeAliasKey(handle) }))
     .filter(({ key }) => key);
@@ -92,24 +96,18 @@ export const suggestMentionHandle = (
     return null;
   }
 
+  // Two spellings of one key are one candidate, not a tie. Reversed so the
+  // first spelling is the one suggested.
+  const candidates = [
+    ...new Map([...keyed].reverse().map((c) => [c.key, c.handle])),
+  ];
   const maxEdits = maxEditsFor(tokenKey);
-  let best: string | null = null;
-  let bestDistance = maxEdits + 1;
-  let isTied = false;
-  const seenKeys = new Set<string>();
-  for (const { handle, key } of keyed) {
-    if (seenKeys.has(key)) continue;
-    seenKeys.add(key);
-    const distance = getEditDistance(tokenKey, key, maxEdits);
-    if (distance < bestDistance) {
-      best = handle;
-      bestDistance = distance;
-      isTied = false;
-    } else if (distance === bestDistance) {
-      isTied = true;
-    }
-  }
-  return best && !isTied ? best : null;
+  const distances = candidates.map(([key]) =>
+    getEditDistance(tokenKey, key, maxEdits),
+  );
+  const closest = Math.min(...distances);
+  const matches = candidates.filter((_, i) => distances[i] === closest);
+  return closest <= maxEdits && matches.length === 1 ? matches[0][1] : null;
 };
 
 /**

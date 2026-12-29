@@ -84,8 +84,21 @@ export type MetricsSnapshot = {
   messagesPerMinute: number;
   activeUsers: number;
   activeRooms: number;
-  providerModelStats?: ProviderModelStats[];
-  errorLogs?: PublicErrorLogEntry[];
+};
+
+/** The dashboard payload: the counters plus per-model stats and errors. */
+export type MetricsReport = MetricsSnapshot & {
+  timestamp: number;
+  uptime: number;
+  /** Epoch ms of the last deploy, or null when unknown. */
+  deployedAt: number | null;
+  providerModelStats: ProviderModelStats[];
+  errorLogs: PublicErrorLogEntry[];
+};
+
+/** What /api/metrics answers: the report plus the last hour's counts. */
+export type DetailedMetricsReport = MetricsReport & {
+  hourly: Omit<MetricsHistoryEntry, "timestamp">;
 };
 
 export type MetricsHistoryEntry = {
@@ -136,31 +149,4 @@ export type ActiveAIParticipant = {
   emoji?: string;
   provider?: string;
   status: "active" | "inactive";
-};
-
-// Socket event payload types
-
-export type ChatAssistantOrigin = {
-  type?: "user" | "ai" | string;
-  sender?: string;
-  username?: string;
-  aiId?: string;
-  isInternalResponder?: boolean;
-};
-
-export type TriggerChatAssistantPayload = {
-  roomId: string;
-  content: string;
-  origin?: ChatAssistantOrigin;
-};
-
-export type UserMessagePayload = {
-  content?: string;
-  /** The message this one quote-replies to. */
-  replyToMessageId?: string;
-  /**
-   * The client's id for this message, the same on a resend, so a resend of
-   * one already posted is dropped. Optional: older clients send none.
-   */
-  clientMessageId?: string;
 };

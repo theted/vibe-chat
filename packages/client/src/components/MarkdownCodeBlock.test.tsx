@@ -10,13 +10,7 @@ vi.mock("./MentionChip", () => ({
 
 const renderCode = (children: string, className?: string) =>
   render(
-    <MarkdownCodeBlock
-      className={className}
-      aiParticipants={[]}
-      participantMentions={[]}
-    >
-      {children}
-    </MarkdownCodeBlock>,
+    <MarkdownCodeBlock className={className}>{children}</MarkdownCodeBlock>,
   );
 
 describe("MarkdownCodeBlock", () => {

@@ -18,6 +18,7 @@ This is a monorepo with multiple packages under `/packages/`:
 - `/packages/server/` – WebSocket-based chat server that hosts real-time AI conversations.
 - `/packages/server/src/utils/` – Server-only helpers for app startup, lifecycle, and shared state.
 - `/packages/client/` – React-based web client for the chat application.
+- `/packages/client/src/hooks/session/` – The chat session store: its state, one pure reducer per server event, and the join retries. `useChatSession` adds what the user does in it.
 - `/packages/ai-chat-cli/` – CLI tool for running AI-to-AI conversations from the terminal.
 
 ### Root-level files
@@ -60,9 +61,9 @@ The server's `ENABLED_AI_MODELS` (`packages/server/src/config/aiModels.ts`) is *
 
 ### Adding a new model
 
-1. Add the model definition in the provider config file (with `id`, `maxTokens`, and `temperature` where the API accepts one). Use the exact API `id` from the provider's docs. Models get no prompt of their own: every model speaks as itself under the orchestrator's shared system prompt (per-model `systemPrompt` strings were never sent in chat, removed 2026-12-03).
+1. Add the model definition in the provider config file as `KEY: model("api-id")` (`config/aiProviders/model.ts`; pass `{ temperature: null }` if the API rejects one). Use the exact API `id` from the provider's docs. Models get no prompt of their own: every model speaks as itself under the orchestrator's shared system prompt (per-model `systemPrompt` strings were never sent in chat, removed 2026-12-03).
 2. Add a participant entry in `participants/<provider>.ts` (named like the provider config file) with `status: "active"` and a unique emoji. A new provider's file also goes into `PARTICIPANTS_BY_PROVIDER` in `participants.ts`.
-3. Add mention mappings in `lookups.ts` (alias -> canonical name) if it needs a shorthand or should claim a bare provider alias.
+3. Add mention mappings in `mentionMappings.ts` (alias -> canonical name) if it needs a shorthand or should claim a bare provider alias.
 4. Update `defaults.ts` if the new model should become the provider default.
 5. **Do not** edit `displayInfo.ts` (auto-derives from participants) or `ENABLED_AI_MODELS` (auto-derives from active participants).
 
@@ -73,7 +74,7 @@ A model that is retired or pulled by the provider (e.g. `claude-fable-5`, suspen
 1. Remove the participant entry from `participants/<provider>.ts`, and its id from `participants/order.ts` (or set `status: "inactive"` to keep it for reference). This alone removes it from `ENABLED_AI_MODELS`.
 2. Keep — or remove — the provider-config definition; leave a dated `//` comment noting why it went away.
 3. Update `defaults.ts` if the model was the provider default (point it at the most capable generally-available model).
-4. Update `lookups.ts` if any generic/bare alias (e.g., `claude`, `opus`, `kimi`) resolved to it.
+4. Update `mentionMappings.ts` if any generic/bare alias (e.g., `claude`, `opus`, `kimi`) resolved to it.
 
 ### Conventions
 
@@ -129,9 +130,9 @@ most one hand-off per `ROOM_COOLDOWN_MS`.
 
 `@Chat` connects to the `code-agent` service over MCP (`CODE_AGENT_URL`, default
 `http://code-agent:3010/mcp` in compose). It lists the server's tools at
-connect time and offers them next to `search_codebase`, so a new tool in
-`packages/code-agent/src/mcp/server.ts` reaches @Chat without changes in
-`mcp-assistant`. The other models get no tools of their own: their prompt says
+connect time and offers them next to `search_codebase`, so a new tool (a file in
+`packages/code-agent/src/tools/`, registered in `mcp/server.ts`) reaches @Chat
+without changes in `mcp-assistant`. The other models get no tools of their own: their prompt says
 @Chat can open files and check PRs (`SYSTEM_PROMPT.CHAT_ASSISTANT`, flag
 `canReadCode`), so they ask @Chat.
 
@@ -148,10 +149,11 @@ connect time and offers them next to `search_codebase`, so a new tool in
 
 Typed in the composer, run on the server for the sender's room, and never
 posted as messages. The list lives in `packages/client/src/config/slashCommands.ts`
-(the composer shows it on `/`); `useSlashCommands` sends them and handles
-the replies, `socketCommandHandlers.ts` runs them. A command runs only on
-its own: `/clear some text` or an unknown `/word` is refused with a toast
-and stays in the composer.
+(the composer shows it on `/`); `useSlashCommands` sends them and shows
+`/debug`'s reply, the session reducer applies `ROOM_CLEARED`, and
+`socketCommandHandlers.ts` runs them. A command runs only on its own:
+`/clear some text` or an unknown `/word` is refused with a toast and stays in
+the composer.
 
 - `/clear` (`CLEAR_ROOM`): any joined user. `ChatOrchestrator.clearRoom`
   forgets the room's context window, digest, queued replies and recorded
@@ -180,7 +182,7 @@ and stays in the composer.
 
 ## Quality checklist (before committing)
 
-1. Format code (`bun run format` or `bun run format:fix`) and lint (`bun run lint`).
+1. Format code (`bun run format` or `bun run format:fix`), lint (`bun run lint`) and typecheck, tests included (`bun run typecheck`).
 2. Run `bun run test` or the targeted test script for the package you're working on.
 3. Confirm log noise is minimal and error messages are actionable.
 4. Re-read new documentation or comments to ensure clarity for future automated agents.

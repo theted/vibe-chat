@@ -24,8 +24,6 @@ export type RoomAIStatus = {
 
 type RoomStreak = {
   count: number;
-  isAsleep: boolean;
-  sleepReason: string | null;
   lastHumanMessageAt: number | null;
   lastAIMessageAt: number | null;
 };
@@ -37,10 +35,8 @@ type StreakListeners = {
   onChange?: (status: RoomAIStatus) => void;
 };
 
-export const SLEEP_REASONS = {
-  LIMIT_REACHED: "message-limit-reached",
-  MANUAL: "manual",
-} as const;
+/** The one reason a room sleeps; the client matches on this string. */
+const LIMIT_REACHED = "message-limit-reached";
 
 export class AIStreakTracker {
   private rooms = new Map<string, RoomStreak>();
@@ -60,24 +56,26 @@ export class AIStreakTracker {
   recordHumanMessage(roomId: string): void {
     const room = this.getRoom(roomId);
     room.lastHumanMessageAt = Date.now();
-    this.reset(roomId, room);
+    const wasAsleep = this.remaining(roomId) === 0;
+    // A person posting into a room with a full budget changes nothing
+    const hasChanged = room.count > 0;
+    room.count = 0;
+    if (wasAsleep) this.listeners.onWake?.(roomId);
+    if (hasChanged) this.notifyChange(roomId);
   }
 
   /**
-   * Reserve one AI message in the room. Returns false when the room is
-   * asleep or out of budget; the caller must then drop its message.
+   * Reserve one AI message in the room. Returns false when the room is out
+   * of budget (asleep); the caller must then drop its message.
    */
   claim(roomId: string): boolean {
-    const room = this.getRoom(roomId);
-    if (room.isAsleep || room.count >= this.maxMessages) return false;
+    if (!this.canSpeak(roomId)) return false;
 
+    const room = this.getRoom(roomId);
     room.count += 1;
     room.lastAIMessageAt = Date.now();
-    if (room.count >= this.maxMessages) {
-      this.sleep(roomId, SLEEP_REASONS.LIMIT_REACHED);
-    } else {
-      this.notifyChange(roomId);
-    }
+    if (!this.canSpeak(roomId)) this.listeners.onSleep?.(roomId, LIMIT_REACHED);
+    this.notifyChange(roomId);
     return true;
   }
 
@@ -85,11 +83,10 @@ export class AIStreakTracker {
     return this.remaining(roomId) > 0;
   }
 
+  /** AI messages the room can still take; 0 means it is asleep. */
   remaining(roomId: string): number {
-    const room = this.rooms.get(roomId);
-    if (!room) return this.maxMessages;
-    if (room.isAsleep) return 0;
-    return Math.max(this.maxMessages - room.count, 0);
+    const count = this.rooms.get(roomId)?.count ?? 0;
+    return Math.max(this.maxMessages - count, 0);
   }
 
   /** How close the room's budget is to running out, 0..1. */
@@ -98,56 +95,28 @@ export class AIStreakTracker {
     return Math.min(count / this.maxMessages, 1);
   }
 
-  sleep(roomId: string, reason: string = SLEEP_REASONS.MANUAL): void {
-    const room = this.getRoom(roomId);
-    const wasAsleep = room.isAsleep;
-    room.isAsleep = true;
-    room.sleepReason = reason;
-    if (!wasAsleep) this.listeners.onSleep?.(roomId, reason);
-    this.notifyChange(roomId);
-  }
-
-  /** Clear the room's count and wake it (an admin action or a human post). */
-  wake(roomId: string): void {
-    this.reset(roomId, this.getRoom(roomId));
-  }
-
-  /** Rooms that have seen any activity, e.g. for a global admin action. */
-  get knownRoomIds(): string[] {
-    return [...this.rooms.keys()];
-  }
-
   getStatus(roomId: string): RoomAIStatus {
     const room = this.rooms.get(roomId);
+    const remaining = this.remaining(roomId);
     return {
       roomId,
       messageCount: room?.count ?? 0,
       maxMessages: this.maxMessages,
-      remaining: this.remaining(roomId),
-      isAsleep: room?.isAsleep ?? false,
-      sleepReason: room?.sleepReason ?? null,
+      remaining,
+      isAsleep: remaining === 0,
+      sleepReason: remaining === 0 ? LIMIT_REACHED : null,
       lastHumanMessageAt: room?.lastHumanMessageAt ?? null,
       lastAIMessageAt: room?.lastAIMessageAt ?? null,
     };
   }
 
+  /** Every room that has seen a message. */
   getAllStatuses(): RoomAIStatus[] {
-    return this.knownRoomIds.map((roomId) => this.getStatus(roomId));
+    return [...this.rooms.keys()].map((roomId) => this.getStatus(roomId));
   }
 
   clear(): void {
     this.rooms.clear();
-  }
-
-  private reset(roomId: string, room: RoomStreak): void {
-    const wasAsleep = room.isAsleep;
-    // A person posting into a room with a full budget changes nothing
-    const hasChanged = wasAsleep || room.count > 0;
-    room.count = 0;
-    room.isAsleep = false;
-    room.sleepReason = null;
-    if (wasAsleep) this.listeners.onWake?.(roomId);
-    if (hasChanged) this.notifyChange(roomId);
   }
 
   private notifyChange(roomId: string): void {
@@ -157,13 +126,7 @@ export class AIStreakTracker {
   private getRoom(roomId: string): RoomStreak {
     let room = this.rooms.get(roomId);
     if (!room) {
-      room = {
-        count: 0,
-        isAsleep: false,
-        sleepReason: null,
-        lastHumanMessageAt: null,
-        lastAIMessageAt: null,
-      };
+      room = { count: 0, lastHumanMessageAt: null, lastAIMessageAt: null };
       this.rooms.set(roomId, room);
     }
     return room;

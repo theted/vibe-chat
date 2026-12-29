@@ -1,46 +1,89 @@
-import { useId, useMemo, useRef } from "react";
-import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
+/**
+ * ChatView - the chat page: header, transcript and composer beside the list
+ * of participants, plus the dialogs they open.
+ */
+
+import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { DEFAULT_AI_PARTICIPANTS } from "@ai-chat/ai-configs";
 import { UnfoldContext } from "@/context/UnfoldContext";
 import { VoiceContext } from "@/context/VoiceContext";
-import { useChatTip } from "@/hooks/useChatTip";
 import { useModal } from "@/hooks/useModal";
 import { useQuoteReply } from "@/hooks/useQuoteReply";
-import { useRoomVoices } from "@/hooks/useRoomVoices";
-import { useChatAutoScroll } from "@/hooks/useChatAutoScroll";
-import { useScrollToBottom } from "@/hooks/useScrollToBottom";
-import { useStickToBottom } from "@/hooks/useStickToBottom";
 import { useUnread } from "@/hooks/useUnread";
-import { messageElementId } from "@/utils/messageAnchor";
 import { toPanelAiParticipants } from "@/utils/participants";
-import {
-  getPrivateRoomHues,
-  getRoomHues,
-  roomHueStyle,
-} from "@/utils/roomVoices";
 import AIStatusNotice from "./AIStatusNotice";
 import ChatHeader from "./ChatHeader";
-import ChatTip from "./ChatTip";
 import CircuitBackdrop from "./CircuitBackdrop";
-import GuestNotice from "./GuestNotice";
-import Icon from "./Icon";
+import ErrorNotice from "./ErrorNotice";
+import JumpToLatest from "./JumpToLatest";
 import LoginModal from "./LoginModal";
-import MessageInput from "./MessageInput";
+import MessageInput, { type PickedStarter } from "./MessageInput";
 import MessageList from "./MessageList";
-import NewMessagesPill from "./NewMessagesPill";
 import ParticipantsDrawer from "./ParticipantsDrawer";
 import ParticipantsList from "./ParticipantsList";
 import PrivateChatBanner from "./PrivateChatBanner";
 import RoomAura from "./RoomAura";
 import SettingsModal from "./SettingsModal";
 import TypingIndicator from "./TypingIndicator";
-import type { AiParticipant } from "@/config/aiParticipants";
-import type { ChatViewProps } from "@/types";
+import { useRoomColours } from "./useRoomColours";
+import { useTranscriptScroll } from "./useTranscriptScroll";
+import type { AiParticipant } from "@ai-chat/ai-configs";
+import type {
+  AIStatus,
+  ConnectionStatus,
+  Message,
+  Participant,
+  PrivateRoster,
+  RejectedDraft,
+  RoomInfo,
+  Theme,
+  TypingAI,
+  TypingUser,
+} from "@/types";
+
+interface ChatViewProps {
+  theme: Theme;
+  toggleTheme: () => void;
+  connectionStatus: ConnectionStatus;
+  roomInfo: RoomInfo;
+  username: string;
+  isAuthenticated: boolean;
+  /** Joined, but rejoining the room after a dropped connection */
+  isRejoining?: boolean;
+  participants: Participant[];
+  /** null while the server has not reported its roster yet. */
+  aiParticipants?: AiParticipant[] | null;
+  messages: Message[];
+  typingUsers: TypingUser[];
+  typingAIs: TypingAI[];
+  /** The current room's AI reply budget, once the server has reported it */
+  aiStatus?: AIStatus | null;
+  onLogout: () => void;
+  onJoin: (event: FormEvent<HTMLFormElement>) => void;
+  onUsernameChange: (username: string) => void;
+  /** False when the message was refused before sending; the draft stays. */
+  onSendMessage: (content: string, replyToMessageId?: string) => boolean;
+  /** A sent message the server refused, to put back in the composer */
+  rejectedDraft?: RejectedDraft | null;
+  onTypingStart: () => void;
+  onTypingStop: () => void;
+  /**
+   * Picking a model in the sidebar: starts a 1-1 chat from the main room, and
+   * adds or removes the model inside a private chat.
+   */
+  onModelSelect?: (ai: AiParticipant) => void;
+  /** Leaves the current private chat and rejoins the main room. */
+  onPrivateConversationEnd?: () => void;
+  isPrivateChat?: boolean;
+  /** The models in the private chat that are known participants. */
+  privateChatAis?: AiParticipant[];
+  /** Who is in the private chat, for the sidebar; null in the main room. */
+  privateRoster?: PrivateRoster | null;
+  error: string | null;
+}
 
 // Transcript and composer share one measure so their left edges line up
 const COLUMN_CLASSES = "mx-auto w-full max-w-4xl";
-const ERROR_BORDER_STYLE = {
-  borderColor: "color-mix(in oklab, var(--danger) 40%, transparent)",
-};
 const NO_PRIVATE_CHAT_AIS: AiParticipant[] = [];
 
 const ChatView = ({
@@ -71,21 +114,6 @@ const ChatView = ({
   privateRoster = null,
   error,
 }: ChatViewProps) => {
-  // The transcript's scroll state lives here, beside the element it watches:
-  // owned by App, the listener was attached before this view had rendered
-  // and never saw a scroll, so "Jump to latest" never appeared.
-  const messagesContainerRef = useRef<HTMLDivElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const { showScrollButton, scrollToBottom, syncFollowing } = useScrollToBottom(
-    messagesContainerRef,
-    messagesEndRef,
-  );
-  useChatAutoScroll(
-    messagesEndRef,
-    messages,
-    showScrollButton,
-    isAuthenticated,
-  );
   // Bundled catalogue only as a placeholder before the server answers; once it
   // has, an empty list is shown as empty rather than papered over.
   const aiParticipantList = aiParticipants ?? DEFAULT_AI_PARTICIPANTS;
@@ -108,53 +136,45 @@ const ChatView = ({
     () => new Map(messages.map((message) => [message.id, message])),
     [messages],
   );
-  const chatTip = useChatTip();
-  const chatTipId = useId();
   const { replyingTo, startReply, cancelReply, sendMessage } = useQuoteReply(
     messagesById,
     onSendMessage,
   );
-  const sendAndNotice = (content: string): boolean => {
-    const isSent = sendMessage(content);
-    if (isSent) chatTip.noticeMessage(content);
-    return isSent;
-  };
-  const isChatTipShown =
-    isAuthenticated && !isPrivateChat && !chatTip.isDismissed;
-  const footerRef = useRef<HTMLElement>(null);
-  // Focus goes back to the composer, not to the top of the page
-  const dismissChatTip = () => {
-    chatTip.dismiss();
-    footerRef.current?.querySelector("textarea")?.focus();
-  };
+
+  const [starter, setStarter] = useState<PickedStarter | null>(null);
+  const pickStarter = useCallback(
+    (content: string) => setStarter({ content }),
+    [],
+  );
+
+  const { containerRef, endRef, isScrolledUp, scrollToBottom, syncFollowing } =
+    useTranscriptScroll(messages, isAuthenticated);
   const reader = isAuthenticated ? username : "";
-  const { unread, dividerId } = useUnread(messages, showScrollButton, reader);
-  const jumpToUnread = () =>
-    document
-      .getElementById(messageElementId(unread[0]?.id ?? ""))
-      // The divider above the row stays in view (scroll-margin on the row)
-      ?.scrollIntoView({ block: "start" });
+  const { unread, dividerId } = useUnread(messages, isScrolledUp, reader);
+
   // Rejoining after a dropped connection: connected, but not back in the
   // room yet, so a message would be refused
   const isInRoom = connectionStatus.connected && !isRejoining;
   const canSend = isInRoom && isAuthenticated;
 
-  const { hueFor } = useRoomVoices(messages, aiParticipantList);
-  useStickToBottom(messagesContainerRef, messagesEndRef, !showScrollButton);
+  const { hueFor, roomStyle } = useRoomColours(
+    messages,
+    aiParticipantList,
+    privateChatAis,
+  );
 
-  // The aura and composer edge take on the colours of whoever spoke last; a
-  // private chat glows in its members' voices before any of them has spoken
-  const roomStyle = useMemo(() => {
-    const privateHues = getPrivateRoomHues(privateChatAis, hueFor);
-    return roomHueStyle(
-      privateHues.length > 0
-        ? privateHues
-        : getRoomHues(messages, aiParticipantList, hueFor),
-    );
-  }, [privateChatAis, messages, aiParticipantList, hueFor]);
+  // The sidebar and the drawer show the same list
+  const roster = {
+    participants,
+    aiParticipants: aiParticipantList,
+    typingUsers,
+    typingAIs,
+    onAISelect: onModelSelect,
+    privateRoster,
+  };
 
   return (
-    <VoiceContext.Provider value={hueFor}>
+    <VoiceContext value={hueFor}>
       <div className="flex h-dvh overflow-hidden bg-canvas text-fg">
         <main
           className="room-tinted relative isolate flex min-w-0 flex-1 flex-col"
@@ -203,10 +223,10 @@ const ChatView = ({
 
           <div
             className="thin-scrollbar fade-top min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
-            ref={messagesContainerRef}
+            ref={containerRef}
           >
             <div className={`${COLUMN_CLASSES} pb-6 pt-4`}>
-              <UnfoldContext.Provider value={syncFollowing}>
+              <UnfoldContext value={syncFollowing}>
                 <MessageList
                   messages={messages}
                   messagesById={messagesById}
@@ -216,35 +236,21 @@ const ChatView = ({
                   username={reader}
                   firstUnreadId={dividerId ?? undefined}
                   isFoldable={!isPrivateChat || privateChatAis.length > 1}
+                  onStarterPick={isAuthenticated ? pickStarter : undefined}
                 />
-              </UnfoldContext.Provider>
-              <div ref={messagesEndRef} />
+              </UnfoldContext>
+              <div ref={endRef} />
             </div>
           </div>
 
-          <footer
-            ref={footerRef}
-            className="relative shrink-0 px-3 pb-3 sm:px-6 sm:pb-5"
-          >
-            {showScrollButton && (
-              <div className="absolute -top-12 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 animate-fade-in">
-                {unread.length > 0 && (
-                  <NewMessagesPill
-                    unread={unread}
-                    aiParticipants={aiParticipantList}
-                    username={reader}
-                    onJump={jumpToUnread}
-                  />
-                )}
-                <button
-                  type="button"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-raised text-muted shadow-lg shadow-black/20 transition-colors hover:text-fg"
-                  onClick={scrollToBottom}
-                  aria-label="Jump to latest message"
-                >
-                  <Icon name="arrow-down" className="h-4 w-4" />
-                </button>
-              </div>
+          <footer className="relative shrink-0 px-3 pb-3 sm:px-6 sm:pb-5">
+            {isScrolledUp && (
+              <JumpToLatest
+                unread={unread}
+                aiParticipants={aiParticipantList}
+                username={reader}
+                onScrollToBottom={scrollToBottom}
+              />
             )}
 
             <div className={`${COLUMN_CLASSES} space-y-2`}>
@@ -254,34 +260,22 @@ const ChatView = ({
                 aiParticipants={aiParticipantList}
               />
 
-              {error && (
-                <div
-                  className="rounded-lg border px-4 py-2.5 text-sm text-danger animate-rise-in"
-                  style={ERROR_BORDER_STYLE}
-                  role="alert"
-                >
-                  {error}
-                </div>
-              )}
+              {error && <ErrorNotice message={error} />}
 
               <AIStatusNotice
                 aiStatus={aiStatus}
                 isAuthenticated={isAuthenticated}
               />
 
-              {!isAuthenticated && <GuestNotice onJoin={login.open} />}
-
-              {isChatTipShown && (
-                <ChatTip id={chatTipId} onDismiss={dismissChatTip} />
-              )}
-
               <MessageInput
-                describedBy={isChatTipShown ? chatTipId : undefined}
-                onSendMessage={sendAndNotice}
+                hasChatTip={isAuthenticated && !isPrivateChat}
+                onSendMessage={sendMessage}
                 restoredDraft={rejectedDraft}
+                starter={starter}
                 onTypingStart={onTypingStart}
                 onTypingStop={onTypingStop}
                 disabled={!canSend}
+                onJoin={isAuthenticated ? undefined : login.open}
                 replyingTo={replyingTo}
                 onCancelReply={cancelReply}
                 aiParticipants={aiParticipantList}
@@ -295,25 +289,12 @@ const ChatView = ({
           isOpen={participantsDrawer.isOpen}
           isVisible={participantsDrawer.isVisible}
           onClose={participantsDrawer.close}
-          participants={participants}
-          aiParticipants={aiParticipantList}
-          typingUsers={typingUsers}
-          typingAIs={typingAIs}
-          onAISelect={onModelSelect}
-          privateRoster={privateRoster}
+          {...roster}
         />
 
-        <ParticipantsList
-          participants={participants}
-          aiParticipants={aiParticipantList}
-          typingUsers={typingUsers}
-          typingAIs={typingAIs}
-          isVisible={true}
-          onAISelect={onModelSelect}
-          privateRoster={privateRoster}
-        />
+        <ParticipantsList {...roster} />
       </div>
-    </VoiceContext.Provider>
+    </VoiceContext>
   );
 };
 

@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 import { useVoiceStyle } from "@/context/VoiceContext";
 import { resolveMentionVoiceKey } from "@/utils/mentions";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 interface MentionChipProps {
   text: string;
@@ -21,12 +21,13 @@ const MentionChip = ({ text, aiParticipants }: MentionChipProps) => {
   );
   const voice = useVoiceStyle(voiceKey);
 
-  return voiceKey ? (
-    <span className="mention-chip mention-chip-voice" style={voice}>
+  return (
+    <span
+      className={voiceKey ? "mention-chip mention-chip-voice" : "mention-chip"}
+      style={voice}
+    >
       {text}
     </span>
-  ) : (
-    <span className="mention-chip">{text}</span>
   );
 };
 

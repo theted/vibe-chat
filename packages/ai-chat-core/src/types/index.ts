@@ -2,125 +2,63 @@
  * Core type definitions for AI Chat Core library
  */
 
-// Base message structure
 export interface Message {
   role: "user" | "assistant" | "system";
   content: string;
   timestamp?: number;
   id?: string;
-  metadata?: Record<string, unknown>;
 }
 
-// AI Model configuration
 export interface AIModel {
   id: string;
   maxTokens?: number;
+  /** Declare one only when the model accepts it: some reject any value. */
   temperature?: number;
+  /** Use OpenAI's Responses API instead of chat completions. */
   useResponsesApi?: boolean;
 }
 
-// Provider configuration
 export interface AIProvider {
   name: string;
   models: Record<string, AIModel>;
   apiKeyEnvVar: string;
 }
 
-// Service configuration with generic provider/model types
-export interface AIServiceConfig<
-  P extends string = string,
-  M extends string = string,
-> {
-  provider: {
-    name: P;
-    apiKeyEnvVar: string;
-  };
-  model: AIModel & { id: M };
+export interface AIServiceConfig {
+  provider: Pick<AIProvider, "name" | "apiKeyEnvVar">;
+  model: AIModel;
+  /** Limit on one model call; DEFAULT_SERVICE_TIMEOUT_MS when not set. */
   timeout?: number;
 }
 
-// Service initialization options
 export interface ServiceInitOptions {
-  apiKey?: string;
-  baseURL?: string;
-  timeout?: number;
+  /** Health-check the model before use (default true). */
   validateOnInit?: boolean;
 }
 
-// Chat formatting options
-export interface ChatFormattingOptions {
-  includeSystem?: boolean;
-}
-
-// OpenAI compatible message format
+/** A message in the OpenAI format. */
 export interface OpenAIMessage {
   role: "user" | "assistant" | "system";
   content: string;
 }
 
-// Provider-specific response types
-export interface ServiceResponse<T = unknown> {
+export interface ServiceResponse {
   content: string;
-  usage?: {
-    promptTokens?: number;
-    completionTokens?: number;
-    totalTokens?: number;
-  };
   model?: string;
-  finishReason?: string;
-  rawResponse?: T;
 }
 
-// Logger levels
-
-// Message broker event types
-
-// Base AI Service interface
+/** One model, ready to chat with. */
 export interface IAIService {
   config: AIServiceConfig;
   name: string;
 
   initialize(options?: ServiceInitOptions): Promise<void>;
-  generateResponse(
-    messages: Message[],
-    context?: Record<string, unknown>,
-  ): Promise<ServiceResponse>;
+  generateResponse(messages: Message[]): Promise<ServiceResponse>;
   isConfigured(): boolean;
-  isInitialized?(): boolean;
   getName(): string;
   getModel(): string;
   validateConfiguration(): Promise<boolean>;
   getLastValidationError?(): string | undefined;
-  getConfig?(): AIServiceConfig;
-  shutdown?(): Promise<void>;
 }
 
-// Service factory types
-export type { ServiceConstructor } from "./services.js";
-
-// Service-specific configuration types
-export interface AnthropicServiceConfig extends AIServiceConfig {
-  provider: {
-    name: "anthropic";
-    displayName: string;
-    apiKeyEnvVar: string;
-  };
-}
-
-// Error types
-export class ServiceError extends Error {
-  constructor(
-    message: string,
-    public readonly errorType:
-      | "configuration"
-      | "api_error"
-      | "initialization"
-      | "invalid_input"
-      | "response_parsing",
-    public readonly service?: string,
-    public readonly details?: Record<string, unknown>,
-  ) {
-    super(message);
-    this.name = "ServiceError";
-  }
-}
+export type ServiceConstructor = new (config: AIServiceConfig) => IAIService;

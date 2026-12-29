@@ -35,6 +35,12 @@ describe("AIStreakTracker", () => {
       "sleep:default:message-limit-reached",
       "wake:default",
     ]);
+    expect(tracker.getStatus("default")).toMatchObject({
+      messageCount: 0,
+      remaining: 3,
+      isAsleep: false,
+      sleepReason: null,
+    });
     expect(tracker.claim("default")).toBe(true);
   });
 
@@ -65,15 +71,6 @@ describe("AIStreakTracker", () => {
     expect(tracker.getFatigue("default")).toBe(0);
     tracker.claim("default");
     expect(tracker.getFatigue("default")).toBe(0.25);
-  });
-
-  it("can be put to sleep by hand and woken again", () => {
-    const { tracker } = makeTracker(5);
-    tracker.sleep("default", "admin");
-    expect(tracker.claim("default")).toBe(false);
-
-    tracker.wake("default");
-    expect(tracker.claim("default")).toBe(true);
   });
 
   it("reports every change a viewer could see, and nothing else", () => {

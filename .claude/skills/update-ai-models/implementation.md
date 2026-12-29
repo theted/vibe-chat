@@ -14,12 +14,11 @@ When adding or updating models, modify these files in order:
 Add model to the `models` object:
 
 ```typescript
-MODEL_KEY: {
-  id: "actual-api-model-id",
-  maxTokens: DEFAULT_MAX_TOKENS,
-  temperature: DEFAULT_TEMPERATURE,
-},
+MODEL_KEY: model("actual-api-model-id"),
 ```
+
+Defaults to `DEFAULT_MAX_TOKENS` and `DEFAULT_TEMPERATURE`; override with a second argument, e.g.
+`{ temperature: 0.95 }`.
 
 ### 2. Participants List
 
@@ -125,11 +124,7 @@ Adding "Claude 5 Opus" to Anthropic:
 **1. Update `providers/anthropic.ts`:**
 
 ```typescript
-CLAUDE_OPUS_5: {
-  id: "claude-opus-5-20260101",
-  maxTokens: DEFAULT_MAX_TOKENS,
-  temperature: DEFAULT_TEMPERATURE,
-},
+CLAUDE_OPUS_5: model("claude-opus-5-20260101", { temperature: null }),
 ```
 
 **2. Update `participants/anthropic.ts`:**
@@ -154,4 +149,4 @@ CLAUDE_OPUS_5: {
 - Type definitions are in `packages/ai-chat-core/src/types/index.ts`
 - OpenRouter uses an OpenAI-compatible API. Keep provider grouping aligned to the original vendor for UI clarity.
 - Some models reject a `temperature` (always-on thinking, or only default sampling allowed). Check the
-  existing entries in that provider's file and leave `temperature` out the same way, with a comment.
+  existing entries in that provider's file and pass `{ temperature: null }` the same way, with a comment.

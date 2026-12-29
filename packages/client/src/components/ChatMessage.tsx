@@ -4,7 +4,7 @@
  * (Body markdown and AI metadata are extracted.)
  */
 
-import { memo, useCallback, useMemo } from "react";
+import { memo } from "react";
 import { formatMessageTime } from "@/utils/formatters";
 import { messageElementId } from "@/utils/messageAnchor";
 import { getMessageVoiceKey } from "@/utils/messageSender";
@@ -15,7 +15,32 @@ import Icon from "./Icon";
 import MessageAvatar from "./MessageAvatar";
 import MessageMarkdown from "./MessageMarkdown";
 import ReplyQuote from "./ReplyQuote";
-import type { ChatMessageProps } from "@/types";
+import SystemMessage from "./SystemMessage";
+import type { Message } from "@/types";
+import type { AiParticipant } from "@ai-chat/ai-configs";
+
+interface ChatMessageProps {
+  message: Message;
+  aiParticipants?: AiParticipant[];
+  /** People whose @mentions chip (see getMentionableUsernames) */
+  participantMentions?: string[];
+  /** The message this one replies to, when still in the loaded history */
+  quotedMessage?: Message;
+  /** Same sender as the row above: render without name and avatar */
+  isContinuation?: boolean;
+  /** Starts a quote-reply to this message; no reply button without it */
+  onReply?: (message: Message) => void;
+  /** Scrolls to a loaded message, for clicking a reply's quote */
+  onJumpToMessage?: (messageId: string) => void;
+  /** Flashed after a jump landed on it */
+  isHighlighted?: boolean;
+  /** The reader is mentioned or quoted here */
+  isForReader?: boolean;
+  /** First message to arrive while the reader was scrolled up */
+  isFirstUnread?: boolean;
+  /** Very long answers are folded */
+  isFoldable?: boolean;
+}
 
 // Shown on hover, and on touch once a tap focuses the row; it ignores taps
 // while hidden so an invisible button can't start a reply by accident
@@ -43,34 +68,16 @@ const ChatMessage = ({
     aiParticipants,
   );
   const isAI = message.senderType === "ai";
-
   const voice = useVoiceStyle(voiceKey);
-  const quotedVoiceKey = useMemo(
-    () =>
-      quotedMessage ? getMessageVoiceKey(quotedMessage, aiParticipants) : null,
-    [quotedMessage, aiParticipants],
-  );
-  const handleReply = useCallback(() => onReply?.(message), [onReply, message]);
-  const handleJumpToQuote = useMemo(
-    () =>
-      quotedMessage && onJumpToMessage
-        ? () => onJumpToMessage(quotedMessage.id)
-        : undefined,
-    [quotedMessage, onJumpToMessage],
-  );
 
   if (message.senderType === "system") {
-    return (
-      <div className="flex items-center gap-3 px-4 py-5 sm:px-6 animate-fade-in">
-        <span className="h-px flex-1 bg-line" aria-hidden="true" />
-        <span className="max-w-[60ch] text-center font-display text-[13px] font-medium text-muted">
-          {message.content}
-        </span>
-        <span className="h-px flex-1 bg-line" aria-hidden="true" />
-      </div>
-    );
+    return <SystemMessage content={message.content} />;
   }
 
+  const jumpToQuote =
+    quotedMessage && onJumpToMessage
+      ? () => onJumpToMessage(quotedMessage.id)
+      : undefined;
   const time = formatMessageTime(message.timestamp);
   const body = (
     <div className={BODY_CLASSES}>
@@ -104,7 +111,7 @@ const ChatMessage = ({
           <button
             type="button"
             className={REPLY_BUTTON_CLASSES}
-            onClick={handleReply}
+            onClick={() => onReply(message)}
             aria-label={`Reply to ${senderName}`}
             title="Reply"
           >
@@ -142,8 +149,11 @@ const ChatMessage = ({
               quotedMessage={quotedMessage}
               fallbackSender={message.replyToSender}
               fallbackExcerpt={message.replyToExcerpt}
-              voiceKey={quotedVoiceKey}
-              onJump={handleJumpToQuote}
+              voiceKey={
+                quotedMessage &&
+                getMessageVoiceKey(quotedMessage, aiParticipants)
+              }
+              onJump={jumpToQuote}
             />
           )}
 

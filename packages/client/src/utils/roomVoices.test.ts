@@ -8,7 +8,7 @@ import {
 } from "./roomVoices";
 import { getVoiceHue, resolveVoiceHues } from "./voice";
 import type { Message } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 let nextId = 0;
 const aiMessage = (aiId: string): Message => ({
@@ -155,7 +155,7 @@ describe("getPrivateRoomHues", () => {
   });
 
   it("spreads a group's members across the aura", () => {
-    const hues = getPrivateRoomHues([first, second], hueFor, 3);
+    const hues = getPrivateRoomHues([first, second], hueFor);
     expect(hues).toHaveLength(3);
     expect(hues[2]).toBe(hues[0]);
   });

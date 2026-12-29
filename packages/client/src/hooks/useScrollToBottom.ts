@@ -23,6 +23,10 @@ export const useScrollToBottom = (
   const [showScrollButton, setShowScrollButton] = useState(false);
 
   const lastScrollTopRef = useRef(0);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  useEffect(() => () => clearTimeout(hideTimerRef.current), []);
 
   // Content that grows under a still reader fires no scroll event, so whether
   // they are still at the end has to be asked
@@ -43,7 +47,11 @@ export const useScrollToBottom = (
       const hasMovedUp = scrollTop < lastScrollTopRef.current;
       lastScrollTopRef.current = scrollTop;
       if (isNearBottom(container)) setShowScrollButton(false);
-      else if (hasMovedUp) setShowScrollButton(true);
+      else if (hasMovedUp) {
+        // Up again right after a jump to the end: the reader is staying here
+        clearTimeout(hideTimerRef.current);
+        setShowScrollButton(true);
+      }
     };
 
     container.addEventListener("scroll", handleScroll);
@@ -53,7 +61,11 @@ export const useScrollToBottom = (
   const scrollToBottom = useCallback(() => {
     if (messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
-      setTimeout(() => setShowScrollButton(false), SCROLL_BUTTON_HIDE_DELAY_MS);
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = setTimeout(
+        () => setShowScrollButton(false),
+        SCROLL_BUTTON_HIDE_DELAY_MS,
+      );
     }
   }, [messagesEndRef]);
 

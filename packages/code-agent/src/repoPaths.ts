@@ -1,3 +1,4 @@
+import { realpath } from "fs/promises";
 import path from "path";
 
 import { BLOCKED_PATH_PATTERNS } from "./constants.js";
@@ -35,4 +36,29 @@ export const resolveInRepo = (root: string, relative: string): string => {
     throw new RepoPathError(`"${relative}" is outside the repository.`);
   }
   return absolute;
+};
+
+/**
+ * The checked path after following symlinks, so a link can't lead to a
+ * blocked file (.env, .git) or out of the checkout.
+ */
+export const resolveRealInRepo = async (
+  root: string,
+  relative: string,
+): Promise<string> => {
+  const absolute = resolveInRepo(root, relative);
+  // Fails closed: a missing path throws here (ENOENT, reported by the
+  // caller) instead of being opened unchecked
+  const real = await realpath(absolute);
+  const realRoot = await realpath(root);
+  const realRelative = path.relative(realRoot, real).split(path.sep).join("/");
+  if (
+    realRelative === ".." ||
+    realRelative.startsWith("../") ||
+    path.isAbsolute(realRelative) ||
+    BLOCKED_PATH_PATTERNS.some((pattern) => pattern.test(realRelative))
+  ) {
+    throw new RepoPathError(`"${relative}" can't be read through this tool.`);
+  }
+  return real;
 };

@@ -1,6 +1,11 @@
 import { describe, it, beforeEach, expect } from "bun:test";
+import { stub } from "@/controllers/socketTestUtils.js";
 import { MessageHistoryService } from "./MessageHistoryService.js";
+import type { RedisClient } from "./RedisClient.js";
 import type { ChatMessage } from "@/types.js";
+import type { ChatOrchestrator } from "@ai-chat/core";
+
+type ContextManager = ChatOrchestrator["contextManager"];
 
 // Mock Redis client for testing
 const createMockRedisClient = () => {
@@ -44,6 +49,7 @@ const createMockRedisClient = () => {
   };
 
   return {
+    isReady: true,
     multi: () => mockMulti,
     lRange: async (key: string, start: number, end: number) => {
       const existing = storage.get(key) || [];
@@ -65,10 +71,6 @@ describe("MessageHistoryService", () => {
 
     beforeEach(() => {
       service = new MessageHistoryService({ redisClient: null });
-    });
-
-    it("returns false for isAvailable", () => {
-      expect(service.isAvailable()).toBe(false);
     });
 
     it("generates correct room message key", () => {
@@ -102,8 +104,8 @@ describe("MessageHistoryService", () => {
     });
 
     it("getRecentMessages uses contextManager fallback", async () => {
-      const mockContextManager = {
-        getContextForAI: (_limit: number) => [
+      const mockContextManager = stub<ContextManager>({
+        getContext: (_limit: number) => [
           {
             id: "ctx-1",
             sender: "user1",
@@ -114,7 +116,7 @@ describe("MessageHistoryService", () => {
             timestamp: 12345,
           },
         ],
-      };
+      });
 
       const messages = await service.getRecentMessages(
         "test-room",
@@ -127,13 +129,13 @@ describe("MessageHistoryService", () => {
     });
 
     it("handles missing fields in context entries", async () => {
-      const mockContextManager = {
-        getContextForAI: () => [
+      const mockContextManager = stub<ContextManager>({
+        getContext: () => [
           {
             content: "Minimal message",
           },
         ],
-      };
+      });
 
       const messages = await service.getRecentMessages(
         "test-room",
@@ -143,7 +145,7 @@ describe("MessageHistoryService", () => {
       expect(messages.length).toBe(1);
       expect(messages[0].sender).toBe("unknown");
       expect(messages[0].senderType).toBe("user");
-      expect(messages[0].id.startsWith("ctx-")).toBe(true);
+      expect(messages[0].id?.startsWith("ctx-")).toBe(true);
     });
   });
 
@@ -154,16 +156,10 @@ describe("MessageHistoryService", () => {
     beforeEach(() => {
       mockRedis = createMockRedisClient();
       service = new MessageHistoryService({
-        redisClient: mockRedis as unknown as Parameters<
-          typeof MessageHistoryService.prototype.storeMessage
-        >[1],
+        redisClient: stub<RedisClient>(mockRedis),
         recentMessageLimit: 5,
         messageTtlSeconds: 3600,
       });
-    });
-
-    it("returns true for isAvailable", () => {
-      expect(service.isAvailable()).toBe(true);
     });
 
     it("stores message in Redis", async () => {
@@ -318,12 +314,12 @@ describe("MessageHistoryService", () => {
     it("uses default limit of 20 messages", async () => {
       const service = new MessageHistoryService({ redisClient: null });
 
-      const mockContextManager = {
-        getContextForAI: (limit: number) => {
+      const mockContextManager = stub<ContextManager>({
+        getContext: (limit: number) => {
           expect(limit).toBe(20);
           return [];
         },
-      };
+      });
 
       await service.getRecentMessages("test-room", mockContextManager);
     });
@@ -332,6 +328,7 @@ describe("MessageHistoryService", () => {
   describe("error handling", () => {
     it("logs warning and continues on Redis store error", async () => {
       const failingRedis = {
+        isReady: true,
         multi: () => ({
           lPush: () => failingRedis.multi(),
           lTrim: () => failingRedis.multi(),
@@ -343,9 +340,7 @@ describe("MessageHistoryService", () => {
       };
 
       const service = new MessageHistoryService({
-        redisClient: failingRedis as unknown as Parameters<
-          typeof MessageHistoryService.prototype.storeMessage
-        >[1],
+        redisClient: stub<RedisClient>(failingRedis),
       });
 
       // Should not throw
@@ -367,9 +362,7 @@ describe("MessageHistoryService", () => {
       };
 
       const service = new MessageHistoryService({
-        redisClient: failingRedis as unknown as Parameters<
-          typeof MessageHistoryService.prototype.storeMessage
-        >[1],
+        redisClient: stub<RedisClient>(failingRedis),
       });
 
       const messages = await service.getRecentMessages("test-room");
@@ -385,9 +378,7 @@ describe("MessageHistoryService.copyRoomHistory", () => {
   const makeService = () => {
     const mockRedis = createMockRedisClient();
     const service = new MessageHistoryService({
-      redisClient: mockRedis as unknown as Parameters<
-        typeof MessageHistoryService.prototype.storeMessage
-      >[1],
+      redisClient: stub<RedisClient>(mockRedis),
       recentMessageLimit: 5,
       messageTtlSeconds: 3600,
     });

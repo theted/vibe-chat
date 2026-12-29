@@ -51,6 +51,61 @@ type CheckRuns = {
 
 const PR_BODY_PREVIEW_CHARS = 1_500;
 
+const formatChecks = (checks: CheckRuns | null): string[] => {
+  if (!checks) return ["- couldn't be retrieved"];
+  if (checks.check_runs.length === 0) return ["- none reported"];
+  const unlisted = checks.total_count - checks.check_runs.length;
+  return [
+    ...checks.check_runs.map(
+      ({ name, status, conclusion }) => `- ${name}: ${conclusion ?? status}`,
+    ),
+    ...(unlisted > 0
+      ? [`- [${unlisted} more not shown; list incomplete]`]
+      : []),
+  ];
+};
+
+const formatPullRequest = (
+  pull: PullResponse,
+  files: PullFile[],
+  checks: CheckRuns | null,
+): string => {
+  const unlistedFiles = pull.changed_files - files.length;
+
+  const state = pull.merged
+    ? "merged"
+    : pull.draft
+      ? `${pull.state} (draft)`
+      : pull.state;
+  const body = (pull.body ?? "").trim();
+  return [
+    `#${pull.number} ${pull.title} [${state}] by ${pull.user?.login ?? "unknown"}`,
+    `${pull.html_url}`,
+    `${pull.head.ref} -> ${pull.base.ref}, ${pull.changed_files} files, +${pull.additions} -${pull.deletions}`,
+    "",
+    "Checks:",
+    ...formatChecks(checks),
+    "",
+    "Files:",
+    ...files.map(
+      ({ filename, status, additions, deletions }) =>
+        `- ${filename} (${status}, +${additions} -${deletions})`,
+    ),
+    ...(unlistedFiles > 0
+      ? [`- [${unlistedFiles} more not shown; list incomplete]`]
+      : []),
+    ...(body
+      ? [
+          "",
+          "Description:",
+          body.length > PR_BODY_PREVIEW_CHARS
+            ? `${body.slice(0, PR_BODY_PREVIEW_CHARS)}…`
+            : body,
+        ]
+      : []),
+  ].join("\n");
+};
+
 export class GitHubClient {
   constructor(
     readonly repo: string,
@@ -110,55 +165,6 @@ export class GitHubClient {
         `/commits/${pull.head.sha}/check-runs?per_page=50`,
       ).catch(() => null),
     ]);
-    const unlistedFiles = pull.changed_files - files.length;
-
-    const state = pull.merged
-      ? "merged"
-      : pull.draft
-        ? `${pull.state} (draft)`
-        : pull.state;
-    const unlistedChecks = checks
-      ? checks.total_count - checks.check_runs.length
-      : 0;
-    const checkLines = !checks
-      ? ["- couldn't be retrieved"]
-      : checks.check_runs.length
-        ? [
-            ...checks.check_runs.map(
-              ({ name, status, conclusion }) =>
-                `- ${name}: ${conclusion ?? status}`,
-            ),
-            ...(unlistedChecks > 0
-              ? [`- [${unlistedChecks} more not shown; list incomplete]`]
-              : []),
-          ]
-        : ["- none reported"];
-    const body = (pull.body ?? "").trim();
-    return [
-      `#${pull.number} ${pull.title} [${state}] by ${pull.user?.login ?? "unknown"}`,
-      `${pull.html_url}`,
-      `${pull.head.ref} -> ${pull.base.ref}, ${pull.changed_files} files, +${pull.additions} -${pull.deletions}`,
-      "",
-      "Checks:",
-      ...checkLines,
-      "",
-      "Files:",
-      ...files.map(
-        ({ filename, status, additions, deletions }) =>
-          `- ${filename} (${status}, +${additions} -${deletions})`,
-      ),
-      ...(unlistedFiles > 0
-        ? [`- [${unlistedFiles} more not shown; list incomplete]`]
-        : []),
-      ...(body
-        ? [
-            "",
-            "Description:",
-            body.length > PR_BODY_PREVIEW_CHARS
-              ? `${body.slice(0, PR_BODY_PREVIEW_CHARS)}…`
-              : body,
-          ]
-        : []),
-    ].join("\n");
+    return formatPullRequest(pull, files, checks);
   }
 }

@@ -4,7 +4,7 @@
  */
 
 import { findMentionMatches } from "@/utils/mentions";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 // Fenced blocks and inline code spans. A mention inside one is already code
 // (an inline `@Theted` chips on its own); wrapping it again would put stray
@@ -43,17 +43,10 @@ export const formatMentionsForMarkdown = (
     aiParticipants,
     participantMentions,
   ).filter(({ start }) => !isInsideRange(start, codeRanges));
-  if (matches.length === 0) return content;
-
-  let formatted = "";
-  let lastIndex = 0;
-
-  matches.forEach((match) => {
-    formatted += content.slice(lastIndex, match.start);
-    formatted += `\`${match.text}\``;
-    lastIndex = match.end;
-  });
-
-  formatted += content.slice(lastIndex);
-  return formatted;
+  // Right to left, so the earlier matches keep their offsets
+  return matches.reduceRight(
+    (formatted, { start, end, text }) =>
+      `${formatted.slice(0, start)}\`${text}\`${formatted.slice(end)}`,
+    content,
+  );
 };

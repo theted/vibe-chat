@@ -47,9 +47,6 @@ export const PROVIDER_HUES: Record<string, number> = {
   "moonshot ai": 265,
 };
 
-// Spinner bars cycle through these so the loader shows several voices at once
-export const SPINNER_HUES = [285, 200, 150, 340, 245, 20, 175] as const;
-
 // Loader signals on the cyan logo: violet and rose, so they read against it
 export const LOGO_SIGNAL_HUES = [285, 340] as const;
 

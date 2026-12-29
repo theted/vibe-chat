@@ -4,16 +4,23 @@
  * the transcript doesn't jump.
  */
 
-import { useMemo } from "react";
 import { HUMAN_VOICE_HUE } from "@/config/voices";
 import { useHueFor } from "@/context/VoiceContext";
 import { normalizeAliasKey } from "@/utils/ai";
 import { findTypingAiParticipant } from "@/utils/participants";
 import { getModelVoiceKey, voiceStyle } from "@/utils/voice";
 import Spinner from "./Spinner";
-import type { TypingIndicatorProps, TypingParticipant } from "@/types";
+import type { TypingAI, TypingUser } from "@/types";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
-const MAX_NAMED_TYPERS = 2;
+interface TypingIndicatorProps {
+  typingUsers?: TypingUser[];
+  typingAIs?: TypingAI[];
+  /** Resolves typing models to their voice colour */
+  aiParticipants?: AiParticipant[];
+}
+
+type TypingParticipant = TypingUser | TypingAI;
 
 interface Typer {
   name: string;
@@ -33,66 +40,55 @@ const Name = ({ typer }: { typer: Typer }) => (
   </span>
 );
 
+/** "Ada is typing", "Ada and Claude are typing", "Ada and 3 others are typing" */
+const TypingLine = ({ typers }: { typers: Typer[] }) => {
+  const [first, second] = typers;
+  if (!second) {
+    return (
+      <>
+        <Name typer={first} /> is typing
+      </>
+    );
+  }
+  return (
+    <>
+      <Name typer={first} /> and{" "}
+      {typers.length === 2 ? (
+        <Name typer={second} />
+      ) : (
+        `${typers.length - 1} others`
+      )}{" "}
+      are typing
+    </>
+  );
+};
+
 const TypingIndicator = ({
   typingUsers = [],
   typingAIs = [],
   aiParticipants = [],
 }: TypingIndicatorProps) => {
   const hueFor = useHueFor();
-  const typers = useMemo<Typer[]>(
-    () => [
-      ...typingUsers
-        .filter((user) => !user.isLocal)
-        .map((user) => ({
-          name: getDisplayName(user),
-          hue: HUMAN_VOICE_HUE,
-          isAI: false,
-        })),
-      ...typingAIs.map((ai) => {
-        const participant = findTypingAiParticipant(ai, aiParticipants);
-        return {
-          name: getDisplayName(ai),
-          hue: hueFor(
-            participant
-              ? getModelVoiceKey(participant)
-              : normalizeAliasKey(ai.id || ai.alias || getDisplayName(ai)),
-          ),
-          isAI: true,
-        };
+  const people = typingUsers
+    .filter((user) => !user.isLocal)
+    .map(
+      (user): Typer => ({
+        name: getDisplayName(user),
+        hue: HUMAN_VOICE_HUE,
+        isAI: false,
       }),
-    ],
-    [typingUsers, typingAIs, aiParticipants, hueFor],
-  );
-
-  // Models first: the bars should show the voices about to speak
-  const hues = useMemo(
-    () => [
-      ...typers.filter((typer) => typer.isAI).map((typer) => typer.hue),
-      ...typers.filter((typer) => !typer.isAI).map((typer) => typer.hue),
-    ],
-    [typers],
-  );
-
-  const renderText = () => {
-    if (typers.length === 1)
-      return (
-        <>
-          <Name typer={typers[0]} /> is typing
-        </>
-      );
-    if (typers.length === MAX_NAMED_TYPERS) {
-      return (
-        <>
-          <Name typer={typers[0]} /> and <Name typer={typers[1]} /> are typing
-        </>
-      );
-    }
-    return (
-      <>
-        <Name typer={typers[0]} /> and {typers.length - 1} others are typing
-      </>
     );
-  };
+  const models = typingAIs.map((ai): Typer => {
+    const participant = findTypingAiParticipant(ai, aiParticipants);
+    const name = getDisplayName(ai);
+    const voiceKey = participant
+      ? getModelVoiceKey(participant)
+      : normalizeAliasKey(ai.id || ai.alias || name);
+    return { name, hue: hueFor(voiceKey), isAI: true };
+  });
+  const typers = [...people, ...models];
+  // Models first: the bars should show the voices about to speak
+  const hues = [...models, ...people].map(({ hue }) => hue);
 
   return (
     <div
@@ -102,7 +98,9 @@ const TypingIndicator = ({
       {typers.length > 0 && (
         <>
           <Spinner hues={hues} />
-          <span className="truncate">{renderText()}</span>
+          <span className="truncate">
+            <TypingLine typers={typers} />
+          </span>
         </>
       )}
     </div>

@@ -4,7 +4,7 @@ import {
   getDraftMentionSuggestions,
   getMentionHandles,
 } from "./mentionSuggestions";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 const AIS: AiParticipant[] = [
   {
@@ -62,6 +62,15 @@ describe("applyMentionSuggestion", () => {
         suggestion: "gpt-6-2-astra",
       }),
     ).toBe("@gpt-6-2-astra, and again @gpt-6-2-astra!");
+  });
+
+  it("replaces a token followed by a curly possessive", () => {
+    expect(
+      applyMentionSuggestion("@claud’s take", {
+        token: "claud",
+        suggestion: "claude",
+      }),
+    ).toBe("@claude’s take");
   });
 
   it("leaves longer tokens and emails alone", () => {

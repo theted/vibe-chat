@@ -1,7 +1,4 @@
-import {
-  DEFAULT_TEMPERATURE,
-  DEFAULT_MAX_TOKENS,
-} from "@/config/aiProviders/constants.js";
+import { model } from "@/config/aiProviders/model.js";
 import type { AIProvider } from "@/types/index.js";
 
 // Accessed via OpenRouter API: https://openrouter.ai/api/v1
@@ -13,11 +10,7 @@ export const GPT_OSS: AIProvider = {
   name: "OpenAI gpt-oss",
   models: {
     // Added 2026-12-22 from OpenRouter's catalog.
-    GPT_OSS_120B: {
-      id: "openai/gpt-oss-120b",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    GPT_OSS_120B: model("openai/gpt-oss-120b"),
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
 };

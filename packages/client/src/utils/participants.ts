@@ -3,14 +3,14 @@
  */
 
 import { normalizeAliasKey } from "@/utils/ai";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 export interface NormalizedAiParticipant extends AiParticipant {
   displayName: string;
   normalizedAlias: string;
 }
 
-export const normalizeAiParticipants = (
+const normalizeAiParticipants = (
   aiParticipants: AiParticipant[],
 ): NormalizedAiParticipant[] =>
   aiParticipants.map((ai) => {

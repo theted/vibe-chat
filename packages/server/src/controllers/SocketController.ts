@@ -1,174 +1,103 @@
 import type { Server, Socket } from "socket.io";
-import type { ChatOrchestrator, UnansweredMessage } from "@ai-chat/core";
-
-import { RoomManager } from "@/managers/RoomManager.js";
-import { RateLimiter } from "@/services/RateLimiter.js";
-import { createRecentMessageIds } from "@/services/recentMessageIds.js";
-import { MessageHistoryService } from "@/services/MessageHistoryService.js";
-import type { ChatAssistantService } from "@/services/ChatAssistantService.js";
-import type { MetricsService } from "@/services/MetricsService.js";
-import type { RedisClient } from "@/services/RedisClient.js";
-import { ChatAssistantHandler } from "./ChatAssistantHandler.js";
-import { setupOrchestratorEventBridge } from "./OrchestratorEventBridge.js";
-import { handleBroadcastMessage } from "./socketBroadcastHandler.js";
-import { handleConnection } from "./socketConnectionLifecycle.js";
-import { registerSocketConnectionEvents } from "./socketConnectionEvents.js";
-import {
-  getRecentMessages as getRecentMessagesForRoom,
-  sendRecentMessages as sendRecentMessagesToSocket,
-} from "./socketRecentMessages.js";
-import {
-  handleClearRoom,
-  handleDisconnect,
-  handleGetLastPrompt,
-  handleJoinRoom,
-  handleUserMessage,
-  handleUserTyping,
-  type SocketHandlerContext,
-} from "./socketEventHandlers.js";
-import { transformAIServicesToParticipants } from "@/utils/aiServiceUtils.js";
-import {
-  CLEAR_ROOM_COOLDOWN_MS,
-  PREVIEW_ROOM_ID,
-  USER_MESSAGE_LIMITS,
-} from "@/config/serverConfig.js";
+import type { ChatOrchestrator } from "@ai-chat/core";
 import {
   DEFAULT_ROOM_ID,
   SOCKET_EVENTS,
   isPrivateRoomId,
 } from "@ai-chat/ai-configs";
-import type {
-  ActiveAIParticipant,
-  ChatMessage,
-  ConnectedUser,
-} from "@/types.js";
 
+import {
+  CLEAR_ROOM_COOLDOWN_MS,
+  PREVIEW_ROOM_ID,
+  USER_MESSAGE_LIMITS,
+} from "@/config/serverConfig.js";
+import { RoomManager } from "@/managers/RoomManager.js";
+import type { ChatAssistantService } from "@/services/ChatAssistantService.js";
+import { MessageHistoryService } from "@/services/MessageHistoryService.js";
+import type { MetricsService } from "@/services/MetricsService.js";
+import { RateLimiter } from "@/services/RateLimiter.js";
+import { createRecentMessageIds } from "@/services/recentMessageIds.js";
+import type { RedisClient } from "@/services/RedisClient.js";
+import { transformAIServicesToParticipants } from "@/utils/aiServiceUtils.js";
+import { ChatAssistantHandler } from "./ChatAssistantHandler.js";
+import { setupOrchestratorEventBridge } from "./OrchestratorEventBridge.js";
+import { registerSocketConnectionEvents } from "./socketConnectionEvents.js";
+import type { SocketHandlerContext } from "./socketHandlerContext.js";
+import {
+  getRecentMessages,
+  sendRecentMessages,
+} from "./socketRecentMessages.js";
+
+/**
+ * Owns the socket layer's state (the handler context) and is what the rest
+ * of the server talks to. What each event does lives in the handlers that
+ * registerSocketConnectionEvents and setupOrchestratorEventBridge wire up.
+ */
 export class SocketController {
-  private io: Server;
-  private chatOrchestrator: ChatOrchestrator;
-  private metricsService: MetricsService;
-  private messageHistory: MessageHistoryService;
-  private previewRoomId: string;
-  roomManager: RoomManager;
-  private connectedUsers: Map<string, ConnectedUser>;
-  private chatAssistant: ChatAssistantHandler;
-  private rateLimiter: RateLimiter;
-  private clearRoomLimiter: RateLimiter;
-  private recentMessageIds = createRecentMessageIds();
+  readonly roomManager = new RoomManager();
+  private context: SocketHandlerContext;
 
   constructor(
     io: Server,
     chatOrchestrator: ChatOrchestrator,
     metricsService: MetricsService,
     redisClient: RedisClient | null = null,
-    options: { chatAssistantService?: ChatAssistantService | null } = {},
+    {
+      chatAssistantService,
+    }: { chatAssistantService?: ChatAssistantService | null } = {},
   ) {
-    this.io = io;
-    this.chatOrchestrator = chatOrchestrator;
-    this.metricsService = metricsService;
-    this.messageHistory = new MessageHistoryService({ redisClient });
-    this.previewRoomId = PREVIEW_ROOM_ID;
-    this.roomManager = new RoomManager();
-    this.connectedUsers = new Map();
-    this.rateLimiter = new RateLimiter({
-      redisClient,
-      limits: USER_MESSAGE_LIMITS,
-      keyPrefix: "rate-limiter:ip:",
-    });
-    this.clearRoomLimiter = new RateLimiter({
-      redisClient,
-      windowMs: CLEAR_ROOM_COOLDOWN_MS,
-      maxMessages: 1,
-      keyPrefix: "rate-limiter:clear-room:",
-    });
-
-    this.chatAssistant = new ChatAssistantHandler({
-      chatAssistantService: options.chatAssistantService || null,
-      chatOrchestrator,
+    const messageHistory = new MessageHistoryService({ redisClient });
+    this.context = {
       io,
-      getRecentMessages: (roomId) => this.getRecentMessages(roomId),
-    });
-
-    chatOrchestrator.on("message-unanswered", (event: UnansweredMessage) => {
-      void this.chatAssistant.handOffUnanswered(event);
-    });
-
-    setupOrchestratorEventBridge({
       chatOrchestrator,
-      io,
       metricsService,
-      previewRoomId: this.previewRoomId,
-      onBroadcast: (message, roomId) =>
-        this.handleBroadcastMessage(message, roomId),
-    });
+      messageHistory,
+      roomManager: this.roomManager,
+      connectedUsers: new Map(),
+      chatAssistant: chatAssistantService
+        ? new ChatAssistantHandler({
+            chatAssistantService,
+            chatOrchestrator,
+            io,
+            getRecentMessages: (roomId) =>
+              getRecentMessages({ messageHistory, chatOrchestrator }, roomId),
+          })
+        : null,
+      rateLimiter: new RateLimiter({
+        redisClient,
+        limits: USER_MESSAGE_LIMITS,
+        keyPrefix: "rate-limiter:ip:",
+      }),
+      clearRoomLimiter: new RateLimiter({
+        redisClient,
+        windowMs: CLEAR_ROOM_COOLDOWN_MS,
+        maxMessages: 1,
+        keyPrefix: "rate-limiter:clear-room:",
+      }),
+      recentMessageIds: createRecentMessageIds(),
+    };
+    setupOrchestratorEventBridge(this.context);
   }
 
-  handleBroadcastMessage(message: ChatMessage, roomId: string): Promise<void> {
-    return handleBroadcastMessage(this.getHandlerContext(), message, roomId);
-  }
-
+  /** A new socket previews the main room until it joins one. */
   handleConnection(socket: Socket): void {
-    handleConnection(socket, {
-      previewRoomId: this.previewRoomId,
-      setupSocketEvents: (clientSocket) => this.setupSocketEvents(clientSocket),
-      sendRecentMessages: (clientSocket) =>
-        this.sendRecentMessages(clientSocket),
-    });
-  }
+    console.info(`User connected: ${socket.id}`);
+    registerSocketConnectionEvents(this.context, socket);
+    socket.join(PREVIEW_ROOM_ID);
 
-  setupSocketEvents(socket: Socket): void {
-    // Built per event, so each handler sees the current state
-    const context = () => this.getHandlerContext();
-    registerSocketConnectionEvents({
-      socket,
-      metricsService: this.metricsService,
-      getActiveAIParticipants: () => this.getActiveAIParticipants(),
-      handlers: {
-        joinRoom: (data) => handleJoinRoom(context(), socket, data),
-        userMessage: (data, ack) =>
-          handleUserMessage(context(), socket, data, ack),
-        userTyping: (isTyping) => handleUserTyping(context(), socket, isTyping),
-        clearRoom: () => handleClearRoom(context(), socket),
-        getLastPrompt: () => handleGetLastPrompt(context(), socket),
-        disconnect: () => handleDisconnect(context(), socket),
-      },
+    socket.emit(SOCKET_EVENTS.CONNECTION_ESTABLISHED, {
+      socketId: socket.id,
+      serverTime: Date.now(),
     });
-  }
-
-  getActiveAIParticipants(): ActiveAIParticipant[] {
-    return transformAIServicesToParticipants(this.chatOrchestrator.aiServices);
+    void sendRecentMessages(this.context, socket, DEFAULT_ROOM_ID);
   }
 
   broadcastAIParticipants(): void {
-    this.io.emit(SOCKET_EVENTS.AI_PARTICIPANTS, this.getActiveAIParticipants());
-  }
-
-  getRecentMessages(roomId = DEFAULT_ROOM_ID): Promise<ChatMessage[]> {
-    return getRecentMessagesForRoom(
-      this.messageHistory,
-      this.chatOrchestrator,
-      roomId,
+    const { io, chatOrchestrator } = this.context;
+    io.emit(
+      SOCKET_EVENTS.AI_PARTICIPANTS,
+      transformAIServicesToParticipants(chatOrchestrator.aiServices),
     );
-  }
-
-  /**
-   * Send a room's history to a socket, unless the socket has moved on while
-   * it was being read. A socket that has not joined is previewing the main
-   * room.
-   */
-  async sendRecentMessages(
-    socket: Socket,
-    roomId = DEFAULT_ROOM_ID,
-  ): Promise<void> {
-    await sendRecentMessagesToSocket(socket, roomId, {
-      messageHistory: this.messageHistory,
-      chatOrchestrator: this.chatOrchestrator,
-      roomManager: this.roomManager,
-      getActiveAIParticipants: () => this.getActiveAIParticipants(),
-      isStillWanted: () =>
-        (this.connectedUsers.get(socket.id)?.roomId ?? DEFAULT_ROOM_ID) ===
-        roomId,
-    });
   }
 
   /**
@@ -176,9 +105,9 @@ export class SocketController {
    * ids name their owners) are left out of the per-room list.
    */
   getStats() {
-    const orchestrator = this.chatOrchestrator.getStatus();
+    const orchestrator = this.context.chatOrchestrator.getStatus();
     return {
-      connectedUsers: this.connectedUsers.size,
+      connectedUsers: this.context.connectedUsers.size,
       rooms: this.roomManager.getStats(),
       orchestrator: {
         ...orchestrator,
@@ -186,25 +115,6 @@ export class SocketController {
           ({ roomId }) => !isPrivateRoomId(roomId),
         ),
       },
-    };
-  }
-
-  private getHandlerContext(): SocketHandlerContext {
-    return {
-      io: this.io,
-      chatOrchestrator: this.chatOrchestrator,
-      metricsService: this.metricsService,
-      messageHistory: this.messageHistory,
-      roomManager: this.roomManager,
-      connectedUsers: this.connectedUsers,
-      chatAssistant: this.chatAssistant,
-      rateLimiter: this.rateLimiter,
-      clearRoomLimiter: this.clearRoomLimiter,
-      recentMessageIds: this.recentMessageIds,
-      previewRoomId: this.previewRoomId,
-      getActiveAIParticipants: () => this.getActiveAIParticipants(),
-      sendRecentMessages: (socket, roomId) =>
-        this.sendRecentMessages(socket, roomId),
     };
   }
 }

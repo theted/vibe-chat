@@ -32,6 +32,23 @@ describe("MessageMarkdown fences", () => {
     );
   });
 
+  it("keeps a block in place when a new name enters the room", () => {
+    const content = "```js\nconst a = 1;\n```\n\nask `@bob_l`";
+    const { container, rerender } = renderBody(content);
+    const block = container.querySelector("pre");
+
+    rerender(
+      <MessageMarkdown
+        content={content}
+        aiParticipants={[]}
+        participantMentions={["bob_l"]}
+      />,
+    );
+
+    expect(block).not.toBeNull();
+    expect(container.querySelector("pre")).toBe(block);
+  });
+
   it("copies the block's code", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {

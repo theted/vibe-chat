@@ -1,51 +1,30 @@
 /**
- * Icon Component
- * Renders SVG icons using the modern design system.
+ * Icon - one of the line-drawn glyphs in config/iconPaths, in the text colour
+ * and sized by its class.
  */
 
-import type { IconProps, IconName } from "@/types";
-import { ICON_PATHS, DEFAULT_ICON_VARIANT } from "@/config/iconPaths";
+import type { SVGProps } from "react";
+import { ICON_PATHS, type IconName } from "@/config/iconPaths";
 
-const Icon = ({
-  name = "sparkle",
-  className = "",
-  strokeWidth,
-  styleVariant,
-  paths,
-  ...rest
-}: IconProps) => {
-  const iconDefinition = ICON_PATHS[name as IconName] || ICON_PATHS.sparkle;
+interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {
+  name: IconName;
+}
 
-  if (!iconDefinition) {
-    return null;
-  }
-
-  const resolved = paths
-    ? { paths, strokeWidth: strokeWidth || 1.5 }
-    : iconDefinition[styleVariant || DEFAULT_ICON_VARIANT] ||
-      iconDefinition.modern ||
-      iconDefinition.classic ||
-      null;
-
-  if (!resolved) {
-    return null;
-  }
-
-  const finalStrokeWidth = strokeWidth ?? resolved.strokeWidth ?? 1.5;
+const Icon = ({ name, ...svgProps }: IconProps) => {
+  const glyph = ICON_PATHS[name];
 
   return (
     <svg
-      className={className}
       fill="none"
       stroke="currentColor"
       viewBox="0 0 24 24"
-      strokeWidth={finalStrokeWidth}
+      strokeWidth={glyph.strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
-      {...rest}
+      {...svgProps}
     >
-      {resolved.paths.map((d, idx) => (
-        <path key={`${name}-${idx}`} d={d} />
+      {glyph.paths.map((d) => (
+        <path key={d} d={d} />
       ))}
     </svg>
   );

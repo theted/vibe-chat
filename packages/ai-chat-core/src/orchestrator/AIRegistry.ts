@@ -1,18 +1,18 @@
 /**
- * AIRegistry - Owns the set of initialized AI services and the active-id list.
+ * AIRegistry - Owns the set of initialized AI services.
  *
- * Holds the live `services` Map and `activeIds` array that the orchestrator
- * exposes (and that the server/CLI read and mutate directly), so their
- * identities are preserved across the orchestrator's lifetime.
+ * Holds the live `services` Map that the orchestrator exposes (and that the
+ * server and tests read and mutate directly), so its identity is preserved
+ * across the orchestrator's lifetime.
  */
 
+import { normalizeAliasKey, toMentionHandle } from "@ai-chat/ai-configs";
 import { AIServiceFactory } from "@/services/AIServiceFactory.js";
 import type { OrchestratorAIService } from "@/utils/orchestrator/aiLookup.js";
 import {
   resolveTraits,
   type ConfiguredTraits,
 } from "@/utils/orchestrator/traits.js";
-import { normalizeAlias, toMentionAlias } from "@/utils/stringUtils.js";
 import { runWithConcurrencyLimit } from "@/utils/concurrency.js";
 
 const MAX_PARALLEL_AI_INITIALIZATIONS = 8;
@@ -33,117 +33,109 @@ export type AIInitConfig = {
   traits?: ConfiguredTraits;
 };
 
+/** Create and initialize one AI's service, and the record kept for it. */
+const createServiceRecord = async (
+  config: AIInitConfig,
+  validateOnInit: boolean,
+): Promise<OrchestratorAIService & { id: string }> => {
+  const service = AIServiceFactory.createServiceByName(
+    config.providerKey,
+    config.modelKey,
+  );
+  await service.initialize({ validateOnInit });
+
+  const aiId = `${config.providerKey}_${config.modelKey}`;
+  const displayName =
+    config.displayName || `${service.getName()} ${service.getModel()}`;
+  const rawAlias = config.alias || displayName;
+  const alias = toMentionHandle(rawAlias, displayName);
+
+  return {
+    service,
+    config,
+    id: aiId,
+    name: service.getName(),
+    displayName,
+    displayAlias: rawAlias,
+    alias,
+    normalizedAlias: normalizeAliasKey(alias),
+    emoji: config.emoji || "🤖",
+    isActive: true,
+    traits: resolveTraits(aiId, config.traits),
+  };
+};
+
+const warnAboutFailures = (failedConfigs: AIInitConfig[]): void => {
+  if (failedConfigs.length === 0) return;
+
+  console.warn(`⚠️  ${failedConfigs.length} AI model(s) failed to initialize:`);
+  failedConfigs.forEach(({ providerKey, modelKey, displayName, alias }) => {
+    const aiId = `${providerKey}_${modelKey}`;
+    console.warn(`   • ${displayName || alias || aiId} (${aiId})`);
+  });
+};
+
 export class AIRegistry {
   readonly services: Map<string, OrchestratorAIService> = new Map();
-  readonly activeIds: string[] = [];
 
   /**
-   * Initialize the given AI configs in parallel (bounded). Each successful
-   * service is added to `services` and `activeIds`.
+   * Ids of the AIs taking part, in the order they were registered. Derived
+   * from `services` on every read, so the two can't drift apart.
+   */
+  get activeIds(): string[] {
+    return [...this.services]
+      .filter(([, ai]) => ai.isActive)
+      .map(([aiId]) => aiId);
+  }
+
+  /**
+   * Initialize the given AI configs in parallel (bounded) and register each
+   * one that succeeds. A second initialize() for the same model replaces its
+   * service and keeps its place. Results come in the order the models
+   * finished, not the order they were given.
    */
   async initialize(
     aiConfigs: AIInitConfig[],
     options?: { skipHealthCheck?: boolean },
   ): Promise<ModelInitResult[]> {
+    const validateOnInit = !(options?.skipHealthCheck ?? false);
     const results: ModelInitResult[] = [];
-    const failedConfigs: Pick<
-      AIInitConfig,
-      "providerKey" | "modelKey" | "displayName" | "alias"
-    >[] = [];
-    const skipHealthCheck = options?.skipHealthCheck ?? false;
+    const failedConfigs: AIInitConfig[] = [];
 
     const tasks = aiConfigs.map((config) => async () => {
+      const { providerKey, modelKey } = config;
       try {
-        const service = AIServiceFactory.createServiceByName(
-          config.providerKey,
-          config.modelKey,
-        );
-        await service.initialize({ validateOnInit: !skipHealthCheck });
-
-        const aiId = `${config.providerKey}_${config.modelKey}`;
-        const displayName =
-          config.displayName || `${service.getName()} ${service.getModel()}`;
-        const rawAlias = config.alias || displayName;
-        const alias = toMentionAlias(rawAlias, displayName);
-        const emoji = config.emoji || "🤖";
-
-        this.services.set(aiId, {
-          service,
-          config,
-          id: aiId,
-          name: service.getName(),
-          displayName,
-          displayAlias: rawAlias,
-          alias,
-          normalizedAlias: normalizeAlias(alias),
-          emoji,
-          isActive: true,
-          traits: resolveTraits(aiId, config.traits),
-        });
-
-        // A second initialize() for the same model replaces its service
-        if (!this.activeIds.includes(aiId)) this.activeIds.push(aiId);
-        results.push({
-          providerKey: config.providerKey,
-          modelKey: config.modelKey,
-          status: "ok",
-        });
+        const record = await createServiceRecord(config, validateOnInit);
+        this.services.set(record.id, record);
+        results.push({ providerKey, modelKey, status: "ok" });
       } catch (error) {
-        const errorMessage =
-          error instanceof Error ? error.message : String(error);
         console.error(
-          `Failed to initialize AI ${config.providerKey}_${config.modelKey}:`,
+          `Failed to initialize AI ${providerKey}_${modelKey}:`,
           error,
         );
         results.push({
-          providerKey: config.providerKey,
-          modelKey: config.modelKey,
+          providerKey,
+          modelKey,
           status: "error",
-          error: errorMessage,
+          error: error instanceof Error ? error.message : String(error),
         });
-        failedConfigs.push({
-          providerKey: config.providerKey,
-          modelKey: config.modelKey,
-          displayName: config.displayName,
-          alias: config.alias,
-        });
+        failedConfigs.push(config);
       }
     });
 
     await runWithConcurrencyLimit(tasks, MAX_PARALLEL_AI_INITIALIZATIONS);
 
     console.info(`Initialized ${this.services.size} AI services`);
-
-    if (failedConfigs.length > 0) {
-      console.warn(
-        `⚠️  ${failedConfigs.length} AI model(s) failed to initialize:`,
-      );
-      failedConfigs.forEach((failed) => {
-        const label =
-          failed.displayName ||
-          failed.alias ||
-          `${failed.providerKey}_${failed.modelKey}`;
-        console.warn(
-          `   • ${label} (${failed.providerKey}_${failed.modelKey})`,
-        );
-      });
-    }
-
+    warnAboutFailures(failedConfigs);
     return results;
   }
 
   /** Remove a service. Returns true if it existed. */
   remove(aiId: string): boolean {
-    const existed = this.services.delete(aiId);
-    if (existed) {
-      const index = this.activeIds.indexOf(aiId);
-      if (index !== -1) this.activeIds.splice(index, 1);
-    }
-    return existed;
+    return this.services.delete(aiId);
   }
 
   clear(): void {
     this.services.clear();
-    this.activeIds.length = 0;
   }
 }

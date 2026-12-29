@@ -11,20 +11,15 @@ export default [
   {
     ignores: [
       "**/dist/**",
-      "**/dist-tests/**",
-      "**/build/**",
       "**/coverage/**",
       "**/.turbo/**",
-      "**/.vite/**",
-      "**/node_modules/**",
       // checkouts of other branches; linting them reports their problems as ours
       ".claude/**",
     ],
   },
+  js.configs.recommended,
   {
-    ...js.configs.recommended,
     languageOptions: {
-      ...js.configs.recommended.languageOptions,
       globals: {
         ...globals.es2021,
         ...globals.node,
@@ -35,10 +30,6 @@ export default [
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
       parser: tsParser,
-      parserOptions: {
-        ecmaVersion: "latest",
-        sourceType: "module",
-      },
     },
     plugins: {
       "@typescript-eslint": tsPlugin,
@@ -99,10 +90,6 @@ export default [
       globals: {
         Feature: "readonly",
         Scenario: "readonly",
-        Before: "readonly",
-        After: "readonly",
-        inject: "readonly",
-        locate: "readonly",
       },
     },
   },

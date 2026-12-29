@@ -4,33 +4,54 @@
  * hint never blocks sending, since the name may be someone not listed.
  */
 
-import type { MentionSuggestion } from "@ai-chat/ai-configs";
+import { useMemo } from "react";
+import {
+  getDraftMentionSuggestions,
+  getMentionHandles,
+} from "@/utils/mentionSuggestions";
+import type { AiParticipant, MentionSuggestion } from "@ai-chat/ai-configs";
 
 interface MentionSuggestionHintProps {
-  suggestions: MentionSuggestion[];
+  draft: string;
+  aiParticipants?: AiParticipant[];
+  usernames?: string[];
   onApply: (suggestion: MentionSuggestion) => void;
 }
 
 const MentionSuggestionHint = ({
-  suggestions,
+  draft,
+  aiParticipants,
+  usernames,
   onApply,
-}: MentionSuggestionHintProps) => (
-  <ul className="mb-2 flex flex-col gap-1 text-sm" aria-label="Mention hints">
-    {suggestions.map((suggestion) => (
-      <li key={suggestion.token} className="text-muted">
-        <span className="font-mono">@{suggestion.token}</span> matches nobody.
-        Did you mean{" "}
-        <button
-          type="button"
-          onClick={() => onApply(suggestion)}
-          className="font-mono font-semibold text-accent underline-offset-2 hover:underline"
-        >
-          @{suggestion.suggestion}
-        </button>
-        ?
-      </li>
-    ))}
-  </ul>
-);
+}: MentionSuggestionHintProps) => {
+  const handles = useMemo(
+    () => getMentionHandles(aiParticipants, usernames),
+    [aiParticipants, usernames],
+  );
+  const suggestions = useMemo(
+    () => getDraftMentionSuggestions(draft, handles),
+    [draft, handles],
+  );
+  if (suggestions.length === 0) return null;
+
+  return (
+    <ul className="mb-2 flex flex-col gap-1 text-sm" aria-label="Mention hints">
+      {suggestions.map((suggestion) => (
+        <li key={suggestion.token} className="text-muted">
+          <span className="font-mono">@{suggestion.token}</span> matches nobody.
+          Did you mean{" "}
+          <button
+            type="button"
+            onClick={() => onApply(suggestion)}
+            className="font-mono font-semibold text-accent underline-offset-2 hover:underline"
+          >
+            @{suggestion.suggestion}
+          </button>
+          ?
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 export default MentionSuggestionHint;

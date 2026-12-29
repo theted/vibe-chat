@@ -1,7 +1,4 @@
-import {
-  DEFAULT_TEMPERATURE,
-  DEFAULT_MAX_TOKENS,
-} from "@/config/aiProviders/constants.js";
+import { model } from "@/config/aiProviders/model.js";
 import type { AIProvider } from "@/types/index.js";
 
 // Accessed via OpenRouter API: https://openrouter.ai/api/v1
@@ -9,16 +6,8 @@ import type { AIProvider } from "@/types/index.js";
 export const PRISMML: AIProvider = {
   name: "PrismML",
   models: {
-    TERNARY_BONSAI_2_9B: {
-      id: "prism-ml/ternary-bonsai-2-9b",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
-    TERNARY_BONSAI_2_27B: {
-      id: "prism-ml/ternary-bonsai-2-27b",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    TERNARY_BONSAI_2_9B: model("prism-ml/ternary-bonsai-2-9b"),
+    TERNARY_BONSAI_2_27B: model("prism-ml/ternary-bonsai-2-27b"),
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
 };

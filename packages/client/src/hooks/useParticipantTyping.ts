@@ -15,10 +15,9 @@ export const useParticipantTyping = (
   const isUserTyping = useCallback(
     (username: string): boolean => {
       const normalizedUsername = username?.toLowerCase();
-      return typingUsers.some((user) => {
-        if (user.isLocal) return false;
-        return user.normalized === normalizedUsername || user.name === username;
-      });
+      return typingUsers.some(
+        (user) => !user.isLocal && user.normalized === normalizedUsername,
+      );
     },
     [typingUsers],
   );
@@ -28,22 +27,11 @@ export const useParticipantTyping = (
       const normalizedTarget = normalizeAliasKey(
         aiEntry.alias || aiEntry.name || aiEntry.displayName,
       );
-      return typingAIs.some((ai) => {
-        if (ai.id && aiEntry.id && ai.id === aiEntry.id) return true;
-        if (
-          ai.normalizedAlias &&
-          normalizedTarget &&
-          ai.normalizedAlias === normalizedTarget
-        )
-          return true;
-        if (
-          ai.alias &&
-          normalizedTarget &&
-          normalizeAliasKey(ai.alias) === normalizedTarget
-        )
-          return true;
-        return false;
-      });
+      return typingAIs.some(
+        (ai) =>
+          Boolean(ai.id && ai.id === aiEntry.id) ||
+          Boolean(normalizedTarget && ai.normalizedAlias === normalizedTarget),
+      );
     },
     [typingAIs],
   );

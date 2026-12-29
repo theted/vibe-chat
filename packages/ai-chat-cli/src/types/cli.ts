@@ -1,74 +1,71 @@
 /**
- * CLI Type Definitions
+ * Types shared across the CLI
  */
 
-import type {
-  AIModel,
-  AIProvider,
-  AIServiceConfig,
-  Message,
-} from "@ai-chat/core";
+import type { AIModel, AIProvider, IAIService } from "@ai-chat/core";
 
+/** A participant as typed on the command line: `provider[:MODEL]`. */
 export interface ParticipantConfig {
   provider: string;
   model: string | null;
 }
 
-export type ResolvedParticipantConfig = AIServiceConfig & {
+/** A participant with its provider and model looked up, ready to be asked. */
+export interface Participant {
+  providerKey: string;
   provider: AIProvider;
+  modelKey: string;
   model: AIModel;
-};
-
-export interface ConversationHistoryEntry {
-  from: string;
-  content: string;
-  timestamp: string;
-  role?: "user" | "assistant" | "system";
+  service: IAIService;
+  /**
+   * "OpenAI (gpt-4o)": shown in a conversation, and what a saved reply is
+   * matched by
+   */
+  name: string;
 }
 
+/** What a saved conversation records about each participant. */
 export interface ParticipantMetadata {
-  providerKey: string | null;
-  providerAlias: string | null;
+  providerKey: string;
+  providerAlias: string;
   providerName: string;
-  modelKey: string | null;
+  modelKey: string;
   modelId: string;
 }
 
-export interface ParsedArgs {
+export interface StartArgs {
+  command: "start";
   participants: ParticipantConfig[];
   topic: string;
   maxTurns: number;
+  /** A group chat: models are picked at random instead of taking turns. */
   singlePromptMode: boolean;
-  command: string;
-  conversationFile?: string;
-  additionalTurns?: number;
 }
 
-export interface ConversationOptions {
-  participants: ParticipantConfig[];
-  topic: string;
-  maxTurns: number;
-  singlePromptMode?: boolean;
-  existingResponses?: ConversationHistoryEntry[];
-  initialConversation?: Array<{
-    role: "user" | "assistant" | "system";
-    content: string;
-  }>;
-  metadata?: Record<string, unknown>;
-}
-
-export interface ContinueOptions {
+export interface ContinueArgs {
+  command: "continue";
   conversationFile: string;
+  /** Empty: the participants recorded in the file. */
   participants: ParticipantConfig[];
   additionalTurns: number;
 }
 
-/**
- * Convert conversation history entries to Message format for core functions
- */
-export const toMessages = (entries: ConversationHistoryEntry[]): Message[] =>
-  entries.map((entry) => {
-    const role: Message["role"] =
-      entry.role || (entry.from === "User" ? "user" : "assistant");
-    return { role, content: entry.content };
-  });
+export type ParsedArgs = StartArgs | ContinueArgs;
+
+export interface ConversationEntry {
+  from: string;
+  role: "user" | "assistant";
+  content: string;
+  /** ISO time */
+  timestamp: string;
+  /** Set when one of this run's participants said it: not the user or @Chat */
+  speaker?: Participant;
+}
+
+/** Answers messages addressed to it, outside the participants' turns. */
+export interface InternalResponder {
+  readonly name: string;
+  shouldHandle(entry: ConversationEntry): boolean;
+  /** The answer, or null for nothing to say. */
+  handleMessage(entry: ConversationEntry): Promise<string | null>;
+}

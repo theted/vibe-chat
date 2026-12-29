@@ -10,6 +10,7 @@ import { ContextManager } from "@/orchestrator/ContextManager.js";
 import { RoomScope } from "@/orchestrator/RoomScope.js";
 import { PRIVATE_GROUP_RESPONDERS } from "@/orchestrator/constants.js";
 import {
+  makeDirectRoomScheduler,
   makeTestScheduler,
   roomMessage,
 } from "../helpers/schedulerTestUtils.js";
@@ -18,27 +19,11 @@ const PRIVATE_ROOM = "private:ada:AI_ONE";
 const GROUP_ROOM = "private:ada:AI_ONE+AI_TWO";
 const GROUP_MEMBERS = ["AI_ONE", "AI_TWO"];
 
-const makeScheduler = (
-  roomScope: RoomScope,
-  allowedByRoom: Record<string, string[]> = {},
-) =>
-  makeTestScheduler({
-    allowedByRoom,
-    directOnlyRooms: roomScope.isDirectOnly(PRIVATE_ROOM) ? [PRIVATE_ROOM] : [],
-  });
-
 describe("private room scheduling", () => {
-  const privateScope = () => {
-    const roomScope = new RoomScope();
-    roomScope.setAllowed(PRIVATE_ROOM, ["AI_ONE"]);
-    roomScope.setDirectOnly(PRIVATE_ROOM, true);
-    return roomScope;
-  };
+  const makePrivateScheduler = () => makeDirectRoomScheduler(PRIVATE_ROOM);
 
   it("answers a user message with exactly one reply", () => {
-    const { scheduler, batches } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, batches } = makePrivateScheduler();
 
     scheduler.schedule(PRIVATE_ROOM, true);
 
@@ -49,9 +34,7 @@ describe("private room scheduling", () => {
   });
 
   it("still answers when the model is mid-reply in another room", () => {
-    const { scheduler, services, batches } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, services, batches } = makePrivateScheduler();
     // The same model is busy answering in the main room
     services.get("AI_ONE")!.isGenerating = true;
 
@@ -62,9 +45,7 @@ describe("private room scheduling", () => {
   });
 
   it("never schedules background rounds or silence-breakers", () => {
-    const { scheduler, batches } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, batches } = makePrivateScheduler();
 
     scheduler.schedule(PRIVATE_ROOM, false);
     scheduler.schedule(PRIVATE_ROOM, false, { isReopening: true });
@@ -73,9 +54,7 @@ describe("private room scheduling", () => {
   });
 
   it("lets the room's AI answer @Chat when @Chat mentions it", () => {
-    const { scheduler, batches } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, batches } = makePrivateScheduler();
 
     scheduler.scheduleMentionReplies(
       PRIVATE_ROOM,
@@ -94,9 +73,7 @@ describe("private room scheduling", () => {
   });
 
   it("never answers the room AI's own message", () => {
-    const { scheduler, batches } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, batches } = makePrivateScheduler();
 
     scheduler.scheduleMentionReplies(
       PRIVATE_ROOM,
@@ -112,9 +89,7 @@ describe("private room scheduling", () => {
   });
 
   it("folds a quick follow-up into the reply already queued", () => {
-    const { scheduler, batches, pending } = makeScheduler(privateScope(), {
-      [PRIVATE_ROOM]: ["AI_ONE"],
-    });
+    const { scheduler, batches, pending } = makePrivateScheduler();
     const first = roomMessage({ senderType: "user", content: "first" });
     const second = roomMessage({ senderType: "user", content: "second" });
 
@@ -127,7 +102,7 @@ describe("private room scheduling", () => {
   });
 
   it("leaves ordinary rooms free to chat in the background", () => {
-    const { scheduler, batches } = makeScheduler(privateScope());
+    const { scheduler, batches } = makePrivateScheduler();
 
     scheduler.schedule("default", true);
     scheduler.schedule("default", false);
@@ -138,10 +113,10 @@ describe("private room scheduling", () => {
   });
 
   it("clearing a room's scope also clears direct-only", () => {
-    const roomScope = privateScope();
+    const { roomScope } = makePrivateScheduler();
     expect(roomScope.isDirectOnly(PRIVATE_ROOM)).toBe(true);
 
-    roomScope.clear(PRIVATE_ROOM);
+    roomScope.clearScope(PRIVATE_ROOM);
 
     expect(roomScope.isDirectOnly(PRIVATE_ROOM)).toBe(false);
     expect(roomScope.filter(PRIVATE_ROOM, ["AI_ONE", "AI_TWO"])).toEqual([
@@ -152,11 +127,12 @@ describe("private room scheduling", () => {
 });
 
 describe("private group scheduling", () => {
-  const makeGroupScheduler = (members = GROUP_MEMBERS) =>
-    makeTestScheduler({
-      allowedByRoom: { [GROUP_ROOM]: members },
-      privateGroupRooms: [GROUP_ROOM],
-    });
+  const makeGroupScheduler = (members = GROUP_MEMBERS) => {
+    const harness = makeTestScheduler();
+    harness.roomScope.setAllowed(GROUP_ROOM, members);
+    harness.roomScope.setPrivateGroup(GROUP_ROOM, true);
+    return harness;
+  };
 
   it("answers a user message from its members only", () => {
     const { scheduler, batches, drain } = makeGroupScheduler();
@@ -249,7 +225,7 @@ describe("private group scheduling", () => {
     expect(roomScope.isDirectOnly(GROUP_ROOM)).toBe(true);
 
     roomScope.setPrivateGroup(GROUP_ROOM, true);
-    roomScope.clear(GROUP_ROOM);
+    roomScope.clearScope(GROUP_ROOM);
     expect(roomScope.isPrivateGroup(GROUP_ROOM)).toBe(false);
     expect(roomScope.isDirectOnly(GROUP_ROOM)).toBe(false);
   });
@@ -274,11 +250,11 @@ describe("room-scoped context", () => {
     addMessage(manager, "default", "public hello");
     addMessage(manager, PRIVATE_ROOM, "private secret");
 
-    const privateContext = manager.getContextForAI(50, PRIVATE_ROOM);
+    const privateContext = manager.getContext(50, PRIVATE_ROOM);
     expect(privateContext).toHaveLength(1);
     expect(privateContext[0].content).toBe("private secret");
 
-    const publicContext = manager.getContextForAI(50, "default");
+    const publicContext = manager.getContext(50, "default");
     expect(publicContext).toHaveLength(1);
     expect(publicContext[0].content).toBe("public hello");
   });
@@ -287,8 +263,8 @@ describe("room-scoped context", () => {
     const manager = new ContextManager();
     addMessage(manager, undefined, "legacy message");
 
-    expect(manager.getContextForAI(50, "default")).toHaveLength(1);
-    expect(manager.getContextForAI(50, PRIVATE_ROOM)).toHaveLength(0);
+    expect(manager.getContext(50, "default")).toHaveLength(1);
+    expect(manager.getContext(50, PRIVATE_ROOM)).toHaveLength(0);
   });
 
   it("scopes the last message used for mention targeting", () => {
@@ -308,10 +284,10 @@ describe("room-scoped context", () => {
       addMessage(manager, "default", `public ${index}`);
     }
 
-    const privateContext = manager.getContextForAI(50, PRIVATE_ROOM);
+    const privateContext = manager.getContext(50, PRIVATE_ROOM);
     expect(privateContext).toHaveLength(1);
     expect(privateContext[0].content).toBe("keep me");
-    expect(manager.getContextForAI(50, "default")).toHaveLength(3);
+    expect(manager.getContext(50, "default")).toHaveLength(3);
   });
 
   it("keeps the evicted-message digest per room", () => {
@@ -329,6 +305,10 @@ describe("room-scoped context", () => {
     );
     expect(manager.getConversationDigest("default")).toContain(
       "public evicted",
+    );
+    // No room means the main room, never all of them at once
+    expect(manager.getConversationDigest()).toBe(
+      manager.getConversationDigest("default"),
     );
   });
 });
@@ -355,7 +335,7 @@ describe("copying a room's context", () => {
 
     expect(manager.copyRoom(PRIVATE_ROOM, GROUP_ROOM)).toBe(2);
 
-    const groupContext = manager.getContextForAI(50, GROUP_ROOM);
+    const groupContext = manager.getContext(50, GROUP_ROOM);
     expect(groupContext.map((message) => message.content)).toEqual([
       "first",
       "second",
@@ -367,7 +347,7 @@ describe("copying a room's context", () => {
       "evicted earlier",
     );
     // The source room keeps its own conversation
-    expect(manager.getContextForAI(50, PRIVATE_ROOM)).toHaveLength(2);
+    expect(manager.getContext(50, PRIVATE_ROOM)).toHaveLength(2);
   });
 
   it("leaves a room that already has a conversation alone", () => {
@@ -377,7 +357,7 @@ describe("copying a room's context", () => {
 
     expect(manager.copyRoom(PRIVATE_ROOM, GROUP_ROOM)).toBe(0);
     expect(
-      manager.getContextForAI(50, GROUP_ROOM).map((message) => message.content),
+      manager.getContext(50, GROUP_ROOM).map((message) => message.content),
     ).toEqual(["the group's own"]);
   });
 });

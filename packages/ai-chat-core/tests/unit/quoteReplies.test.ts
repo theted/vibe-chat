@@ -11,7 +11,7 @@ import {
   resolveReplyRef,
   toReplyFields,
 } from "@/utils/orchestrator/quoteReplies.js";
-import { buildTurnInstruction } from "@/utils/orchestrator/strategyUtils.js";
+import { buildTurnInstruction } from "@/utils/orchestrator/turnInstruction.js";
 import {
   buildTranscript,
   stripOwnSpeakerLabel,
@@ -209,6 +209,8 @@ describe("who a quote-reply summons", () => {
 describe("the turn note for a quote-reply", () => {
   const strategy = {
     type: "direct",
+    weight: 1,
+    mentionsCurrentAI: false,
     shouldMention: false,
     targetAI: null,
     mentionHandle: null,

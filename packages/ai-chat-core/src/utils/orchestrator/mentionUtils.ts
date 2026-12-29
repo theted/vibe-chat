@@ -1,6 +1,38 @@
-import { replaceMentions, suggestMentionHandle } from "@ai-chat/ai-configs";
+/**
+ * Reading and rewriting the @mentions in a message. What counts as a mention
+ * is decided in ai-configs (mentionTokens.ts); here each one is resolved to
+ * the key it routes by.
+ */
+
+import {
+  findMentionTokens,
+  replaceMentions,
+  suggestMentionHandle,
+  toMentionKey,
+} from "@ai-chat/ai-configs";
 import { MENTION_LIMITS } from "@/orchestrator/constants.js";
-import { parseMentions, toMentionKey } from "@/utils/stringUtils.js";
+
+/**
+ * Parse @mentions from message content.
+ * Returns raw mentions plus normalized targets: generic aliases are resolved
+ * to canonical participant aliases first (e.g. "@chatgpt" -> "gpt55"), so
+ * mention targeting works for the whole alias vocabulary, not just exact
+ * participant aliases. E-mail addresses and URL paths are not mentions, and
+ * `@claude's` addresses `claude` (see ai-configs mentionTokens).
+ */
+export const parseMentions = (
+  content = "",
+): { mentions: string[]; normalized: string[] } => {
+  const tokenByKey = new Map<string, string>();
+  for (const { token, handle } of findMentionTokens(content)) {
+    const key = toMentionKey(handle);
+    if (key && !tokenByKey.has(key)) tokenByKey.set(key, token);
+  }
+  return {
+    mentions: [...tokenByKey.values()],
+    normalized: [...tokenByKey.keys()],
+  };
+};
 
 /**
  * Whether a response actually @mentions the given handle (as a mention
@@ -12,15 +44,10 @@ export const responseIncludesMention = (
   response: string,
   mentionHandle: string,
 ): boolean => {
-  const bareHandle = mentionHandle.startsWith("@")
-    ? mentionHandle.slice(1)
-    : mentionHandle;
   // Same alias-resolution pipeline parseMentions applies to response tokens,
   // so "@chatgpt" in the response matches a "@GPT" target and vice versa
-  const normalizedTarget = toMentionKey(bareHandle);
-  if (!normalizedTarget) return false;
-
-  return parseMentions(response).normalized.includes(normalizedTarget);
+  const targetKey = toMentionKey(mentionHandle.replace(/^@/, ""));
+  return parseMentions(response).normalized.includes(targetKey);
 };
 
 /**

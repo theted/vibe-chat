@@ -1,7 +1,7 @@
 export const DEFAULT_COLLECTION_NAME = "ai-chat-workspace";
 export const DEFAULT_CHROMA_URL = "http://localhost:8000";
 
-export const DEFAULT_ALLOWED_EXTENSIONS = new Set<string>([
+export const INDEXED_EXTENSIONS = [
   ".js",
   ".mjs",
   ".cjs",
@@ -14,13 +14,13 @@ export const DEFAULT_ALLOWED_EXTENSIONS = new Set<string>([
   ".yaml",
   ".css",
   ".scss",
-]);
+];
 
 export const DEFAULT_CHUNK_SIZE = 1800;
 export const DEFAULT_CHUNK_OVERLAP = 300;
 // Mistral caps tokens per embeddings request; 16 chunks of ~500 tokens stays
 // well under it, and every provider here accepts that batch size.
-export const DEFAULT_BATCH_SIZE = 16;
+export const EMBEDDING_BATCH_SIZE = 16;
 
 export const IGNORED_PATHS: string[] = [
   "**/node_modules/**",

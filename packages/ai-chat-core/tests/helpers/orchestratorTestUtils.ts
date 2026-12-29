@@ -6,7 +6,8 @@
  *
  * Key concepts:
  * - MockAIService: Tracks call count and responds instantly (no real API calls)
- * - Event collectors: Capture orchestrator events for assertions
+ * - createTestOrchestrator(): an orchestrator with N mock AIs, plus the
+ *   events it emits, collected for assertions
  * - Fake clock: Replaces setTimeout, clearTimeout, Date.now so tests control time
  * - tickUntil(): Advance fake clock in steps until a condition is met
  * - Each test AI uses a unique providerKey+modelKey so the orchestrator
@@ -84,9 +85,7 @@ export const tickUntilSleep = async (
 
 export class MockAIService extends BaseAIService {
   responseCount = 0;
-  responseTimes: number[] = [];
   lastPrompt: Message[] = [];
-  private startTime = Date.now();
 
   constructor(config: AIServiceConfig) {
     super(config, "MockAIService");
@@ -100,7 +99,6 @@ export class MockAIService extends BaseAIService {
     messages: Message[],
   ): Promise<{ content: string }> {
     this.responseCount++;
-    this.responseTimes.push(Date.now() - this.startTime);
     this.lastPrompt = messages;
     // Short on purpose: the simulated typing hold grows with reply length
     return { content: `Mock response #${this.responseCount}` };
@@ -109,61 +107,48 @@ export class MockAIService extends BaseAIService {
   protected async performHealthCheck(): Promise<boolean> {
     return true;
   }
-
-  resetCounters() {
-    this.responseCount = 0;
-    this.responseTimes = [];
-    this.startTime = Date.now();
-  }
 }
 
 // ---------------------------------------------------------------------------
 // Build pool of unique provider+model combos for multi-AI tests
 // ---------------------------------------------------------------------------
 
-type AIConfigSlot = {
-  providerKey: string;
-  modelKey: string;
-  providerName: string;
-  envVar: string;
-};
+const allSlots = Object.entries(AI_PROVIDERS).flatMap(
+  ([providerKey, { models }]) =>
+    Object.keys(models).map((modelKey) => ({ providerKey, modelKey })),
+);
 
-const allSlots: AIConfigSlot[] = [];
-for (const [providerKey, providerConfig] of Object.entries(AI_PROVIDERS)) {
-  for (const modelKey of Object.keys(providerConfig.models)) {
-    allSlots.push({
-      providerKey,
-      modelKey,
-      providerName: providerConfig.name,
-      envVar: providerConfig.apiKeyEnvVar,
-    });
+/** `count` provider+model pairs, each a distinct AI to the orchestrator. */
+export const mockAISlots = (count: number) => {
+  if (count > allSlots.length) {
+    throw new Error(
+      `Requested ${count} AIs but only ${allSlots.length} unique provider/model combos available.`,
+    );
   }
-}
-
-if (allSlots.length === 0) {
-  throw new Error("No AI provider/model combinations available for tests.");
-}
-
-export { allSlots };
+  return allSlots.slice(0, count);
+};
 
 // ---------------------------------------------------------------------------
 // Service Registry Helpers
 // ---------------------------------------------------------------------------
 
 /**
- * Override the service registry so ALL provider names resolve to MockAIService.
+ * Override the service registry so ALL provider names resolve to `Service`
+ * (MockAIService unless a test brings its own).
  * Also sets fake API keys for every provider's env var.
  * Returns a cleanup function to restore original state.
  */
-export const installMockRegistry = (): (() => void) => {
+export const installMockRegistry = (
+  Service: ServiceConstructor = MockAIService,
+): (() => void) => {
   const previous = AIServiceFactory.__getServiceRegistryForTesting();
 
-  // Build registry override: every provider name -> MockAIService
+  // Build registry override: every provider name -> Service
   const mockRegistry: Record<string, ServiceConstructor> = { ...previous };
   const envBackup = new Map<string, string | undefined>();
 
   for (const [, providerConfig] of Object.entries(AI_PROVIDERS)) {
-    mockRegistry[providerConfig.name] = MockAIService;
+    mockRegistry[providerConfig.name] = Service;
     const envKey = providerConfig.apiKeyEnvVar;
     if (!envBackup.has(envKey)) {
       envBackup.set(envKey, process.env[envKey]);
@@ -188,10 +173,56 @@ export const installMockRegistry = (): (() => void) => {
 };
 
 // ---------------------------------------------------------------------------
+// Event Collector
+// ---------------------------------------------------------------------------
+
+export type CollectedEvents = {
+  aiResponses: Array<Record<string, unknown>>;
+  sleepEvents: Array<Record<string, unknown>>;
+  wakeEvents: Array<Record<string, unknown>>;
+  generatingStart: Array<Record<string, unknown>>;
+};
+
+const createEventCollector = (
+  orchestrator: ChatOrchestrator,
+): CollectedEvents => {
+  const events: CollectedEvents = {
+    aiResponses: [],
+    sleepEvents: [],
+    wakeEvents: [],
+    generatingStart: [],
+  };
+
+  orchestrator.on("ai-response", (data) => events.aiResponses.push(data));
+  orchestrator.on("ais-sleeping", (data) => events.sleepEvents.push(data));
+  orchestrator.on("ais-awakened", () =>
+    events.wakeEvents.push({ time: Date.now() }),
+  );
+  orchestrator.on("ai-generating-start", (data) =>
+    events.generatingStart.push(data),
+  );
+
+  return events;
+};
+
+/** Empty a collector in place, to assert on what happens after a point. */
+export const resetEventCollector = (events: CollectedEvents): void => {
+  Object.values(events).forEach((list) => {
+    list.length = 0;
+  });
+};
+
+// ---------------------------------------------------------------------------
 // Orchestrator Factory
 // ---------------------------------------------------------------------------
 
-export type TimingTestConfig = {
+/** Background delays so long that background chatter never interferes. */
+export const NO_BACKGROUND = {
+  minBackgroundDelay: 10_000_000,
+  maxBackgroundDelay: 10_000_000,
+};
+
+type TimingTestConfig = {
   aiCount?: number;
   maxAIMessages?: number;
   maxConcurrentResponses?: number;
@@ -204,7 +235,8 @@ export type TimingTestConfig = {
 };
 
 /**
- * Create an orchestrator with N mock AIs, each with a unique providerKey+modelKey.
+ * Create an orchestrator with N mock AIs (MockAI-0, MockAI-1, ...), each with
+ * a unique providerKey+modelKey, and collect the events it emits.
  * Default delays are very short (10-50ms) to keep tests fast.
  */
 export const createTestOrchestrator = async (config: TimingTestConfig = {}) => {
@@ -220,12 +252,6 @@ export const createTestOrchestrator = async (config: TimingTestConfig = {}) => {
     maxDelayBetweenAI = 15,
   } = config;
 
-  if (aiCount > allSlots.length) {
-    throw new Error(
-      `Requested ${aiCount} AIs but only ${allSlots.length} unique provider/model combos available.`,
-    );
-  }
-
   const orchestrator = new ChatOrchestrator({
     maxAIMessages,
     maxConcurrentResponses,
@@ -237,14 +263,13 @@ export const createTestOrchestrator = async (config: TimingTestConfig = {}) => {
     maxDelayBetweenAI,
   });
 
-  const aiConfigs = allSlots.slice(0, aiCount).map((slot, i) => ({
-    providerKey: slot.providerKey,
-    modelKey: slot.modelKey,
-    displayName: `MockAI-${i}`,
-    alias: `MockAI-${i}`,
-  }));
-
-  await orchestrator.initializeAIs(aiConfigs);
+  await orchestrator.initializeAIs(
+    mockAISlots(aiCount).map((slot, i) => ({
+      ...slot,
+      displayName: `MockAI-${i}`,
+      alias: `MockAI-${i}`,
+    })),
+  );
 
   // The constructor calls startBackgroundConversation() before AIs are
   // initialized, causing it to schedule a 30s retry (SLEEP_RETRY_INTERVAL).
@@ -252,55 +277,22 @@ export const createTestOrchestrator = async (config: TimingTestConfig = {}) => {
   orchestrator.stopBackgroundConversation();
   orchestrator.startBackgroundConversation();
 
-  return { orchestrator, aiConfigs };
+  return { orchestrator, events: createEventCollector(orchestrator) };
 };
 
-// ---------------------------------------------------------------------------
-// Event Collector
-// ---------------------------------------------------------------------------
-
-export type CollectedEvents = {
-  aiResponses: Array<Record<string, unknown>>;
-  sleepEvents: Array<Record<string, unknown>>;
-  wakeEvents: Array<Record<string, unknown>>;
-  generatingStart: Array<Record<string, unknown>>;
-  generatingStop: Array<Record<string, unknown>>;
-  errors: Array<Record<string, unknown>>;
-};
-
-export const createEventCollector = (
+/** One of createTestOrchestrator's AIs, by its display name ("MockAI-2"). */
+export const findMockAI = (
   orchestrator: ChatOrchestrator,
-): CollectedEvents => {
-  const events: CollectedEvents = {
-    aiResponses: [],
-    sleepEvents: [],
-    wakeEvents: [],
-    generatingStart: [],
-    generatingStop: [],
-    errors: [],
-  };
-
-  orchestrator.on("ai-response", (data) => events.aiResponses.push(data));
-  orchestrator.on("ais-sleeping", (data) => events.sleepEvents.push(data));
-  orchestrator.on("ais-awakened", () =>
-    events.wakeEvents.push({ time: Date.now() }),
+  displayName: string,
+) => {
+  const ai = [...orchestrator.aiServices.values()].find(
+    <T extends { id?: string; displayName?: string }>(
+      candidate: T,
+    ): candidate is T & { id: string } =>
+      candidate.displayName === displayName && candidate.id !== undefined,
   );
-  orchestrator.on("ai-generating-start", (data) =>
-    events.generatingStart.push(data),
-  );
-  orchestrator.on("ai-generating-stop", (data) =>
-    events.generatingStop.push(data),
-  );
-  orchestrator.on("ai-error", (data) => events.errors.push(data));
-
-  return events;
-};
-
-/** Empty a collector in place, to assert on what happens after a point. */
-export const resetEventCollector = (events: CollectedEvents): void => {
-  Object.values(events).forEach((list) => {
-    list.length = 0;
-  });
+  if (!ai) throw new Error(`No AI named ${displayName}`);
+  return ai;
 };
 
 // ---------------------------------------------------------------------------

@@ -10,7 +10,8 @@ import { isAddressedTo } from "@/utils/addressed";
 import { getMentionableUsernames } from "@/utils/mentionablePeople";
 import { isContinuation } from "@/utils/messageGrouping";
 import ChatMessage from "./ChatMessage";
-import type { AiParticipant } from "@/config/aiParticipants";
+import EmptyRoom from "./EmptyRoom";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { Message, Participant } from "@/types";
 
 interface MessageListProps {
@@ -26,6 +27,8 @@ interface MessageListProps {
   firstUnreadId?: string;
   /** Folds very long answers; off where there is only one voice to read */
   isFoldable?: boolean;
+  /** Takes the opener picked in an empty room; none are offered without it */
+  onStarterPick?: (starter: string) => void;
 }
 
 const MessageList = ({
@@ -37,6 +40,7 @@ const MessageList = ({
   username = "",
   firstUnreadId,
   isFoldable = false,
+  onStarterPick,
 }: MessageListProps) => {
   const { highlightedId, jumpToMessage } = useJumpToMessage();
   // Recomputed per message but rarely different: kept as the same array so
@@ -50,14 +54,7 @@ const MessageList = ({
   );
 
   if (messages.length === 0) {
-    return (
-      <div className="px-6 pt-[18vh] text-center">
-        <p className="wordmark text-3xl sm:text-4xl">Nothing said yet.</p>
-        <p className="mt-2 text-[15px] text-muted">
-          Say hello, or type @ to bring a model in.
-        </p>
-      </div>
-    );
+    return <EmptyRoom onStarterPick={onStarterPick} />;
   }
 
   return messages.map((message, index) => (

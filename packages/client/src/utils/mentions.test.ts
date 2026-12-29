@@ -58,6 +58,12 @@ describe("mentions utilities", () => {
     );
   });
 
+  it("colours a parked model's handle as the model it routes to", () => {
+    const routed = resolveMentionVoiceKey("@ling-3.0-flash");
+    expect(routed).toBe(resolveMentionVoiceKey("@ling-3.1-flash"));
+    expect(resolveMentionVoiceKey("@ling-3-0-flash")).toBe(routed);
+  });
+
   it("does not take @Chat out of a longer word", () => {
     expect(findMentionMatches("@chatty or @chat_bot")).toHaveLength(0);
   });

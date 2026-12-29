@@ -3,6 +3,7 @@
  * (join as guest, participants drawer below lg, settings).
  */
 
+import { ACCENT_BUTTON_CLASSES } from "./buttonStyles";
 import Icon from "./Icon";
 import LogoMark from "./LogoMark";
 
@@ -59,15 +60,16 @@ const ChatHeader = ({
           Reconnecting
         </span>
       )}
+      {/* Phones have no room for it, and the join bar is always in view */}
       {!isAuthenticated && (
         <button
           type="button"
           onClick={onLoginOpen}
-          className="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg transition-opacity hover:opacity-90"
+          className={`${ACCENT_BUTTON_CLASSES} hidden h-9 items-center gap-1.5 px-3 sm:flex`}
           aria-label="Log in to chat"
         >
           <Icon name="login" className="h-4 w-4" />
-          <span className="hidden sm:inline">Join chat</span>
+          <span>Join chat</span>
         </button>
       )}
       <button

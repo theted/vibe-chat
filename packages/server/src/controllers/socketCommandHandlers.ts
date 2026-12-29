@@ -38,13 +38,11 @@ export const handleClearRoom = (
       context.chatOrchestrator.clearRoom(roomId);
 
       // Guests reading the main room through its preview see it empty too
-      context.io
-        .to(getRoomAudience(roomId, context.previewRoomId))
-        .emit(SOCKET_EVENTS.ROOM_CLEARED, {
-          roomId,
-          by: username,
-          timestamp: Date.now(),
-        });
+      context.io.to(getRoomAudience(roomId)).emit(SOCKET_EVENTS.ROOM_CLEARED, {
+        roomId,
+        by: username,
+        timestamp: Date.now(),
+      });
       console.info(`🧹 ${username} cleared ${roomId}`);
     },
   );

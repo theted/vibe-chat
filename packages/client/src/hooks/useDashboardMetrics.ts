@@ -11,6 +11,7 @@
 import { useEffect, useState } from "react";
 import { SOCKET_EVENTS } from "@ai-chat/ai-configs";
 import { isSocketConnected, useSocket } from "@/hooks/useSocket";
+import { listen } from "@/services/SocketService";
 import { SERVER_URL } from "@/constants/chat";
 import {
   INITIAL_METRICS,
@@ -18,7 +19,7 @@ import {
   METRICS_REFRESH_INTERVAL_MS,
 } from "@/config/dashboard";
 import type { ConnectionStatus, DashboardMetrics } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 export const useDashboardMetrics = () => {
   const [metrics, setMetrics] = useState<DashboardMetrics>(INITIAL_METRICS);
@@ -27,7 +28,8 @@ export const useDashboardMetrics = () => {
   );
   const [aiParticipants, setAiParticipants] = useState<AiParticipant[]>([]);
 
-  const { on, off, emit } = useSocket(SERVER_URL);
+  const socket = useSocket(SERVER_URL);
+  const { emit } = socket;
 
   useEffect(() => {
     const handleConnect = () => {
@@ -40,34 +42,21 @@ export const useDashboardMetrics = () => {
       emit(SOCKET_EVENTS.GET_AI_PARTICIPANTS);
     };
 
-    const handleDisconnect = () => {
-      setConnectionStatus({ connected: false });
-    };
-
-    const handleMetrics = (data: unknown) => {
-      setMetrics(data as DashboardMetrics);
-    };
-
-    const handleAiParticipants = (data: unknown) => {
-      setAiParticipants(Array.isArray(data) ? data : []);
-    };
-
-    on("connect", handleConnect);
-    on("disconnect", handleDisconnect);
-    on(SOCKET_EVENTS.METRICS_UPDATE, handleMetrics);
-    on(SOCKET_EVENTS.AI_PARTICIPANTS, handleAiParticipants);
+    const stopListening = listen(socket, {
+      connect: handleConnect,
+      disconnect: () => setConnectionStatus({ connected: false }),
+      [SOCKET_EVENTS.METRICS_UPDATE]: (data) =>
+        setMetrics(data as DashboardMetrics),
+      [SOCKET_EVENTS.AI_PARTICIPANTS]: (data) =>
+        setAiParticipants(Array.isArray(data) ? data : []),
+    });
 
     // Not connected yet: the connect handler sends these when it is. (Sent
     // now as well, Socket.IO would buffer them and send everything twice.)
     if (isSocketConnected()) handleConnect();
 
-    return () => {
-      off("connect", handleConnect);
-      off("disconnect", handleDisconnect);
-      off(SOCKET_EVENTS.METRICS_UPDATE, handleMetrics);
-      off(SOCKET_EVENTS.AI_PARTICIPANTS, handleAiParticipants);
-    };
-  }, [on, off, emit]);
+    return stopListening;
+  }, [socket, emit]);
 
   useEffect(() => {
     const interval = setInterval(() => {

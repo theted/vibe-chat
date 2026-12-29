@@ -14,7 +14,7 @@ import {
 } from "./constants.js";
 import { run } from "./exec.js";
 
-export type WorkspaceOptions = {
+type WorkspaceOptions = {
   /** Directory of the checkout */
   dir: string;
   /** Clone URL; unset means `dir` is an existing checkout managed by someone else */
@@ -47,21 +47,18 @@ export class Workspace {
     this.now = now;
   }
 
-  get isManaged(): boolean {
-    return Boolean(this.cloneUrl);
-  }
-
   /** Clones on first use, then fetches and resets to the branch tip when due. */
   async ensureFresh(): Promise<void> {
-    if (!this.isManaged) return;
+    const { cloneUrl } = this;
+    if (!cloneUrl) return;
     if (this.now() - this.lastRefreshAt < this.refreshIntervalMs) return;
-    this.refreshing ??= this.refresh().finally(() => {
+    this.refreshing ??= this.refresh(cloneUrl).finally(() => {
       this.refreshing = null;
     });
     return this.refreshing;
   }
 
-  private async refresh(): Promise<void> {
+  private async refresh(cloneUrl: string): Promise<void> {
     if (!existsSync(path.join(this.dir, ".git"))) {
       // A missing cwd makes spawn fail with a misleading ENOENT for git itself
       mkdirSync(path.dirname(this.dir), { recursive: true });
@@ -71,14 +68,14 @@ export class Workspace {
           "--branch",
           this.branch,
           "--single-branch",
-          this.cloneUrl!,
+          cloneUrl,
           this.dir,
         ],
         path.dirname(this.dir),
       );
     } else {
       // A reused volume may hold another repo's clone: fetch from this one
-      await this.git(["remote", "set-url", "origin", this.cloneUrl!]);
+      await this.git(["remote", "set-url", "origin", cloneUrl]);
       // An explicit refspec, since a single-branch clone of another branch
       // only maps that branch, and origin/<branch> would never be written
       await this.git([

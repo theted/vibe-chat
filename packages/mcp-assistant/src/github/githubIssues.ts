@@ -11,7 +11,7 @@ import {
   ISSUE_SEARCH_RESULTS,
 } from "./constants.js";
 
-export type FoundIssue = {
+type FoundIssue = {
   number: number;
   title: string;
   state: string;
@@ -85,14 +85,7 @@ export class GitHubIssuesClient {
       .replace(/\s+/g, " ")
       .trim();
     const q = `${words} repo:${this.repo} is:issue`;
-    const data = await this.request<{
-      items: {
-        number: number;
-        title: string;
-        state: string;
-        html_url: string;
-      }[];
-    }>(
+    const data = await this.request<{ items: IssueResponse[] }>(
       `/search/issues?q=${encodeURIComponent(q)}&per_page=${ISSUE_SEARCH_RESULTS}`,
     );
     return data.items.map(({ number, title, state, html_url }) => ({
@@ -109,12 +102,12 @@ export class GitHubIssuesClient {
     labels: string[];
   }): Promise<CreatedIssue> {
     const post = (labels: string[]) =>
-      this.request<{ number: number; title: string; html_url: string }>(
-        `/repos/${this.repo}/issues`,
-        { method: "POST", body: JSON.stringify({ ...issue, labels }) },
-      );
+      this.request<IssueResponse>(`/repos/${this.repo}/issues`, {
+        method: "POST",
+        body: JSON.stringify({ ...issue, labels }),
+      });
 
-    let created;
+    let created: IssueResponse;
     try {
       created = await post(issue.labels);
     } catch (error) {

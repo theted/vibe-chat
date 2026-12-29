@@ -3,9 +3,9 @@
  *
  * Every message from someone else becomes a user turn that starts with its
  * number, speaker's name and send time ("[#12 Claude, 20:03]"); the AI's own
- * earlier messages are its assistant turns. The final turn also states the
- * current time, so a model can tell a fresh message from a stale one. The number is what a model writes to quote that
- * message (see quoteReplies).
+ * earlier messages are its assistant turns. The number is what a model writes
+ * to quote that message (see quoteReplies). The final turn also states the
+ * current time, so a model can tell a fresh message from a stale one.
  * Providers only see role + content, so without the labels every other AI's
  * message reads as something the model said itself, and it loses track of
  * who it is answering.

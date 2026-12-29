@@ -1,32 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import ParticipantsList from "./ParticipantsList";
-import type { ReactNode } from "react";
-import type { AiParticipant } from "@/config/aiParticipants";
-
-vi.mock("framer-motion", () => ({
-  motion: {
-    div: ({
-      children,
-      ...props
-    }: {
-      children: ReactNode;
-      [key: string]: unknown;
-    }) => <div {...props}>{children}</div>,
-  },
-}));
-
-vi.mock("./SectionHeader", () => ({
-  default: ({ title, count }: { title: string; count: number }) => (
-    <div data-testid={`section-${title}`}>{`${title} (${count})`}</div>
-  ),
-}));
-
-vi.mock("./Icon", () => ({
-  default: ({ name }: { name: string }) => (
-    <span data-testid={`icon-${name}`}>{name}</span>
-  ),
-}));
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 const OPENAI_TEST: AiParticipant = {
   id: "OPENAI_TEST",
@@ -148,7 +123,7 @@ describe("ParticipantsList", () => {
 
     expect(screen.getByTestId("ai-name-OPENAI_TEST")).toBeInTheDocument();
     expect(screen.getByTestId("ai-name-ANTHROPIC_TEST")).toBeInTheDocument();
-    expect(screen.queryByTestId("section-Talking")).toBeNull();
+    expect(screen.queryByRole("heading", { name: /talking/i })).toBeNull();
 
     const toggle = screen.getByRole("button", { name: /all models/i });
     expect(toggle).toHaveAttribute("aria-expanded", "true");

@@ -1,85 +1,89 @@
+/** One @Chat answer: typing indicator, agent run, source links. */
+import type { IssueRequestContext } from "@ai-chat/mcp-assistant";
+import type { Server } from "socket.io";
+
+import type { ChatMessage } from "@/types.js";
 import { enhanceAnswerWithLinks } from "@/utils/formatUtils.js";
 import type { ChatAssistantService } from "./ChatAssistantService.js";
-import type {
-  ChatAssistantResponse,
-  ChatAssistantResponseOptions,
-} from "./chatAssistantTypes.js";
 
-const ASSISTANT_AI_ID = "internal_chat_assistant";
-
-const emitTyping = (
-  service: ChatAssistantService,
-  options: ChatAssistantResponseOptions,
-  event: string,
-  payload: Record<string, unknown>,
-): void => {
-  const { emitter = null, roomId = null } = options;
-  if (!emitter) {
-    return;
-  }
-
-  const target = roomId ? emitter.to(roomId) : emitter;
-  target.emit(event, { roomId, ...payload });
+export type ChatAssistantResponse = {
+  question: string;
+  answer: string;
+  error?: Error | null;
 };
 
+export type ChatAssistantResponseOptions = {
+  emitter?: Server | null;
+  roomId?: string | null;
+  chatHistory?: ChatMessage[];
+  /** Display name of whoever mentioned @Chat */
+  askedBy?: string;
+  /** Room, asker kind and transcript, for issues @Chat may file */
+  issueContext?: IssueRequestContext;
+};
+
+export const ASSISTANT_AI_ID = "internal_chat_assistant";
+
+const emitTyping = (
+  { emitter, roomId = null }: ChatAssistantResponseOptions,
+  event: "ai-generating-start" | "ai-generating-stop",
+  payload: Record<string, unknown>,
+): void => {
+  if (!emitter) return;
+  const target = roomId ? emitter.to(roomId) : emitter;
+  target.emit(event, { roomId, aiId: ASSISTANT_AI_ID, ...payload });
+};
+
+const runAgent = async (
+  service: ChatAssistantService,
+  question: string,
+  { chatHistory, askedBy, issueContext }: ChatAssistantResponseOptions,
+): Promise<string> => {
+  if (!service.server) {
+    throw new Error("assistant not initialised");
+  }
+  await service.codeIndex?.settle();
+
+  const result = await service.server.answerQuestion(question, {
+    chatHistory,
+    askedBy,
+    issueContext,
+  });
+  const filed = result.issuesFiled.map(({ number }) => `#${number}`);
+  const commented = result.issueComments.map(
+    ({ issueNumber }) => `#${issueNumber}`,
+  );
+  console.info(
+    `[ChatAssistant] Answered with tools [${result.toolCalls.join(", ")}]` +
+      (filed.length ? `, filed ${filed.join(", ")}` : "") +
+      (commented.length ? `, commented on ${commented.join(", ")}` : ""),
+  );
+
+  return enhanceAnswerWithLinks(
+    result.answer ||
+      `I looked into "${question}" but couldn't put an answer together.`,
+    result.contexts,
+  );
+};
+
+/** Answers the question in `content`; null when it holds none. */
 export const createChatAssistantResponse = async (
   service: ChatAssistantService,
   content: string,
   options: ChatAssistantResponseOptions = {},
 ): Promise<ChatAssistantResponse | null> => {
   const question = service.extractQuestion(content);
-  if (!question) {
-    return null;
-  }
+  if (!question) return null;
 
   console.info(`[ChatAssistant] Generating answer for question: "${question}"`);
-
-  emitTyping(service, options, "ai-generating-start", {
-    aiId: ASSISTANT_AI_ID,
+  emitTyping(options, "ai-generating-start", {
     displayName: service.displayName,
     alias: service.alias,
   });
 
   try {
-    if (!service.server) {
-      throw new Error("assistant not initialised");
-    }
-
-    // A rebuild deletes and refills the collection; answering mid-build
-    // would search a half-empty index
-    if (service.indexPromise) {
-      await service.indexPromise;
-    } else if (!service.collectionReady) {
-      // Chroma may have come up after the server did - retry in the
-      // background; this answer goes ahead without code search if needed
-      void service.refreshIndex();
-    }
-
-    const result = await service.server.answerQuestion(question, {
-      chatHistory: service.prepareChatHistory(options.chatHistory),
-      askedBy: options.askedBy,
-      issueContext: options.issueContext,
-    });
-    const filed = result.issuesFiled?.map(({ number }) => `#${number}`) ?? [];
-    const commented =
-      result.issueComments?.map(({ issueNumber }) => `#${issueNumber}`) ?? [];
-    console.info(
-      `[ChatAssistant] Answered with tools [${result.toolCalls?.join(", ") ?? ""}]` +
-        (filed.length ? `, filed ${filed.join(", ")}` : "") +
-        (commented.length ? `, commented on ${commented.join(", ")}` : ""),
-    );
-
-    const contexts = result.contexts ?? [];
-    return {
-      question,
-      answer: enhanceAnswerWithLinks(
-        result.answer ||
-          `I looked into "${question}" but couldn't put an answer together.`,
-        contexts,
-      ),
-      contexts,
-      error: result.error ?? null,
-    };
+    const answer = await runAgent(service, question, options);
+    return { question, answer, error: null };
   } catch (error) {
     console.error("[ChatAssistant] Failed to answer:", error);
     return {
@@ -89,8 +93,6 @@ export const createChatAssistantResponse = async (
       error: error instanceof Error ? error : new Error(String(error)),
     };
   } finally {
-    emitTyping(service, options, "ai-generating-stop", {
-      aiId: ASSISTANT_AI_ID,
-    });
+    emitTyping(options, "ai-generating-stop", {});
   }
 };

@@ -113,18 +113,6 @@
     "Bricolage Grotesque", "Hanken Grotesk", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  /* Primary scale is still used by the dashboard */
-  --color-primary-50: oklch(97% 0.012 205);
-  --color-primary-100: oklch(93% 0.034 205);
-  --color-primary-200: oklch(87% 0.08 203);
-  --color-primary-300: oklch(78% 0.145 201);
-  --color-primary-400: oklch(70% 0.2 199);
-  --color-primary-500: oklch(62% 0.24 199);
-  --color-primary-600: oklch(52% 0.215 200);
-  --color-primary-700: oklch(42% 0.17 202);
-  --color-primary-800: oklch(32% 0.115 205);
-  --color-primary-900: oklch(22% 0.072 208);
-
   --animate-fade-in: fadeIn 0.2s ease-out;
   --animate-rise-in: riseIn 0.22s ease-out;
   --animate-slide-in-right: slideInRight 0.2s ease-out;
@@ -293,11 +281,11 @@
   .voice-bars {
     display: inline-flex;
     align-items: center;
-    gap: var(--bar-gap, 3px);
-    height: var(--bar-height, 14px);
+    gap: 2px;
+    height: 12px;
   }
   .voice-bars > span {
-    width: var(--bar-width, 3px);
+    width: 3px;
     height: 100%;
     border-radius: 999px;
     background: oklch(var(--voice-l) var(--voice-c) var(--voice-h));
@@ -566,16 +554,6 @@
   /* Messages fade under the header instead of being cut at a hard line */
   .fade-top {
     mask-image: linear-gradient(to bottom, transparent, black 28px);
-  }
-  .border-voice {
-    border-color: oklch(var(--voice-l) var(--voice-c) var(--voice-h));
-  }
-
-  .animate-fade-in {
-    animation: fadeIn 0.2s ease-out;
-  }
-  .animate-rise-in {
-    animation: riseIn 0.22s ease-out;
   }
 
   @media (prefers-reduced-motion: reduce) {

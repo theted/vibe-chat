@@ -9,8 +9,8 @@
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
-    "test:ui": "vitest --ui",
-    "test:coverage": "vitest --coverage"
+    "typecheck": "tsc --noEmit",
+    "test:ui": "vitest --ui"
   },
   "dependencies": {
     "@ai-chat/ai-configs": "file:../ai-configs",
@@ -32,6 +32,7 @@
     "@testing-library/user-event": "^14.5.1",
     "@types/react": "^19.0.1",
     "@types/react-dom": "^19.0.1",
+    "@types/react-syntax-highlighter": "15",
     "@vitejs/plugin-react": "^4.2.1",
     "@vitest/ui": "^3.2.6",
     "eslint": "^8.56.0",

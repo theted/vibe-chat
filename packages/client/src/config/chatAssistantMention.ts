@@ -12,7 +12,7 @@ import type { MentionSource } from "@/utils/aiSearch";
 /** Same id the server stamps on @Chat's answers (ChatAssistantService). */
 export const CHAT_ASSISTANT_MENTION_ID = "internal_chat_assistant";
 
-export const CHAT_ASSISTANT_MENTION: MentionSource = {
+export const CHAT_ASSISTANT_MENTION = {
   id: CHAT_ASSISTANT_MENTION_ID,
   name: "Chat assistant",
   alias: "Chat",
@@ -20,4 +20,4 @@ export const CHAT_ASSISTANT_MENTION: MentionSource = {
   emoji: "💬",
   description: "Ask about this app's code or search the web",
   isPinned: true,
-};
+} satisfies MentionSource;

@@ -1,5 +1,5 @@
 import type { RateLimitResult, RateLimitWindow } from "@/types.js";
-import type { RedisClient } from "./RedisClient.js";
+import { startTransaction, type RedisClient } from "./RedisClient.js";
 
 const DEFAULT_KEY_PREFIX = "rate-limiter:";
 const DEFAULT_LIMIT: RateLimitWindow = { windowMs: 60 * 1000, maxMessages: 10 };
@@ -148,8 +148,7 @@ export class RateLimiter {
     const key = `${this.keyPrefix}${identifier}`;
     const now = Date.now();
 
-    const results = (await client
-      .multi()
+    const results = (await startTransaction(client)
       .zRemRangeByScore(key, 0, now - this.longestWindowMs)
       .zRangeWithScores(key, 0, -1)
       .exec()) as Array<unknown> | null;
@@ -165,8 +164,7 @@ export class RateLimiter {
     if (!result.allowed) return result;
 
     const value = `${now}:${Math.random().toString(36).slice(2, 10)}`;
-    await client
-      .multi()
+    await startTransaction(client)
       .zAdd(key, [{ score: now, value }])
       .pExpire(key, this.longestWindowMs)
       .exec();

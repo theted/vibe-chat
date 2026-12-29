@@ -1,6 +1,4 @@
-/**
- * Formatting utilities for ChatAssistantService responses
- */
+/** Source links appended to @Chat answers. */
 
 export type VectorContext = {
   relativePath: string;
@@ -10,56 +8,28 @@ export type VectorContext = {
 
 const GITHUB_BASE_URL = "https://github.com/theted/vibe-chat/blob/master";
 
-/**
- * Format a file reference as a GitHub URL with optional line numbers
- */
-export const formatGitHubUrl = (
-  relativePath: string,
-  startLine: number | null = null,
-  endLine: number | null = null,
-): string => {
-  const lineFragment =
-    startLine && endLine
-      ? `#L${startLine}-L${endLine}`
-      : startLine
-        ? `#L${startLine}`
-        : "";
-  return `${GITHUB_BASE_URL}/${relativePath}${lineFragment}`;
+const toSourceLine = ({
+  relativePath,
+  startLine,
+  endLine,
+}: VectorContext): string => {
+  const hasRange = Boolean(startLine && endLine);
+  const label = hasRange
+    ? `${relativePath}:${startLine}-${endLine}`
+    : relativePath;
+  const fragment = startLine
+    ? `#L${startLine}${hasRange ? `-L${endLine}` : ""}`
+    : "";
+  return `- [\`${label}\`](${GITHUB_BASE_URL}/${relativePath}${fragment})`;
 };
 
-/**
- * Enhance an answer with source reference links
- */
+/** Appends a Sources list, unless the answer already has one. */
 export const enhanceAnswerWithLinks = (
   answer: string,
   contexts: VectorContext[] | undefined,
 ): string => {
-  if (!answer || !contexts || contexts.length === 0) {
-    return answer;
-  }
-
-  let enhanced = answer;
-
-  const sourceRefs = contexts
-    .map((ctx) => {
-      const lineInfo =
-        ctx.startLine && ctx.endLine ? `:${ctx.startLine}-${ctx.endLine}` : "";
-      const githubUrl = formatGitHubUrl(
-        ctx.relativePath,
-        ctx.startLine,
-        ctx.endLine,
-      );
-      return `- [\`${ctx.relativePath}${lineInfo}\`](${githubUrl})`;
-    })
-    .join("\n");
-
-  // Append sources section if not already present
-  if (
-    !enhanced.includes("**Sources:**") &&
-    !enhanced.includes("**References:**")
-  ) {
-    enhanced += `\n\n**Sources:**\n${sourceRefs}`;
-  }
-
-  return enhanced;
+  const hasSources =
+    answer.includes("**Sources:**") || answer.includes("**References:**");
+  if (!answer || !contexts?.length || hasSources) return answer;
+  return `${answer}\n\n**Sources:**\n${contexts.map(toSourceLine).join("\n")}`;
 };

@@ -16,15 +16,12 @@ import type {
   InteractionStrategyDecision,
 } from "@/types/orchestrator.js";
 import { CONTEXT_LIMITS, FADE_OUT } from "./constants.js";
-import {
-  findAIFromContextMessage,
-  getMentionTokenForAI,
-  type OrchestratorAIService,
-} from "@/utils/orchestrator/aiLookup.js";
+import { type OrchestratorAIService } from "@/utils/orchestrator/aiLookup.js";
 import {
   buildAIMessage,
   getSpeakerName,
 } from "@/utils/orchestrator/aiMessage.js";
+import { determineInteractionStrategy } from "@/utils/orchestrator/interactionStrategy.js";
 import { logAIContext } from "@/utils/orchestrator/logging.js";
 import { responseIncludesMention } from "@/utils/orchestrator/mentionUtils.js";
 import {
@@ -42,11 +39,8 @@ import {
   truncateResponse,
 } from "@/utils/orchestrator/responseUtils.js";
 import { scopeStrategy } from "@/utils/orchestrator/strategyScope.js";
-import {
-  buildTurnInstruction,
-  determineInteractionStrategy,
-} from "@/utils/orchestrator/strategyUtils.js";
 import { buildTranscript } from "@/utils/orchestrator/transcript.js";
+import { buildTurnInstruction } from "@/utils/orchestrator/turnInstruction.js";
 import { resolveServiceTimeout, runWithTimeout } from "@/utils/timeout.js";
 
 const LOG_EXCERPT_LENGTH = 100;
@@ -245,7 +239,7 @@ export class ResponseGenerator {
 
     // Scoped to the room so a private 1-1 chat never sees the main room's
     // conversation (and its replies never leak back into it)
-    const context = this.deps.contextManager.getContextForAI(
+    const context = this.deps.contextManager.getContext(
       CONTEXT_LIMITS.AI_CONTEXT_SIZE,
       roomId,
     );
@@ -267,13 +261,11 @@ export class ResponseGenerator {
 
   private chooseStrategy(turn: Turn): InteractionStrategyDecision {
     const { aiService, context, isUserResponse, replyTarget, roomId } = turn;
-    const aiServices = this.deps.registry.services;
     const strategy = determineInteractionStrategy(
       aiService,
       context,
       isUserResponse,
-      (message) => findAIFromContextMessage(aiServices, message),
-      (ai) => getMentionTokenForAI(ai),
+      this.deps.registry.services,
       replyTarget,
     );
     return scopeStrategy(strategy, {
@@ -373,7 +365,7 @@ export class ResponseGenerator {
   /**
    * Hold the finished reply while the typing indicator shows (long replies
    * visibly take longer to "type" than quips), then post it. Returns false
-   * when a /clear during the hold voided it.
+   * when a /clear or the model's removal voided it meanwhile.
    */
   private async deliver(
     turn: Turn,
@@ -387,6 +379,12 @@ export class ResponseGenerator {
     if (this.wasDroppedByClear(turn, "typed")) return false;
 
     const { aiId, aiService, roomId, isUserResponse } = turn;
+    if (this.deps.registry.services.get(aiId) !== aiService) {
+      console.info(
+        `Dropping ${aiService.name}'s reply in ${roomId}: the model was removed meanwhile`,
+      );
+      return false;
+    }
     const aiMessage = buildAIMessage(aiService, {
       aiId,
       roomId,

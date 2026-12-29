@@ -28,9 +28,7 @@ export const toAIStatusPayload = ({
   messageCount,
 });
 
-export type RoomAIScope = {
-  /** The room id asked for a private chat, whether or not one could be set up. */
-  requestedPrivate: boolean;
+type RoomAIScope = {
   /** The AIs now scoped to the room; empty if the room is unscoped. */
   privateAiIds: string[];
   /** AIs the room id names that this server never loaded (or has dropped). */
@@ -64,14 +62,7 @@ export const applyRoomAIScope = (
   chatOrchestrator: ChatOrchestrator,
   roomId: string,
 ): RoomAIScope => {
-  const requestedAiIds = getPrivateRoomAiIds(roomId);
-
-  if (requestedAiIds.length === 0) {
-    chatOrchestrator.clearRoomAllowedAIs(roomId);
-    return { requestedPrivate: false, privateAiIds: [], unavailableAiIds: [] };
-  }
-
-  const resolved = requestedAiIds.map((token) => ({
+  const resolved = getPrivateRoomAiIds(roomId).map((token) => ({
     token,
     aiId: resolveRoomAiId(chatOrchestrator, token),
   }));
@@ -89,10 +80,10 @@ export const applyRoomAIScope = (
   }
 
   if (privateAiIds.length === 0) {
-    // Nobody in the room id can answer: fall back to an ordinary room rather
-    // than a private chat that stays silent.
+    // Not a private room, or nobody in the room id can answer: that falls
+    // back to an ordinary room rather than a private chat that stays silent
     chatOrchestrator.clearRoomAllowedAIs(roomId);
-    return { requestedPrivate: true, privateAiIds, unavailableAiIds };
+    return { privateAiIds, unavailableAiIds };
   }
 
   chatOrchestrator.setRoomAllowedAIs(roomId, privateAiIds);
@@ -101,7 +92,27 @@ export const applyRoomAIScope = (
   } else {
     chatOrchestrator.setRoomPrivateGroup(roomId, true);
   }
-  return { requestedPrivate: true, privateAiIds, unavailableAiIds };
+  return { privateAiIds, unavailableAiIds };
+};
+
+/**
+ * What to tell the user when the private chat they asked for is not quite
+ * what they got, or null when every model they named is there.
+ */
+export const describeScopeProblem = ({
+  privateAiIds,
+  unavailableAiIds,
+}: RoomAIScope): string | null => {
+  if (unavailableAiIds.length === 0) return null;
+
+  const isSingle = unavailableAiIds.length === 1;
+  if (privateAiIds.length === 0) {
+    const subject = isSingle ? "That model is" : "None of those models are";
+    return `${subject} available right now, so this room behaves like the main room.`;
+  }
+  return `${unavailableAiIds.join(", ")} ${isSingle ? "isn't" : "aren't"} available right now, so ${
+    isSingle ? "it's" : "they're"
+  } not in this chat.`;
 };
 
 /**
@@ -115,7 +126,7 @@ export const canCarryHistory = (
   toRoomId: string,
   username: string,
 ): fromRoomId is string =>
-  Boolean(fromRoomId) &&
+  fromRoomId !== undefined &&
   fromRoomId !== toRoomId &&
-  getPrivateRoomOwner(fromRoomId ?? "") === username &&
+  getPrivateRoomOwner(fromRoomId) === username &&
   getPrivateRoomOwner(toRoomId) === username;

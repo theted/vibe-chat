@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { ROOM_STARTERS } from "@/config/roomStarters";
 import MessageList from "./MessageList";
 import type { Message } from "@/types";
 
@@ -12,13 +13,17 @@ const makeMessage = (overrides: Partial<Message>): Message => ({
   ...overrides,
 });
 
-const renderList = (messages: Message[]) =>
+const renderList = (
+  messages: Message[],
+  onStarterPick?: (starter: string) => void,
+) =>
   render(
     <MessageList
       messages={messages}
       messagesById={new Map()}
       aiParticipants={[]}
       participants={[{ username: "Skylar" }]}
+      onStarterPick={onStarterPick}
     />,
   );
 
@@ -63,5 +68,32 @@ describe("MessageList mentions", () => {
       "mention-chip",
       "mention-chip-voice",
     );
+  });
+});
+
+describe("MessageList in an empty room", () => {
+  it("hands over the opener that was picked", () => {
+    const onStarterPick = vi.fn();
+    renderList([], onStarterPick);
+
+    ROOM_STARTERS.forEach((starter) =>
+      fireEvent.click(screen.getByRole("button", { name: starter })),
+    );
+
+    expect(onStarterPick.mock.calls.flat()).toEqual(ROOM_STARTERS);
+  });
+
+  it("asks a guest to join instead of offering openers", () => {
+    renderList([]);
+
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(/join to say the first word/i)).toBeInTheDocument();
+  });
+
+  it("drops the openers once someone has spoken", () => {
+    renderList([makeMessage({ content: "hello" })], vi.fn());
+
+    expect(screen.queryByText("Nothing said yet.")).toBeNull();
+    expect(screen.queryByRole("button", { name: ROOM_STARTERS[0] })).toBeNull();
   });
 });

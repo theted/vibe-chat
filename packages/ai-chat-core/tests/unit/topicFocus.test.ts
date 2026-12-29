@@ -17,7 +17,7 @@ import type {
 } from "@/types/orchestrator.js";
 import type { OrchestratorAIService } from "@/utils/orchestrator/aiLookup.js";
 import { createEnhancedSystemPrompt } from "@/utils/orchestrator/promptBuilder.js";
-import { buildTurnInstruction } from "@/utils/orchestrator/strategyUtils.js";
+import { buildTurnInstruction } from "@/utils/orchestrator/turnInstruction.js";
 import { buildTranscript } from "@/utils/orchestrator/transcript.js";
 
 const FOCUS_GUIDELINE = "Stay on the current topic";
@@ -119,7 +119,11 @@ describe("turn note topic focus", () => {
     const mention = { ...question, mentionsNormalized: ["claude"] };
 
     expect(
-      buildTurnInstruction(strategyOf("direct"), claude, mention),
+      buildTurnInstruction(
+        strategyOf("direct", { mentionsCurrentAI: true }),
+        claude,
+        mention,
+      ),
     ).toContain(TRANSCRIPT.FOCUS_REMINDER);
     expect(
       buildTurnInstruction(
@@ -189,7 +193,7 @@ describe("ResponseGenerator prompt focus", () => {
       isVerbose: () => false,
     });
 
-    await generator.generate(ai.id, "default", isUserResponse);
+    await generator.generate(claude.id, "default", isUserResponse);
     expect(prompts).toHaveLength(1);
     return prompts[0];
   };

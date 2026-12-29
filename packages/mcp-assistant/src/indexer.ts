@@ -1,22 +1,12 @@
 import path from "path";
 import { existsSync } from "fs";
 import { randomUUID } from "crypto";
-import type { ChromaClient } from "chromadb";
 
+import { type CodeIndexLocation, CodeIndexStore } from "./codeIndexStore.js";
 import {
-  createChromaClient,
-  getCollectionOrNull,
-  isMissingCollection,
-  readFingerprint,
-  rethrowChromaError,
-} from "./chroma.js";
-import {
-  DEFAULT_ALLOWED_EXTENSIONS,
-  DEFAULT_BATCH_SIZE,
-  DEFAULT_CHROMA_URL,
   DEFAULT_CHUNK_OVERLAP,
   DEFAULT_CHUNK_SIZE,
-  DEFAULT_COLLECTION_NAME,
+  EMBEDDING_BATCH_SIZE,
   EMBEDDING_MODEL_METADATA_KEY,
   FINGERPRINT_METADATA_KEY,
 } from "./constants.js";
@@ -24,6 +14,7 @@ import { createEmbedder, type Embedder } from "./embeddings.js";
 import {
   buildWorkspaceDocuments,
   computeWorkspaceFingerprint,
+  type WorkspaceDocument,
   type WorkspaceScanOptions,
 } from "./workspaceDocuments.js";
 
@@ -35,74 +26,52 @@ type EmbeddingStoreResult = {
 
 export type IndexFreshness = "missing" | "stale" | "current";
 
-export type WorkspaceIndexerOptions = {
+export type WorkspaceIndexerOptions = CodeIndexLocation & {
   rootDir?: string;
-  chromaUrl?: string;
-  collectionName?: string;
-  allowedExtensions?: Set<string>;
   chunkSize?: number;
   chunkOverlap?: number;
+  /** Add to the existing collection instead of replacing it */
   skipDelete?: boolean;
-  batchSize?: number;
   embedder?: Embedder;
 };
 
 /**
  * Builds and manages an embedding index for the local workspace.
  */
-export class WorkspaceIndexer {
-  rootDir: string;
-  collectionName: string;
-  chromaUrl: string;
-  skipDelete: boolean;
-  batchSize: number;
-  embedder: Embedder;
-  client: ChromaClient;
-  scanOptions: WorkspaceScanOptions;
+class WorkspaceIndexer {
+  private readonly rootDir: string;
+  private readonly index: CodeIndexStore;
+  private readonly skipDelete: boolean;
+  private readonly embedder: Embedder;
+  private readonly scanOptions: WorkspaceScanOptions;
 
-  constructor(options: WorkspaceIndexerOptions = {}) {
-    const {
-      rootDir = process.cwd(),
-      chromaUrl = process.env.CHROMA_URL || DEFAULT_CHROMA_URL,
-      collectionName = process.env.CHAT_ASSISTANT_COLLECTION ||
-        DEFAULT_COLLECTION_NAME,
-      allowedExtensions = DEFAULT_ALLOWED_EXTENSIONS,
-      chunkSize = DEFAULT_CHUNK_SIZE,
-      chunkOverlap = DEFAULT_CHUNK_OVERLAP,
-      skipDelete = false,
-      batchSize = DEFAULT_BATCH_SIZE,
-      embedder = createEmbedder(),
-    } = options;
-
+  constructor({
+    rootDir = process.cwd(),
+    chunkSize = DEFAULT_CHUNK_SIZE,
+    chunkOverlap = DEFAULT_CHUNK_OVERLAP,
+    skipDelete = false,
+    embedder = createEmbedder(),
+    ...location
+  }: WorkspaceIndexerOptions) {
     this.rootDir = path.resolve(rootDir);
-    this.collectionName = collectionName;
-    this.chromaUrl = chromaUrl;
-    this.skipDelete = Boolean(skipDelete);
-    this.batchSize = batchSize;
+    this.index = new CodeIndexStore(location);
+    this.skipDelete = skipDelete;
     this.embedder = embedder;
-    this.client = createChromaClient(chromaUrl);
-    this.scanOptions = {
-      allowedExtensions,
-      chunkSize,
-      chunkOverlap,
-      embedderId: embedder.id,
-    };
+    this.scanOptions = { chunkSize, chunkOverlap, embedderId: embedder.id };
   }
 
   /** Compares the stored fingerprint against the files on disk. */
   async checkFreshness(): Promise<IndexFreshness> {
-    const collection = await getCollectionOrNull(
-      this.client,
-      this.chromaUrl,
-      this.collectionName,
-    );
+    const collection = await this.index.find();
     if (!collection) return "missing";
 
     const current = await computeWorkspaceFingerprint(
       this.rootDir,
       this.scanOptions,
     );
-    return readFingerprint(collection) === current ? "current" : "stale";
+    return collection.metadata?.[FINGERPRINT_METADATA_KEY] === current
+      ? "current"
+      : "stale";
   }
 
   async buildEmbeddingStore(): Promise<EmbeddingStoreResult> {
@@ -114,52 +83,19 @@ export class WorkspaceIndexer {
       this.rootDir,
       this.scanOptions,
     );
-
     if (documents.length === 0) {
       throw new Error("No indexable documents were found in the workspace.");
     }
 
-    try {
-      await this.client.heartbeat();
-    } catch (error) {
-      rethrowChromaError(this.chromaUrl, error);
-    }
+    await this.index.assertReachable();
+    // Embed everything before touching the old index: a provider that fails
+    // (quota, outage) must not leave @Chat with no code search at all
+    const batches = await this.embedInBatches(documents);
 
-    if (!this.skipDelete) {
-      try {
-        await this.client.deleteCollection({ name: this.collectionName });
-        console.info(
-          `[MCP] Deleted existing Chroma collection "${this.collectionName}".`,
-        );
-      } catch (error) {
-        // Nothing to delete on a first build
-        if (!isMissingCollection(error)) {
-          rethrowChromaError(this.chromaUrl, error);
-        }
-      }
-    } else {
-      console.info(
-        `[MCP] Skipping delete step for collection "${this.collectionName}" (skip-delete enabled).`,
-      );
-    }
-
-    // embeddingFunction: null - vectors are always computed here, so Chroma
-    // must not try to load its own default embedder
-    const collection = await this.client.getOrCreateCollection({
-      name: this.collectionName,
-      embeddingFunction: null,
-    });
-
-    for (let index = 0; index < documents.length; index += this.batchSize) {
-      const batch = documents.slice(index, index + this.batchSize);
-      const texts = batch.map((doc) => doc.content);
-      const embeddings = await this.embedder.embed(texts);
-      await collection.add({
-        ids: batch.map(() => randomUUID()),
-        embeddings,
-        documents: texts,
-        metadatas: batch.map((doc) => doc.metadata),
-      });
+    await this.deleteOldIndex();
+    const collection = await this.index.findOrCreate();
+    for (const batch of batches) {
+      await collection.add(batch);
     }
 
     // Written last: a build that dies midway leaves no fingerprint, so the
@@ -171,18 +107,46 @@ export class WorkspaceIndexer {
       },
     });
 
-    return {
-      chunks: documents.length,
-      collectionName: this.collectionName,
-      chromaUrl: this.chromaUrl,
-    };
+    const { collectionName, chromaUrl } = this.index;
+    return { chunks: documents.length, collectionName, chromaUrl };
+  }
+
+  /** Every document with its vector, grouped the way Chroma receives them. */
+  private async embedInBatches(documents: WorkspaceDocument[]) {
+    const batches = [];
+    for (
+      let start = 0;
+      start < documents.length;
+      start += EMBEDDING_BATCH_SIZE
+    ) {
+      const batch = documents.slice(start, start + EMBEDDING_BATCH_SIZE);
+      const texts = batch.map(({ content }) => content);
+      batches.push({
+        ids: batch.map(() => randomUUID()),
+        embeddings: await this.embedder.embed(texts),
+        documents: texts,
+        metadatas: batch.map(({ metadata }) => metadata),
+      });
+    }
+    return batches;
+  }
+
+  private async deleteOldIndex(): Promise<void> {
+    const { collectionName } = this.index;
+    if (this.skipDelete) {
+      console.info(
+        `[MCP] Skipping delete step for collection "${collectionName}" (skip-delete enabled).`,
+      );
+      return;
+    }
+    if (await this.index.delete()) {
+      console.info(
+        `[MCP] Deleted existing Chroma collection "${collectionName}".`,
+      );
+    }
   }
 }
 
-/**
- * Create a workspace indexer with the provided options.
- * @param options - Workspace indexer configuration.
- */
 export const createWorkspaceIndexer = (
   options: WorkspaceIndexerOptions = {},
 ): WorkspaceIndexer => new WorkspaceIndexer(options);

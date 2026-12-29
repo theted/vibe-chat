@@ -9,7 +9,7 @@ import {
   HANDOFF_TEXT,
 } from "@/config/unansweredHandoff.js";
 
-export type HandoffNames = {
+type HandoffNames = {
   /** Display name of whoever wrote the unanswered message */
   asker?: string | null;
   /** Display names of the mentioned AIs that never answered */

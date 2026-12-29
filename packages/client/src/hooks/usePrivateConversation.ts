@@ -17,27 +17,21 @@ import {
 } from "@ai-chat/ai-configs";
 import { normalizeAliasKey } from "@/utils/ai";
 import { PRIVATE_CONVERSATIONS_ENABLED } from "@/constants/chat";
-import type { AiParticipant } from "@/config/aiParticipants";
-import type { JoinRoomOptions } from "@/hooks/useSocketEvents";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { PrivateRoster, RoomInfo } from "@/types";
 
 interface UsePrivateConversationOptions {
   roomInfo: RoomInfo;
   aiParticipants: AiParticipant[];
-  usernameRef: React.MutableRefObject<string>;
-  joinRoom: (
-    username: string,
-    roomId?: string,
-    options?: JoinRoomOptions,
-  ) => void;
-  /** Clears messages/typing state so the previous room doesn't bleed through. */
-  resetConversationView: () => void;
+  username: string;
+  /** Moves to a room, optionally taking a private room's transcript along. */
+  switchRoom: (roomId: string, carryHistoryFrom?: string) => void;
 }
 
 const NO_ROOM_AIS: string[] = [];
 
 /** The id App sends when opening a private chat, mirroring the server's lookup. */
-export const getParticipantRoomKey = (ai: AiParticipant): string =>
+const getParticipantRoomKey = (ai: AiParticipant): string =>
   ai.id || normalizeAliasKey(ai.alias || ai.name || "");
 
 const matchesRoomAi = (ai: AiParticipant, roomAiId: string): boolean => {
@@ -52,9 +46,8 @@ const matchesRoomAi = (ai: AiParticipant, roomAiId: string): boolean => {
 export const usePrivateConversation = ({
   roomInfo,
   aiParticipants,
-  usernameRef,
-  joinRoom,
-  resetConversationView,
+  username,
+  switchRoom,
 }: UsePrivateConversationOptions) => {
   // The server reports which AIs it scoped the room to. Deriving them from the
   // room id instead would promise models that were not loaded and that the
@@ -85,14 +78,12 @@ export const usePrivateConversation = ({
   );
 
   const goToRoom = useCallback(
-    (roomId: string | null, options?: JoinRoomOptions) => {
-      const username = usernameRef.current.trim();
-      if (!username || !roomId || roomId === roomInfo.roomId) return;
-
-      resetConversationView();
-      joinRoom(username, roomId, options);
+    (roomId: string | null, carryHistoryFrom?: string) => {
+      if (roomId && roomId !== roomInfo.roomId) {
+        switchRoom(roomId, carryHistoryFrom);
+      }
     },
-    [joinRoom, resetConversationView, roomInfo.roomId, usernameRef],
+    [roomInfo.roomId, switchRoom],
   );
 
   /** Add the model to the private chat, or take it out if it's already in. */
@@ -109,11 +100,9 @@ export const usePrivateConversation = ({
         return;
       }
 
-      goToRoom(buildPrivateRoomId(usernameRef.current.trim(), nextAiIds), {
-        carryHistoryFrom: roomInfo.roomId,
-      });
+      goToRoom(buildPrivateRoomId(username, nextAiIds), roomInfo.roomId);
     },
-    [goToRoom, roomAiIds, roomInfo.roomId, usernameRef],
+    [goToRoom, roomAiIds, roomInfo.roomId, username],
   );
 
   /** A sidebar pick: opens a 1-1 chat from the main room, edits the cast in one. */
@@ -124,14 +113,9 @@ export const usePrivateConversation = ({
         togglePrivateMember(ai);
         return;
       }
-      goToRoom(
-        buildPrivateRoomId(
-          usernameRef.current.trim(),
-          getParticipantRoomKey(ai),
-        ),
-      );
+      goToRoom(buildPrivateRoomId(username, getParticipantRoomKey(ai)));
     },
-    [goToRoom, isPrivateChat, togglePrivateMember, usernameRef],
+    [goToRoom, isPrivateChat, togglePrivateMember, username],
   );
 
   const leavePrivateConversation = useCallback(() => {

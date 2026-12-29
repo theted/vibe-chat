@@ -3,7 +3,7 @@
  */
 
 import { DEFAULTS } from "./constants.js";
-import type { ResponseDelays } from "./ResponseScheduler.js";
+import type { ResponseDelays } from "@/utils/orchestrator/responseScheduling.js";
 
 export type ChatOrchestratorOptions = Partial<ResponseDelays> & {
   /** Messages kept per room before older ones fold into the digest. */
@@ -21,7 +21,7 @@ export type ChatOrchestratorOptions = Partial<ResponseDelays> & {
   unansweredRecheckMs?: number;
 };
 
-export type ResolvedOrchestratorOptions = {
+type ResolvedOrchestratorOptions = {
   maxMessages: number;
   maxAIMessages: number;
   maxConcurrentResponses: number;
@@ -43,7 +43,7 @@ const resolveCount = (
   return value;
 };
 
-/** A delay in ms. 0 is a real value (the CLI runs with no delays at all). */
+/** A delay in ms. 0 is a real value (the tests run with no delays at all). */
 const resolveDelay = (
   name: string,
   value: number | undefined,

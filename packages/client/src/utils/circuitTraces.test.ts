@@ -72,16 +72,14 @@ describe("offsetPolyline", () => {
 });
 
 describe("buildTraceBundle", () => {
-  it("draws one parallel track per count, spaced by gap", () => {
+  it("draws one parallel track per count, evenly spaced", () => {
     const { traces } = buildTraceBundle({
       start: [0, 50],
       route: [["E", 100]],
       count: 3,
-      gap: 8,
-      endPad: false,
     });
 
-    expect(traces.map((d) => parsePath(d)[0][1])).toEqual([42, 50, 58]);
+    expect(traces.map((d) => parsePath(d)[0][1])).toEqual([40, 50, 60]);
   });
 
   it("puts pads at track ends and stops each track at the pad's rim", () => {
@@ -123,7 +121,7 @@ describe("buildTraceBundle", () => {
 
 describe("padsPath", () => {
   it("draws each pad as a closed ring of two arcs", () => {
-    expect(padsPath([[10, 20]], 4)).toBe("M6 20a4 4 0 1 0 8 0a4 4 0 1 0 -8 0");
+    expect(padsPath([[10, 20]])).toBe("M6 20a4 4 0 1 0 8 0a4 4 0 1 0 -8 0");
   });
 
   it("is empty when there are no pads", () => {

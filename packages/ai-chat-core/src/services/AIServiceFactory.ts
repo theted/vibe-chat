@@ -16,8 +16,11 @@ import {
   OPENROUTER_API_KEY_ENV_VAR,
   PROVIDER_BASE_URLS,
 } from "@/config/aiProviders/constants.js";
-import type { AIServiceConfig, IAIService } from "@/types/index.js";
-import type { ServiceConstructor } from "@/types/services.js";
+import type {
+  AIServiceConfig,
+  IAIService,
+  ServiceConstructor,
+} from "@/types/index.js";
 
 // Every provider that declares the OpenRouter key goes through OpenRouter
 // with no provider-specific behavior; its display name is the provider name.
@@ -35,7 +38,7 @@ export class AIServiceFactory {
     [AI_PROVIDERS.ANTHROPIC.name]: AnthropicService,
     [AI_PROVIDERS.ZAI.name]: ZaiService,
     // Direct OpenAI-compatible APIs differing from the base only in display
-    // name and default base URL. Display names are deliberate data: e.g.
+    // name and base URL. Display names are deliberate data: e.g.
     // "Deepseek" intentionally differs from AI_PROVIDERS.DEEPSEEK.name
     // ("DeepSeek"); deriving them would change service.getName() output.
     [AI_PROVIDERS.DEEPSEEK.name]: openAICompatibleServiceClass(
@@ -60,10 +63,7 @@ export class AIServiceFactory {
         openRouterServiceClass(provider.name),
       ]),
     ),
-    // Concrete services accept provider-specific config subtypes; the factory
-    // always passes the matching provider's config, so the wider constructor
-    // signature is safe here
-  } as Record<string, ServiceConstructor>;
+  };
 
   /**
    * Create an AI service instance based on the provider configuration
@@ -76,9 +76,8 @@ export class AIServiceFactory {
     const ServiceClass = this.serviceRegistry[providerName];
 
     if (!ServiceClass) {
-      const supportedProviders = this.getAvailableProviders();
       throw new Error(
-        `Unsupported AI provider: ${providerName}. Supported providers: ${supportedProviders.join(", ")}`,
+        `Unsupported AI provider: ${providerName}. Supported providers: ${this.getAvailableProviders().join(", ")}`,
       );
     }
 
@@ -117,15 +116,6 @@ export class AIServiceFactory {
    */
   static getAvailableProviders(): string[] {
     return Object.keys(this.serviceRegistry);
-  }
-
-  /**
-   * Check if a provider is supported
-   * @param providerName - Name of the provider to check
-   * @returns True if the provider is supported
-   */
-  static isProviderSupported(providerName: string): boolean {
-    return providerName in this.serviceRegistry;
   }
 
   /**

@@ -1,15 +1,18 @@
 import { describe, expect, test } from "bun:test";
 
 import type { GitHubIssuesClient, IssueDetails } from "../github/githubIssues";
+import { ISSUE_COMMENT_LIMITS, ISSUE_CREATE_LIMITS } from "../github/constants";
 import { IssueLimiter } from "../github/issueLimiter";
-import {
-  type IssueToolContext,
-  readIssueSpec,
-  runAddIssueComment,
-  runCreateIssue,
-} from "./issueTools";
+import { addIssueCommentTool } from "./addIssueComment";
+import { createIssueTool, readIssueSpec } from "./createIssue";
+import type { IssueToolContext } from "./issueToolContext";
 
 const HOUR_MS = 3_600_000;
+
+const runCreateIssue = (toolInput: unknown, context: IssueToolContext) =>
+  createIssueTool(context).run(toolInput);
+const runAddIssueComment = (toolInput: unknown, context: IssueToolContext) =>
+  addIssueCommentTool(context).run(toolInput);
 
 const input = {
   kind: "feature",
@@ -57,8 +60,8 @@ const makeContext = (
   } as unknown as GitHubIssuesClient;
   const context: IssueToolContext = {
     client,
-    limiter: new IssueLimiter(),
-    commentLimiter: new IssueLimiter(),
+    limiter: new IssueLimiter(ISSUE_CREATE_LIMITS),
+    commentLimiter: new IssueLimiter(ISSUE_COMMENT_LIMITS),
     origin: {
       requestedBy: "ada",
       requesterType: "human",
@@ -72,6 +75,50 @@ const makeContext = (
   };
   return { context, created, comments };
 };
+
+describe("hourly limits across questions", () => {
+  const lastSlot = () => new IssueLimiter([{ windowMs: HOUR_MS, maxCount: 1 }]);
+
+  test("two questions filing at once can't overshoot", async () => {
+    const limiter = lastSlot();
+    const first = makeContext({ limiter });
+    const second = makeContext({ limiter });
+
+    const results = await Promise.all([
+      runCreateIssue(input, first.context),
+      runCreateIssue(input, second.context),
+    ]);
+
+    expect(results.map(({ isError }) => isError)).toEqual([false, true]);
+    expect(first.created.length + second.created.length).toBe(1);
+  });
+
+  test("two questions commenting at once can't overshoot", async () => {
+    const commentLimiter = lastSlot();
+    const first = makeContext({ commentLimiter });
+    const second = makeContext({ commentLimiter });
+    const comment = { issue_number: 42, comment: "More detail." };
+
+    await Promise.all([
+      runAddIssueComment(comment, first.context),
+      runAddIssueComment(comment, second.context),
+    ]);
+
+    expect(first.comments.length + second.comments.length).toBe(1);
+  });
+
+  test("a refused comment gives its slot back", async () => {
+    const commentLimiter = lastSlot();
+    const { context } = makeContext(
+      { commentLimiter },
+      { ...chatIssue, state: "closed" },
+    );
+
+    await runAddIssueComment({ issue_number: 42, comment: "x" }, context);
+
+    expect(commentLimiter.check()).toBeNull();
+  });
+});
 
 describe("create_github_issue", () => {
   test("files with the app's labels and reports the link", async () => {
@@ -96,6 +143,39 @@ describe("create_github_issue", () => {
 
     expect(second.isError).toBe(true);
     expect(second.content).toContain("already filed #42");
+    expect(created).toHaveLength(1);
+  });
+
+  test("files one issue even when the model asks for two in parallel", async () => {
+    const { context, created } = makeContext();
+    const tool = createIssueTool(context);
+
+    const [first, second] = await Promise.all([
+      tool.run(input),
+      tool.run(input),
+    ]);
+
+    expect(first.isError).toBe(false);
+    expect(second.content).toContain("already filed #42");
+    expect(created).toHaveLength(1);
+  });
+
+  test("a failed filing doesn't block the next one", async () => {
+    const { context, created } = makeContext();
+    const { create } = context.client;
+    context.client.create = async () => {
+      context.client.create = create;
+      throw new Error("GitHub is down");
+    };
+    const tool = createIssueTool(context);
+
+    const [first, second] = await Promise.allSettled([
+      tool.run(input),
+      tool.run(input),
+    ]);
+
+    expect(first.status).toBe("rejected");
+    expect(second.status).toBe("fulfilled");
     expect(created).toHaveLength(1);
   });
 
@@ -165,6 +245,19 @@ describe("add_github_issue_comment", () => {
     const result = await runAddIssueComment(commentInput, context);
     expect(result.isError).toBe(true);
     expect(comments).toHaveLength(0);
+  });
+
+  test("comments once even when the model asks for two in parallel", async () => {
+    const { context, comments } = makeContext();
+    const tool = addIssueCommentTool(context);
+
+    const [, second] = await Promise.all([
+      tool.run(commentInput),
+      tool.run(commentInput),
+    ]);
+
+    expect(second.content).toContain("already commented on #42");
+    expect(comments).toHaveLength(1);
   });
 
   test("has its own limit, apart from filing", async () => {

@@ -8,7 +8,7 @@ import { getRoomSpeakers } from "@/utils/roomVoices";
 import { getVoiceHue, resolveVoiceHues } from "@/utils/voice";
 import type { HueFor } from "@/context/VoiceContext";
 import type { Message } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 // Voice keys are lowercase alphanumerics, so this can't occur inside one
 const KEY_SEPARATOR = "|";

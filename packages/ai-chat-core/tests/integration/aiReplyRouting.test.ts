@@ -7,10 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type FakeTimers from "@sinonjs/fake-timers";
 import type { ChatOrchestrator } from "@ai-chat/core";
 import {
-  createEventCollector,
   createTestOrchestrator,
+  findMockAI,
   installFakeClock,
   installMockRegistry,
+  NO_BACKGROUND,
   simulateUserMessage,
   tickUntil,
   tickUntilSleep,
@@ -18,11 +19,6 @@ import {
 } from "../helpers/orchestratorTestUtils.js";
 
 const OTHER_ROOM = "room-2";
-// Long enough that background chatter never interferes
-const NO_BACKGROUND = {
-  minBackgroundDelay: 10_000_000,
-  maxBackgroundDelay: 10_000_000,
-};
 
 let clock: FakeTimers.InstalledClock;
 let restoreRegistry: () => void;
@@ -41,22 +37,19 @@ afterEach(() => {
 });
 
 const aiIdFor = (displayName: string) =>
-  [...orchestrator.aiServices.values()].find(
-    (ai) => ai.displayName === displayName,
-  )?.id;
+  findMockAI(orchestrator, displayName).id;
 
 const repliesIn = (roomId: string) =>
   events.aiResponses.filter((response) => response.roomId === roomId);
 
 describe("AI message budget", () => {
   it("is kept per room: a sleeping room doesn't silence another", async () => {
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 3,
       maxAIMessages: 2,
       minBackgroundDelay: 30,
       maxBackgroundDelay: 50,
     }));
-    events = createEventCollector(orchestrator);
 
     simulateUserMessage(orchestrator, "default", "Talk amongst yourselves");
     await tickUntilSleep(clock, orchestrator, true, "default");
@@ -88,11 +81,10 @@ describe("AI message budget", () => {
 
 describe("@mentions", () => {
   it("a person's @mention is answered by that AI alone", async () => {
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 5,
       ...NO_BACKGROUND,
     }));
-    events = createEventCollector(orchestrator);
 
     simulateUserMessage(
       orchestrator,
@@ -110,12 +102,11 @@ describe("@mentions", () => {
   it("an AI's @mention is answered by the AI it named", async () => {
     // AI-to-AI replies take the background delay band (sped up for mentions),
     // so keep it finite here and finish before the first background tick
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 5,
       minBackgroundDelay: 200_000,
       maxBackgroundDelay: 200_000,
     }));
-    events = createEventCollector(orchestrator);
     const asker = aiIdFor("MockAI-0");
 
     await orchestrator.handleMessage({
@@ -134,12 +125,47 @@ describe("@mentions", () => {
     ]);
   });
 
+  it("a mentioned AI answers once, even when background ticks pass while it thinks", async () => {
+    ({ orchestrator, events } = await createTestOrchestrator({
+      aiCount: 2,
+      minBackgroundDelay: 5_000,
+      maxBackgroundDelay: 5_000,
+    }));
+    const answers: string[] = [];
+    orchestrator.on("message-broadcast", ({ message }) => {
+      if (message.replyToMessageId === "question") answers.push(message.aiId);
+    });
+    const slowModel = findMockAI(orchestrator, "MockAI-0").service!;
+    slowModel.generateResponse = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20_000));
+      return { content: "Here you go." };
+    };
+    // Background chatter only runs while the room is lively
+    await orchestrator.handleMessage({
+      sender: "MockAI-1",
+      senderType: "ai",
+      aiId: aiIdFor("MockAI-1"),
+      roomId: "default",
+      content: "Morning all.",
+    });
+
+    await orchestrator.handleMessage({
+      id: "question",
+      sender: "TestUser",
+      senderType: "user",
+      roomId: "default",
+      content: "@MockAI-0 what do you think?",
+    });
+    await clock.tickAsync(90_000);
+
+    expect(answers).toEqual([aiIdFor("MockAI-0")]);
+  });
+
   it("drops replies still queued for an older message when a person posts again", async () => {
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 5,
       ...NO_BACKGROUND,
     }));
-    events = createEventCollector(orchestrator);
 
     simulateUserMessage(orchestrator, "default", "first thought");
     // Under the 10ms minimum reply delay these tests use: nothing is due yet

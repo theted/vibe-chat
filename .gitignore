@@ -60,7 +60,6 @@ tests/e2e/output/
 
 # Build output
 **/dist/**
-dist-tests/
 
 # Package-specific ignores
 packages/*/dist/

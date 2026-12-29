@@ -34,7 +34,7 @@ describe("MetricsService", () => {
     // Past the broadcast throttle that starts at construction
     Date.now = () => realNow() + 60_000;
 
-    service.recordUserMessage("default", "Ada", {});
+    service.recordUserMessage();
 
     expect(emits.map(({ rooms, event }) => [rooms, event])).toEqual([
       ["dashboard", SOCKET_EVENTS.METRICS_UPDATE],
@@ -48,8 +48,8 @@ describe("MetricsService", () => {
   it("reports only the buckets it can actually count", () => {
     const { io } = makeIo();
     service = new MetricsService(io);
-    service.recordUserMessage("default", "Ada", {});
-    service.recordAIMessage("default", "claude", {});
+    service.recordUserMessage();
+    service.recordAIMessage();
 
     const detailed = service.getDetailedMetrics();
 

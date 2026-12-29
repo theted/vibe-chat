@@ -6,15 +6,14 @@
 
 import { useId, useState } from "react";
 import { normalizeAliasKey } from "@/utils/ai";
-import { getModelPickHint, getModelSelection } from "@/utils/privateChat";
+import { getModelPickHint } from "@/utils/privateChat";
 import {
   groupAiParticipantsByProvider,
   type NormalizedAiParticipant,
 } from "@/utils/participants";
-import { getModelVoiceKey } from "@/utils/voice";
 import Icon from "./Icon";
-import ModelRow from "./ModelRow";
-import type { AiParticipant } from "@/config/aiParticipants";
+import ProviderModels from "./ProviderModels";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 import type { PrivateRoster } from "@/types";
 
 interface AIParticipantsSectionProps {
@@ -22,34 +21,34 @@ interface AIParticipantsSectionProps {
   isAITyping: (ai: NormalizedAiParticipant) => boolean;
   onAISelect?: (ai: AiParticipant) => void;
   /** The private chat's cast; null in the main room */
-  privateRoster?: PrivateRoster | null;
+  privateRoster: PrivateRoster | null;
 }
-
-const getModelName = (ai: NormalizedAiParticipant): string =>
-  ai.displayName || ai.name || "";
 
 const matchesQuery = (ai: NormalizedAiParticipant, query: string): boolean =>
   !query ||
-  [getModelName(ai), ai.alias, ai.provider].some((value) =>
+  [ai.displayName, ai.alias, ai.provider].some((value) =>
     normalizeAliasKey(value).includes(query),
   );
+
+const byName = (a: NormalizedAiParticipant, b: NormalizedAiParticipant) =>
+  a.displayName.toLowerCase().localeCompare(b.displayName.toLowerCase());
 
 const AIParticipantsSection = ({
   aiList,
   isAITyping,
   onAISelect,
-  privateRoster = null,
+  privateRoster,
 }: AIParticipantsSectionProps) => {
   const [isExpanded, setIsExpanded] = useState(true);
   const [query, setQuery] = useState("");
   const listId = useId();
 
   const normalizedQuery = normalizeAliasKey(query);
-  const aiProviders = groupAiParticipantsByProvider(
-    aiList.filter((ai) => matchesQuery(ai, normalizedQuery)),
-  );
-  const sortedProviders = Array.from(aiProviders.keys()).sort((a, b) =>
-    a.localeCompare(b),
+  const matchingModels = aiList
+    .filter((ai) => matchesQuery(ai, normalizedQuery))
+    .sort(byName);
+  const providers = [...groupAiParticipantsByProvider(matchingModels)].sort(
+    ([a], [b]) => a.localeCompare(b),
   );
 
   return (
@@ -93,62 +92,22 @@ const AIParticipantsSection = ({
             )}
           </div>
 
-          {sortedProviders.length === 0 && (
+          {providers.length === 0 && (
             <p className="px-5 py-2 text-xs text-faint">
               No model matches “{query}”.
             </p>
           )}
 
-          {sortedProviders.map((provider) => {
-            const models = [...aiProviders.get(provider)!].sort((a, b) =>
-              getModelName(a)
-                .toLowerCase()
-                .localeCompare(getModelName(b).toLowerCase()),
-            );
-
-            return (
-              <div key={provider} className="px-2 pt-3">
-                <div className="flex items-center gap-2 px-3 pb-1 text-xs">
-                  <span
-                    className="font-semibold text-muted"
-                    data-testid={`ai-provider-${provider}`}
-                  >
-                    {provider}
-                  </span>
-                  <span className="ml-auto tabular-nums text-faint">
-                    {models.length}
-                  </span>
-                </div>
-                <ul>
-                  {models.map((ai) => {
-                    const name = getModelName(ai);
-                    const { isMember, canSelect, title } = getModelSelection(
-                      ai.id,
-                      name,
-                      privateRoster,
-                    );
-                    return (
-                      <ModelRow
-                        key={`ai-${provider}-${ai.id || ai.alias || name}`}
-                        name={name}
-                        emoji={ai.emoji}
-                        voiceKey={getModelVoiceKey(ai)}
-                        isTyping={isAITyping(ai)}
-                        isPrivatePartner={isMember}
-                        title={title}
-                        onSelect={
-                          onAISelect && canSelect
-                            ? () => onAISelect(ai)
-                            : undefined
-                        }
-                        testId={`ai-name-${ai.id || ai.alias || name}`}
-                      />
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
+          {providers.map(([provider, models]) => (
+            <ProviderModels
+              key={provider}
+              provider={provider}
+              models={models}
+              isAITyping={isAITyping}
+              onAISelect={onAISelect}
+              privateRoster={privateRoster}
+            />
+          ))}
         </div>
       )}
     </section>

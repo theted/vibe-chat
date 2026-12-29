@@ -109,5 +109,3 @@ export const AI_PROVIDERS = {
   MOTIF,
   RICURSIVE,
 } as const;
-
-export type ProviderKey = keyof typeof AI_PROVIDERS;

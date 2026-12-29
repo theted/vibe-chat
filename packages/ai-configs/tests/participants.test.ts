@@ -4,14 +4,15 @@ import {
   DEFAULT_AI_PARTICIPANTS,
   PARTICIPANTS_BY_PROVIDER,
   getActiveParticipants,
-  getParticipantByAlias,
 } from "../src/participants.js";
 import { PARTICIPANT_ORDER } from "../src/participants/order.js";
 import { resolveEmoji, resolveMentionTarget } from "../src/lookups.js";
 
 /** The participant a mention of `alias` reaches, if it names one. */
-const routedTo = (alias: string) =>
-  getParticipantByAlias(resolveMentionTarget(alias));
+const routedTo = (alias: string) => {
+  const target = resolveMentionTarget(alias).toLowerCase();
+  return DEFAULT_AI_PARTICIPANTS.find((p) => p.alias.toLowerCase() === target);
+};
 
 describe("participants", () => {
   it("uses unique ids and aliases", () => {

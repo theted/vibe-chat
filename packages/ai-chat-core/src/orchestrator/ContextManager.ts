@@ -8,17 +8,13 @@
  * never evicts a private chat's messages.
  */
 
-import {
-  IContextManager,
-  ContextMessage,
-  ContextManagerConfig,
-} from "@/types/orchestrator.js";
-import { normalizeRoomId } from "@ai-chat/ai-configs";
+import { normalizeAliasKey, normalizeRoomId } from "@ai-chat/ai-configs";
+import type { ContextMessage } from "@/types/orchestrator.js";
 import { CONVERSATION_DIGEST } from "./constants.js";
 import type { MessageSender } from "@/utils/orchestrator/aiLookup.js";
+import { parseMentions } from "@/utils/orchestrator/mentionUtils.js";
 import { excerptForQuote } from "@/utils/orchestrator/responseUtils.js";
 import { formatDateTime } from "@/utils/orchestrator/timestamps.js";
-import { normalizeAlias, parseMentions } from "@/utils/stringUtils.js";
 
 /**
  * Who wrote a digest line, so the roster can tell which AIs have spoken even
@@ -31,10 +27,9 @@ type DigestEntry = { line: string; speaker: DigestSpeaker };
 /** Messages a context read returns when the caller names no limit. */
 const DEFAULT_CONTEXT_LIMIT = 50;
 
-export class ContextManager implements IContextManager {
+export class ContextManager {
   /** Each room's window, oldest first, keyed by normalized room id. */
   private rooms: Map<string, ContextMessage[]> = new Map();
-  private config: ContextManagerConfig;
   /**
    * One-liners of messages evicted from the window, per room - see
    * getConversationDigest.
@@ -43,9 +38,11 @@ export class ContextManager implements IContextManager {
   /** When each room was last cleared - see wasClearedSince. */
   private clearedAtByRoom: Map<string, number> = new Map();
 
-  constructor(maxMessages = 100) {
-    this.config = { maxMessages };
-  }
+  /**
+   * @param maxMessages - messages each room keeps before the oldest folds
+   *   into its digest
+   */
+  constructor(readonly maxMessages = 100) {}
 
   /**
    * Add a message to its room's window, evicting the room's oldest message
@@ -59,7 +56,7 @@ export class ContextManager implements IContextManager {
     const displayName = message.displayName || message.sender;
     const alias = message.alias || displayName;
     const normalizedAlias =
-      message.normalizedAlias || normalizeAlias(alias ?? "");
+      message.normalizedAlias || normalizeAliasKey(alias ?? "");
 
     const contextMessage: ContextMessage = {
       roomId: room,
@@ -83,7 +80,7 @@ export class ContextManager implements IContextManager {
     };
 
     const window = this.windowFor(room);
-    if (window.length >= this.config.maxMessages) {
+    if (window.length >= this.maxMessages) {
       const evicted = window.shift();
       if (evicted) this.addToDigest(evicted);
     }
@@ -155,7 +152,7 @@ export class ContextManager implements IContextManager {
   /**
    * Rolling summary of messages that scrolled out of the context window,
    * oldest first. Empty string until the window has overflowed.
-   * Scoped to a room when one is given.
+   * The main room by default.
    */
   getConversationDigest(roomId?: string): string {
     return this.digestEntries(roomId)
@@ -165,16 +162,13 @@ export class ContextManager implements IContextManager {
 
   /**
    * Speakers of the lines still in the digest, oldest first (one per line).
-   * Scoped to a room when one is given, like getConversationDigest.
+   * The main room by default.
    */
   getDigestSpeakers(roomId?: string): DigestSpeaker[] {
     return this.digestEntries(roomId).map(({ speaker }) => speaker);
   }
 
   private digestEntries(roomId?: string): DigestEntry[] {
-    if (roomId === undefined) {
-      return Array.from(this.digestsByRoom.values()).flat();
-    }
     return this.digestsByRoom.get(normalizeRoomId(roomId)) ?? [];
   }
 
@@ -200,25 +194,9 @@ export class ContextManager implements IContextManager {
     return copies.length;
   }
 
-  /**
-   * The latest `limit` messages, oldest first. Scoped to a room when one is
-   * given; omitting roomId returns messages from every room, which is what
-   * the single-room CLI wants.
-   */
+  /** The latest `limit` messages of a room (the main one by default), oldest first. */
   getContext(limit = DEFAULT_CONTEXT_LIMIT, roomId?: string): ContextMessage[] {
-    const pool =
-      roomId === undefined
-        ? [...this.rooms.values()].flat()
-        : this.messagesFor(roomId);
-    return pool.slice(-limit);
-  }
-
-  /** Same as getContext; the name the server, CLI and tests use. */
-  getContextForAI(
-    limit = DEFAULT_CONTEXT_LIMIT,
-    roomId?: string,
-  ): ContextMessage[] {
-    return this.getContext(limit, roomId);
+    return this.messagesFor(roomId).slice(-limit);
   }
 
   /** The room's newest message, or null for an empty room. */
@@ -256,10 +234,6 @@ export class ContextManager implements IContextManager {
       total += window.length;
     });
     return total;
-  }
-
-  getConfig(): ContextManagerConfig {
-    return { ...this.config };
   }
 
   private messagesFor(roomId: string | undefined): ContextMessage[] {

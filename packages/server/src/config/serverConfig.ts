@@ -49,9 +49,6 @@ export const RATE_LIMIT_EXEMPT_USERNAMES: ReadonlySet<string> = new Set(
 // per room per window keeps a visitor from blanking the room on a loop
 export const CLEAR_ROOM_COOLDOWN_MS = 30 * 1000;
 
-// Broker priorities: people are delivered before @Chat, @Chat before AIs
-export const USER_MESSAGE_PRIORITY = 1000;
-export const CHAT_ASSISTANT_MESSAGE_PRIORITY = 800;
 export const MAX_ROOM_PARTICIPANTS = 50;
 // Of those, the most one network address may hold, so a room's seats are
 // shared between networks

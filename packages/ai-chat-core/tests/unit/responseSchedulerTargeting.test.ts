@@ -145,6 +145,40 @@ describe("one queued reply per AI", () => {
   });
 });
 
+describe("a background tick while a mentioned AI still owes its answer", () => {
+  const question = roomMessage({
+    senderType: "user",
+    mentionsNormalized: ["aitwo"],
+  });
+
+  it("doesn't ask an AI again that is writing the answer", () => {
+    const { scheduler, services, pending } = makeTestScheduler();
+    services.get("AI_TWO")!.isGenerating = true;
+
+    scheduler.schedule("default", false, { trigger: question });
+
+    expect(pending).toHaveLength(0);
+  });
+
+  it("leaves the queued answer a reply to a person", () => {
+    const { scheduler, pending } = makeTestScheduler();
+
+    scheduler.schedule("default", true, { trigger: question });
+    scheduler.schedule("default", false, { trigger: question });
+
+    expect(pending).toHaveLength(1);
+    expect(pending[0].isUserResponse).toBe(true);
+  });
+
+  it("asks again once the AI is free and hasn't answered", () => {
+    const { scheduler, pending } = makeTestScheduler();
+
+    scheduler.schedule("default", false, { trigger: question });
+
+    expect(pending.map((reply) => reply.aiId)).toEqual(["AI_TWO"]);
+  });
+});
+
 describe("AI message budget and holds", () => {
   it("schedules nothing once the room's budget is spent", () => {
     const { scheduler, batches } = makeTestScheduler({ budget: 0 });
@@ -178,9 +212,8 @@ describe("AI message budget and holds", () => {
   });
 
   it("starts no AI-driven rounds while @Chat is answering, but still answers people", () => {
-    const { scheduler, pending } = makeTestScheduler({
-      heldRooms: ["default"],
-    });
+    const { scheduler, pending, roomScope } = makeTestScheduler();
+    roomScope.setOnHold("default", true);
 
     scheduler.schedule("default", false, {
       trigger: roomMessage({ senderType: "ai", aiId: "AI_ONE" }),

@@ -8,7 +8,7 @@ import { Fragment } from "react";
 import { useHueFor, useVoiceStyle } from "@/context/VoiceContext";
 import { getModelVoiceKey, voiceStyle } from "@/utils/voice";
 import Icon from "./Icon";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 interface PrivateChatBannerProps {
   ais: AiParticipant[];

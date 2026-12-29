@@ -1,13 +1,13 @@
 import { describe, it, expect } from "bun:test";
-import {
-  findAIFromContextMessage,
-  getMentionTokenForAI,
-} from "@/utils/orchestrator/aiLookup.js";
+import type {
+  ContextMessage,
+  InteractionStrategyDecision,
+  UserMentionTarget,
+} from "@/types/orchestrator.js";
+import {} from "@/utils/orchestrator/aiLookup.js";
+import { determineInteractionStrategy } from "@/utils/orchestrator/interactionStrategy.js";
 import { limitMentionsInResponse } from "@/utils/orchestrator/mentionUtils.js";
-import {
-  buildTurnInstruction,
-  determineInteractionStrategy,
-} from "@/utils/orchestrator/strategyUtils.js";
+import { buildTurnInstruction } from "@/utils/orchestrator/turnInstruction.js";
 
 describe("user mention behavior", () => {
   it("marks the active user as the mention target when responding", () => {
@@ -19,7 +19,7 @@ describe("user mention behavior", () => {
       normalizedAlias: "claude",
     };
 
-    const context = [
+    const context: ContextMessage[] = [
       {
         senderType: "user",
         sender: "Bob",
@@ -35,15 +35,15 @@ describe("user mention behavior", () => {
       aiService,
       context,
       true,
-      (message) => findAIFromContextMessage(new Map(), message),
-      getMentionTokenForAI,
+      new Map(),
     );
 
     expect(strategy.shouldMention).toBe(true);
     expect(strategy.targetAI).toBeTruthy();
-    expect(strategy.targetAI.type).toBe("user");
-    expect(strategy.targetAI.alias).toBe("Bob");
-    expect(strategy.targetAI.displayName).toBe("Bob");
+    const target = strategy.targetAI as UserMentionTarget;
+    expect(target.type).toBe("user");
+    expect(target.alias).toBe("Bob");
+    expect(target.displayName).toBe("Bob");
     // Prompt-driven mentions: the literal handle preserves original casing
     expect(strategy.mentionHandle).toBe("@Bob");
   });
@@ -56,8 +56,10 @@ describe("user mention behavior", () => {
       alias: "claude",
       normalizedAlias: "claude",
     };
-    const strategy = {
+    const strategy: InteractionStrategyDecision = {
       type: "direct",
+      weight: 1,
+      mentionsCurrentAI: false,
       shouldMention: true,
       targetAI: { type: "user", alias: "Bob", displayName: "Bob" },
       mentionHandle: "@Bob",

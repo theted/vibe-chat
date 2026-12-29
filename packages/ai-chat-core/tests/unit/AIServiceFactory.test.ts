@@ -1,19 +1,16 @@
 import { afterEach, beforeEach, describe, it, expect } from "bun:test";
 import {
   AIServiceFactory,
+  AI_PROVIDERS,
   type AIServiceConfig,
   type IAIService,
+  type ServiceConstructor,
 } from "@ai-chat/core";
 
-// Mock service class for testing
 class MockAIService implements IAIService {
-  config: AIServiceConfig;
-  name: string;
+  name = "MockAIService";
 
-  constructor(config: AIServiceConfig) {
-    this.config = config;
-    this.name = "MockAIService";
-  }
+  constructor(public config: AIServiceConfig) {}
 
   async initialize() {}
   async generateResponse() {
@@ -33,11 +30,12 @@ class MockAIService implements IAIService {
   }
 }
 
-// Store original registry
-let originalRegistry: Record<
-  string,
-  new (config: AIServiceConfig) => IAIService
->;
+const configFor = (providerName: string): AIServiceConfig => ({
+  provider: { name: providerName, apiKeyEnvVar: "MOCK_API_KEY" },
+  model: { id: "mock-model-v1", maxTokens: 123 },
+});
+
+let originalRegistry: Record<string, ServiceConstructor>;
 
 beforeEach(() => {
   originalRegistry = AIServiceFactory.__getServiceRegistryForTesting();
@@ -48,221 +46,69 @@ afterEach(() => {
 });
 
 describe("AIServiceFactory", () => {
-  describe("getAvailableProviders", () => {
-    it("returns list of registered provider names", () => {
-      const providers = AIServiceFactory.getAvailableProviders();
-
-      expect(Array.isArray(providers)).toBeTruthy();
-      expect(providers.length > 0).toBeTruthy();
-      expect(providers.includes("Gemini")).toBeTruthy();
-      expect(providers.includes("OpenAI")).toBeTruthy();
-      expect(providers.includes("Anthropic")).toBeTruthy();
-    });
-  });
-
-  describe("isProviderSupported", () => {
-    it("returns true for registered providers", () => {
-      expect(AIServiceFactory.isProviderSupported("Gemini")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("OpenAI")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Anthropic")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Mistral")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("DeepSeek")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Grok")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Qwen")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Kimi")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Z.ai")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Cohere")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Meta")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("NVIDIA")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Xiaomi")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("MiniMax")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Baidu")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("ByteDance")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Hugging Face")).toBe(true);
-      expect(AIServiceFactory.isProviderSupported("Perplexity")).toBe(true);
-    });
-
-    it("returns false for unknown providers", () => {
-      expect(AIServiceFactory.isProviderSupported("UnknownAI")).toBe(false);
-      expect(AIServiceFactory.isProviderSupported("")).toBe(false);
-      expect(AIServiceFactory.isProviderSupported("openai")).toBe(false); // case sensitive
-    });
+  it("has a service class for every configured provider", () => {
+    const configured = Object.values(AI_PROVIDERS).map(({ name }) => name);
+    expect(AIServiceFactory.getAvailableProviders().sort()).toEqual(
+      configured.sort(),
+    );
   });
 
   describe("createService", () => {
-    it("creates service for registered provider", () => {
-      // Use mock registry to avoid needing real API keys
+    it("builds the registered class with the given config", () => {
       AIServiceFactory.__setServiceRegistryForTesting({
         MockProvider: MockAIService,
       });
-
-      const config: AIServiceConfig = {
-        provider: {
-          name: "MockProvider",
-          apiKeyEnvVar: "MOCK_API_KEY",
-        },
-        model: {
-          id: "mock-model-v1",
-        },
-      };
+      const config = configFor("MockProvider");
 
       const service = AIServiceFactory.createService(config);
 
-      expect(service).toBeTruthy();
-      expect(service.getName()).toBe("MockAIService");
-      expect(service.getModel()).toBe("mock-model-v1");
+      expect(service).toBeInstanceOf(MockAIService);
+      expect(service.config).toBe(config);
     });
 
-    it("throws error for unsupported provider", () => {
-      const config: AIServiceConfig = {
-        provider: {
-          name: "UnsupportedProvider",
-          apiKeyEnvVar: "UNSUPPORTED_API_KEY",
-        },
-        model: {
-          id: "unsupported-model",
-        },
-      };
-
-      try {
-        AIServiceFactory.createService(config);
-        expect(true).toBe(false);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain("Unsupported AI provider");
-        expect((error as Error).message).toContain("UnsupportedProvider");
-      }
-    });
-
-    it("includes supported providers in error message", () => {
+    it("names the unsupported provider and the supported ones", () => {
       AIServiceFactory.__setServiceRegistryForTesting({
         Provider1: MockAIService,
         Provider2: MockAIService,
       });
 
-      const config: AIServiceConfig = {
-        provider: {
-          name: "BadProvider",
-          apiKeyEnvVar: "BAD_API_KEY",
-        },
-        model: {
-          id: "bad-model",
-        },
-      };
-
-      try {
-        AIServiceFactory.createService(config);
-        expect(true).toBe(false);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain("Provider1");
-        expect((error as Error).message).toContain("Provider2");
-      }
-    });
-
-    it("passes config to service constructor", () => {
-      let receivedConfig: AIServiceConfig | null = null;
-
-      class ConfigCapturingService extends MockAIService {
-        constructor(config: AIServiceConfig) {
-          super(config);
-          receivedConfig = config;
-        }
-      }
-
-      AIServiceFactory.__setServiceRegistryForTesting({
-        ConfigCapture: ConfigCapturingService,
-      });
-
-      const config: AIServiceConfig = {
-        provider: {
-          name: "ConfigCapture",
-          apiKeyEnvVar: "TEST_API_KEY",
-        },
-        model: {
-          id: "test-model",
-          maxTokens: 123,
-        },
-      };
-
-      AIServiceFactory.createService(config);
-
-      expect(receivedConfig).toBeTruthy();
-      expect(receivedConfig!.provider.name).toBe("ConfigCapture");
-      expect(receivedConfig!.model.id).toBe("test-model");
-      expect(receivedConfig!.model.maxTokens).toBe(123);
+      // Names are case sensitive
+      expect(() =>
+        AIServiceFactory.createService(configFor("provider1")),
+      ).toThrow(
+        "Unsupported AI provider: provider1. Supported providers: Provider1, Provider2",
+      );
     });
   });
 
   describe("createServiceByName", () => {
-    it("throws error for unknown provider key", () => {
-      try {
-        AIServiceFactory.createServiceByName("UNKNOWN", "MODEL");
-        expect(true).toBe(false);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain("Provider not found");
-        expect((error as Error).message).toContain("UNKNOWN");
-      }
+    it("finds the provider and model by key", () => {
+      const [modelKey, model] = Object.entries(AI_PROVIDERS.OPENAI.models)[0];
+
+      const service = AIServiceFactory.createServiceByName("OPENAI", modelKey);
+
+      expect(service.getName()).toBe("OpenAI");
+      expect(service.getModel()).toBe(model.id);
     });
 
-    it("throws error for unknown model key", () => {
-      try {
-        AIServiceFactory.createServiceByName("OPENAI", "UNKNOWN_MODEL");
-        expect(true).toBe(false);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain("Model not found");
-        expect((error as Error).message).toContain("UNKNOWN_MODEL");
-      }
+    it("throws for an unknown provider or model key", () => {
+      expect(() =>
+        AIServiceFactory.createServiceByName("UNKNOWN", "MODEL"),
+      ).toThrow("Provider not found: UNKNOWN");
+      expect(() =>
+        AIServiceFactory.createServiceByName("OPENAI", "UNKNOWN_MODEL"),
+      ).toThrow("Model not found: UNKNOWN_MODEL for provider OPENAI");
     });
   });
 
-  describe("__setServiceRegistryForTesting", () => {
-    it("replaces registry and returns previous one", () => {
-      const newRegistry = { TestProvider: MockAIService };
+  it("swaps the registry for tests and hands out copies of it", () => {
+    const registry = { TestProvider: MockAIService };
 
-      const previous =
-        AIServiceFactory.__setServiceRegistryForTesting(newRegistry);
+    const previous = AIServiceFactory.__setServiceRegistryForTesting(registry);
 
-      expect(previous).toBeTruthy();
-      expect(Object.keys(previous).length > 0).toBeTruthy();
-
-      const current = AIServiceFactory.__getServiceRegistryForTesting();
-      expect(current).toEqual(newRegistry);
-    });
-
-    it("allows testing with custom providers", () => {
-      class CustomTestService extends MockAIService {
-        name = "CustomTestService";
-      }
-
-      AIServiceFactory.__setServiceRegistryForTesting({
-        CustomTest: CustomTestService,
-      });
-
-      const config: AIServiceConfig = {
-        provider: {
-          name: "CustomTest",
-          apiKeyEnvVar: "CUSTOM_API_KEY",
-        },
-        model: {
-          id: "custom-model",
-        },
-      };
-
-      const service = AIServiceFactory.createService(config);
-      expect(service.getName()).toBe("CustomTestService");
-    });
-  });
-
-  describe("__getServiceRegistryForTesting", () => {
-    it("returns copy of registry (not original)", () => {
-      const registry1 = AIServiceFactory.__getServiceRegistryForTesting();
-      const registry2 = AIServiceFactory.__getServiceRegistryForTesting();
-
-      expect(registry1).not.toBe(registry2);
-      expect(registry1).toEqual(registry2);
-    });
+    expect(previous).toEqual(originalRegistry);
+    const current = AIServiceFactory.__getServiceRegistryForTesting();
+    expect(current).toEqual(registry);
+    expect(current).not.toBe(registry);
   });
 });

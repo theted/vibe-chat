@@ -9,7 +9,7 @@ const COMMAND_PATTERN = /^\/([a-z]+)(?:\s+(.*))?$/is;
 // Typing "/" and the start of a name, before any space
 const PARTIAL_COMMAND_PATTERN = /^\/([a-z]*)$/i;
 
-export type ParsedSlashCommand =
+type ParsedSlashCommand =
   | { kind: "known"; name: SlashCommandName }
   // No command takes arguments, so "/clear that typo" is refused rather
   // than run: the text suggests it was meant as something else

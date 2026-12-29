@@ -64,6 +64,12 @@ describe("suggestMentionHandle", () => {
     // A mapped alias names its model on purpose, so it is never corrected
     expect(suggestMentionHandle("gpt-6.2", HANDLES)).toBeNull();
   });
+
+  it("treats two spellings of one handle as one, suggesting the first", () => {
+    expect(suggestMentionHandle("model-xyzz", ["model-xyz", "model.xyz"])).toBe(
+      "model-xyz",
+    );
+  });
 });
 
 describe("findMentionSuggestions", () => {

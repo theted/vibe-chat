@@ -1,9 +1,7 @@
 /**
- * Re-export AI lookups from @ai-chat/ai-configs package.
+ * Client runtime constants: server address, timeouts, limits and flags.
  */
 import { parseBooleanFlag } from "@ai-chat/ai-configs";
-
-export { AI_EMOJI_LOOKUP, AI_MENTION_MAPPINGS } from "@ai-chat/ai-configs";
 
 const resolveServerUrl = (): string => {
   const envUrl = (import.meta.env.VITE_SERVER_URL || "").trim();
@@ -33,6 +31,9 @@ export const SERVER_URL = resolveServerUrl();
 export const AUTH_LOADING_TIMEOUT_MS = 5_000;
 // How long a server error stays above the composer (its toast goes sooner)
 export const ERROR_BANNER_DURATION_MS = 8_000;
+
+export const ROOM_SWITCH_OFFLINE_NOTICE =
+  "Reconnecting. Pick a room again in a moment.";
 
 // Waits before asking again when a rejoin is refused for now. A dropped
 // connection keeps its seat until the server notices, about 45 seconds.

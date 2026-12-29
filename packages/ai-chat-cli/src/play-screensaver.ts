@@ -9,94 +9,67 @@
  *   SCREENSAVER_DELAY_MS   delay between replays (default: 1500)
  */
 
+import { spawn, type ChildProcess } from "child_process";
 import fs from "fs";
 import path from "path";
-import { spawn } from "child_process";
+import { setTimeout as sleep } from "timers/promises";
+import { getErrorMessage } from "@/utils/errors.js";
 
 const CONVERSATIONS_DIR = path.resolve(process.cwd(), "conversations");
 const PLAY_SCRIPT = path.resolve(process.cwd(), "dist", "play.js");
 const DELAY_MS = Number(process.env.SCREENSAVER_DELAY_MS || 1500);
+const MIN_RESCAN_DELAY_MS = 1500;
+/** How long a skipped playback gets to stop before it is killed. */
+const KILL_AFTER_MS = 500;
 
-const sleep = (ms: number): Promise<void> =>
-  new Promise((res) => setTimeout(res, ms));
+// Enter is \r or \n depending on the terminal
+const ENTER_KEYS = ["\r", "\n"];
+const CTRL_C = "\u0003";
 
 const listConversationFiles = (): string[] => {
   if (!fs.existsSync(CONVERSATIONS_DIR)) return [];
   return fs
     .readdirSync(CONVERSATIONS_DIR)
-    .filter((f) => f.toLowerCase().endsWith(".json"))
-    .map((f) => path.join(CONVERSATIONS_DIR, f));
+    .filter((file) => file.toLowerCase().endsWith(".json"))
+    .map((file) => path.join(CONVERSATIONS_DIR, file));
 };
 
-const pickRandom = <T>(arr: T[]): T =>
-  arr[Math.floor(Math.random() * arr.length)];
+const pickRandom = <T>(items: T[]): T =>
+  items[Math.floor(Math.random() * items.length)];
 
-let currentChild: ReturnType<typeof spawn> | null = null;
-let skipRequested = false;
+let currentPlayback: ChildProcess | null = null;
+let isSkipRequested = false;
 
 const playFile = (filePath: string): Promise<void> =>
   new Promise((resolve) => {
-    currentChild = spawn("bun", [PLAY_SCRIPT, filePath], { stdio: "inherit" });
-    currentChild.on("exit", () => {
-      currentChild = null;
-      resolve();
+    const playback = spawn("bun", [PLAY_SCRIPT, filePath], {
+      stdio: "inherit",
     });
-    currentChild.on("error", () => {
-      currentChild = null;
+    const finish = () => {
+      currentPlayback = null;
       resolve();
+    };
+    playback.on("exit", finish);
+    playback.on("error", (error) => {
+      console.error(`Could not play ${filePath}: ${getErrorMessage(error)}`);
+      finish();
     });
+    currentPlayback = playback;
   });
 
-const main = async (): Promise<void> => {
-  console.log("Screensaver starting. Press Enter to skip, Ctrl+C to stop.\n");
-  if (!fs.existsSync(PLAY_SCRIPT)) {
-    console.error(`Missing ${PLAY_SCRIPT}. Run "bun run build" first.`);
-    process.exit(1);
-  }
-
-  // Setup key handler for Enter to skip current playback
-  if (process.stdin.isTTY) {
-    process.stdin.setRawMode(true);
-    process.stdin.resume();
-    process.stdin.on("data", (buf: Buffer) => {
-      const s = buf.toString("utf8");
-      // Enter can be \r or \n depending on terminal
-      if (s === "\r" || s === "\n") {
-        skipRequested = true;
-        if (currentChild && !currentChild.killed) {
-          // Politely terminate; fallback to force kill if needed
-          currentChild.kill();
-          setTimeout(() => {
-            if (currentChild && !currentChild.killed)
-              currentChild.kill("SIGKILL");
-          }, 500);
-        }
-      }
-      // Allow Ctrl+C to bubble to SIGINT handler
-    });
-  }
-  while (true) {
-    const files = listConversationFiles();
-    if (files.length === 0) {
-      console.log(
-        `No conversations found in ${CONVERSATIONS_DIR}. Waiting for files...`,
-      );
-      await sleep(Math.max(DELAY_MS, 1500));
-      continue;
-    }
-
-    const file = pickRandom(files);
-    console.log(`\nSelected: ${path.basename(file)}\n`);
-    await playFile(file);
-    if (skipRequested) {
-      skipRequested = false; // immediately continue to next playback
-      continue;
-    }
-    await sleep(DELAY_MS);
-  }
+const skipPlayback = (): void => {
+  isSkipRequested = true;
+  const playback = currentPlayback;
+  if (!playback) return;
+  playback.kill();
+  setTimeout(() => {
+    // Still the current one: it ignored the polite request
+    if (currentPlayback === playback) playback.kill("SIGKILL");
+  }, KILL_AFTER_MS);
 };
 
-process.on("SIGINT", () => {
+const stop = (): void => {
+  currentPlayback?.kill();
   console.log("\nScreensaver stopped.");
   if (process.stdin.isTTY) {
     try {
@@ -107,9 +80,49 @@ process.on("SIGINT", () => {
     process.stdin.pause();
   }
   process.exit(0);
-});
+};
 
-main().catch((err) => {
-  console.error(`Screensaver error: ${err.message}`);
+const listenForKeys = (): void => {
+  if (!process.stdin.isTTY) return;
+  process.stdin.setRawMode(true);
+  process.stdin.resume();
+  process.stdin.on("data", (data: Buffer) => {
+    const key = data.toString("utf8");
+    // In raw mode the terminal sends Ctrl+C as a key, not as SIGINT
+    if (key === CTRL_C) stop();
+    if (ENTER_KEYS.includes(key)) skipPlayback();
+  });
+};
+
+const main = async (): Promise<void> => {
+  console.log("Screensaver starting. Press Enter to skip, Ctrl+C to stop.\n");
+  if (!fs.existsSync(PLAY_SCRIPT)) {
+    console.error(`Missing ${PLAY_SCRIPT}. Run "bun run build" first.`);
+    process.exit(1);
+  }
+
+  listenForKeys();
+  while (true) {
+    const files = listConversationFiles();
+    if (files.length === 0) {
+      console.log(
+        `No conversations found in ${CONVERSATIONS_DIR}. Waiting for files...`,
+      );
+      await sleep(Math.max(DELAY_MS, MIN_RESCAN_DELAY_MS));
+      continue;
+    }
+
+    const file = pickRandom(files);
+    console.log(`\nSelected: ${path.basename(file)}\n`);
+    isSkipRequested = false;
+    await playFile(file);
+    if (!isSkipRequested) await sleep(DELAY_MS);
+  }
+};
+
+process.on("SIGINT", stop);
+
+main().catch((error: unknown) => {
+  console.error(`Screensaver error: ${getErrorMessage(error)}`);
   process.exit(1);
 });

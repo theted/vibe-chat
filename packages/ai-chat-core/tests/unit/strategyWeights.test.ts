@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import type { ContextMessage } from "@/types/orchestrator.js";
-import { determineInteractionStrategy } from "@/utils/orchestrator/strategyUtils.js";
+import { determineInteractionStrategy } from "@/utils/orchestrator/interactionStrategy.js";
 
 const self = {
   id: "A",
@@ -26,8 +26,7 @@ const strategyFor = (roll: number, aiMessages = 1) => {
     self,
     context,
     false,
-    () => null,
-    () => null,
+    new Map(),
   );
   random.mockRestore();
   return type;
@@ -70,11 +69,36 @@ describe("determineInteractionStrategy weights", () => {
       self,
       [{ ...aiMessage(0), mentionsNormalized: ["a"] }],
       false,
-      () => null,
-      () => null,
+      new Map(),
     );
     random.mockRestore();
 
     expect(type).toBe("direct");
+  });
+
+  // Pacing and tests pin Math.random, so the order of the rolls is a contract
+  it("rolls the strategy, then the energy, then the optional mention", () => {
+    const rolls = [0, 0.5, 0.1];
+    const random = spyOn(Math, "random").mockImplementation(
+      () => rolls.shift() ?? 1,
+    );
+    const speaker = { id: "B", name: "B", alias: "bee", isActive: true };
+    const decision = determineInteractionStrategy(
+      self,
+      [aiMessage(0)],
+      false,
+      new Map([["B", speaker]]),
+    );
+    const rollCount = random.mock.calls.length;
+    random.mockRestore();
+
+    expect(rollCount).toBe(3);
+    expect(decision).toMatchObject({
+      type: "agree-expand",
+      energy: "normal",
+      shouldMention: true,
+      targetAI: "bee",
+      mentionHandle: "@bee",
+    });
   });
 });

@@ -11,7 +11,7 @@ import {
   toMentionOption,
   type MentionOption,
 } from "@/utils/aiSearch";
-import { getActiveParticipants } from "@/config/aiParticipants";
+import { getActiveParticipants } from "@ai-chat/ai-configs";
 import { CHAT_ASSISTANT_MENTION } from "@/config/chatAssistantMention";
 import { EXTRA_AI_PARTICIPANTS } from "@/config/extraAiParticipants";
 

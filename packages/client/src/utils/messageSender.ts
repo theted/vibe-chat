@@ -7,7 +7,7 @@
 import { normalizeAliasKey, resolveEmoji } from "@/utils/ai";
 import { getModelVoiceKey } from "@/utils/voice";
 import type { Message } from "@/types";
-import type { AiParticipant } from "@/config/aiParticipants";
+import type { AiParticipant } from "@ai-chat/ai-configs";
 
 const DEFAULT_AI_DISPLAY_NAME = "AI Assistant";
 
@@ -17,32 +17,25 @@ export const findMatchedAI = (
 ): AiParticipant | null => {
   if (message.senderType !== "ai") return null;
 
-  const normalizedTargets = [
-    normalizeAliasKey(message.aiId),
-    normalizeAliasKey(message.aiName),
-    normalizeAliasKey(message.alias),
-    normalizeAliasKey(message.displayName),
-    normalizeAliasKey(message.modelName),
-    normalizeAliasKey(message.modelKey),
-    normalizeAliasKey(message.modelId),
-    normalizeAliasKey(message.sender),
-  ].filter(Boolean);
-
-  if (normalizedTargets.length === 0) return null;
+  const targets = new Set(
+    [
+      message.aiId,
+      message.aiName,
+      message.alias,
+      message.displayName,
+      message.modelName,
+      message.modelKey,
+      message.modelId,
+      message.sender,
+    ]
+      .map(normalizeAliasKey)
+      .filter(Boolean),
+  );
 
   return (
-    aiParticipants.find((participant) => {
-      const candidateValues = [
-        participant.id,
-        participant.alias,
-        participant.name,
-      ]
-        .map(normalizeAliasKey)
-        .filter(Boolean);
-      return candidateValues.some((value) =>
-        normalizedTargets.some((target) => target === value),
-      );
-    }) || null
+    aiParticipants.find(({ id, alias, name }) =>
+      [id, alias, name].some((value) => targets.has(normalizeAliasKey(value))),
+    ) ?? null
   );
 };
 

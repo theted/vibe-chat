@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useScrollToBottom } from "./useScrollToBottom";
 
 const setup = () => {
@@ -12,14 +12,15 @@ const setup = () => {
   });
   const ref = { current: container };
   const end = { current: document.createElement("div") };
-  const { result } = renderHook(() => useScrollToBottom(ref, end));
+  end.current.scrollIntoView = vi.fn();
+  const { result, unmount } = renderHook(() => useScrollToBottom(ref, end));
   const scroll = (scrollTop: number) => {
     geometry.scrollTop = scrollTop;
     act(() => {
       container.dispatchEvent(new Event("scroll"));
     });
   };
-  return { result, geometry, scroll };
+  return { result, geometry, scroll, unmount };
 };
 
 describe("useScrollToBottom", () => {
@@ -59,5 +60,47 @@ describe("useScrollToBottom", () => {
     expect(result.current.showScrollButton).toBe(true);
     scroll(1600);
     expect(result.current.showScrollButton).toBe(false);
+  });
+
+  describe("after a jump to the latest message", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const jumpFromFarUp = () => {
+      vi.useFakeTimers();
+      const view = setup();
+      view.scroll(600);
+      view.scroll(100);
+      act(() => view.result.current.scrollToBottom());
+      return view;
+    };
+
+    it("follows again, though the view may still be on its way", () => {
+      const { result, scroll } = jumpFromFarUp();
+      scroll(200);
+
+      act(() => vi.runAllTimers());
+
+      expect(result.current.showScrollButton).toBe(false);
+    });
+
+    it("doesn't follow a reader who scrolls back up straight away", () => {
+      const { result, scroll } = jumpFromFarUp();
+      scroll(300);
+      scroll(150);
+
+      act(() => vi.runAllTimers());
+
+      expect(result.current.showScrollButton).toBe(true);
+    });
+
+    it("leaves no timer behind when the chat goes away", () => {
+      const { unmount } = jumpFromFarUp();
+
+      unmount();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

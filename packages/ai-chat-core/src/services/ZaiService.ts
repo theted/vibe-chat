@@ -18,7 +18,6 @@ export class ZaiService extends OpenAICompatibleService {
     return (
       process.env.Z_BASE_URL ||
       process.env.ZAI_BASE_URL ||
-      super.getBaseURL() ||
       PROVIDER_BASE_URLS.ZAI
     );
   }

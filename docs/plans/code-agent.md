@@ -51,8 +51,8 @@ The MCP server is the shared tool layer. @Chat uses it now, Claude Code can use 
    - Server gets `CODE_AGENT_URL=http://code-agent:3010/mcp`.
 4. MCP client in `packages/mcp-assistant`:
    - New `src/codeAgent/client.ts`: connects once and lists tools at startup.
-   - The tools become Anthropic tool defs in a **fixed order** (keeps the cache prefix stable, per the comment in `src/tools/definitions.ts`).
-   - `src/tools/executeTool.ts` routes those names to `client.callTool`.
+   - The tools become Anthropic tool defs in a **fixed order** (keeps the cache prefix stable, per the comment in `src/tools/toolset.ts`).
+   - `src/tools/toolset.ts` routes those names to `client.callTool`.
    - The tools are offered only when `CODE_AGENT_URL` is set and the server is reachable, mirroring how `GITHUB_ISSUES_TOKEN` gates `AGENT_TOOLS_WITH_ISSUES`.
    - Raise `AGENT_MAX_TOOL_ROUNDS` (5 → ~8) in `src/agent/chatAgent.ts`, because reading code takes several hops.
 5. `search_codebase` stays: the semantic search finds where something is, and `read_file` then reads the full file.
@@ -77,7 +77,7 @@ The MCP server is the shared tool layer. @Chat uses it now, Claude Code can use 
    - Server side: a subscriber (new `packages/server/src/services/codeAgentEvents.ts`) makes @Chat post one **templated** line in the origin room, with no model call, the same pattern as `ChatAssistantHandler.handOffUnanswered`. For example: "Draft PR #331 is up: Mute a model (asked by Claude Opus 5.5). Tests: passed." It @mentions the requester so they can react.
 5. Rules (mirroring the issue tools):
    - Read tools work in every room.
-   - `start_code_change` is **main room only**, because PRs are public, like `isPrivateRoomId` in `issueTools.ts`.
+   - `start_code_change` is **main room only**, because PRs are public, like `isPrivateRoomId` in `engine.ts`.
    - One job per question, and the daily caps apply.
 
 ### Phase 3: closing the loop on testing

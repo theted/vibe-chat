@@ -4,6 +4,7 @@ import {
   DEFAULT_EMBEDDING_PROVIDER,
   EMBEDDING_PROVIDER_ENV,
   EMBEDDING_PROVIDERS,
+  type EmbeddingProviderConfig,
   type EmbeddingProviderName,
 } from "./config/embeddingProviders.js";
 import { toEmbeddingProviderError } from "./embeddingErrors.js";
@@ -33,25 +34,23 @@ export const resolveEmbeddingProvider = (
 export const createEmbedder = (
   providerName: EmbeddingProviderName = resolveEmbeddingProvider(),
 ): Embedder => {
-  const provider = EMBEDDING_PROVIDERS[providerName];
-  const apiKey = process.env[provider.apiKeyEnv];
+  const { apiKeyEnv, baseURL, model }: EmbeddingProviderConfig =
+    EMBEDDING_PROVIDERS[providerName];
+  const apiKey = process.env[apiKeyEnv];
   if (!apiKey) {
     throw new Error(
-      `${provider.apiKeyEnv} is required for ${providerName} embeddings (set ${EMBEDDING_PROVIDER_ENV} to pick another provider).`,
+      `${apiKeyEnv} is required for ${providerName} embeddings (set ${EMBEDDING_PROVIDER_ENV} to pick another provider).`,
     );
   }
 
-  const client = new OpenAI({
-    apiKey,
-    baseURL: "baseURL" in provider ? provider.baseURL : undefined,
-  });
+  const client = new OpenAI({ apiKey, baseURL });
 
   return {
-    id: `${providerName}/${provider.model}`,
+    id: `${providerName}/${model}`,
     embed: async (texts) => {
       const response = await client.embeddings
         .create({
-          model: provider.model,
+          model,
           input: texts,
           // Must be explicit: unset, the SDK asks for base64 and decodes it
           // itself. Mistral ignores that and sends floats, which the SDK then
