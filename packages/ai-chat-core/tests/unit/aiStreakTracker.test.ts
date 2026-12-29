@@ -73,15 +73,6 @@ describe("AIStreakTracker", () => {
     expect(tracker.getFatigue("default")).toBe(0.25);
   });
 
-  it("can be put to sleep by hand and woken again", () => {
-    const { tracker } = makeTracker(5);
-    tracker.sleep("default", "admin");
-    expect(tracker.claim("default")).toBe(false);
-
-    tracker.wake("default");
-    expect(tracker.claim("default")).toBe(true);
-  });
-
   it("reports every change a viewer could see, and nothing else", () => {
     const changes: string[] = [];
     const tracker = new AIStreakTracker(2, {

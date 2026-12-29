@@ -86,7 +86,7 @@ describe("ResponseQueue", () => {
 
   it("retargeting keeps the sooner dispatch time", async () => {
     const { queue, dispatched } = makeQueue(2);
-    queue.enqueue(reply("a", 5_000));
+    queue.enqueueBatch([reply("a", 5_000)]);
     const pending = queue.findPending("default", "a") as QueuedResponse;
 
     queue.retarget(pending, {

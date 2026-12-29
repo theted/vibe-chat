@@ -12,17 +12,15 @@
 import type { ContextMessage } from "@/types/orchestrator.js";
 import { UNANSWERED } from "./constants.js";
 
-export type UnansweredWatchOptions = {
+type UnansweredWatchOptions = {
   /** 0 turns the watch off. */
   quietMs?: number;
   recheckMs?: number;
-  cooldownMs?: number;
   /** True while the room has replies queued, generating or on hold. */
   isBusy: (roomId: string) => boolean;
-  /** False when the room's AIs are asleep or out of budget. */
+  /** False when the room's AIs are out of budget (asleep). */
   canSpeak: (roomId: string) => boolean;
   onUnanswered: (roomId: string, message: ContextMessage) => void;
-  now?: () => number;
 };
 
 type Pending = {
@@ -33,16 +31,12 @@ type Pending = {
 export class UnansweredWatch {
   private readonly quietMs: number;
   private readonly recheckMs: number;
-  private readonly cooldownMs: number;
-  private readonly now: () => number;
   private pending = new Map<string, Pending>();
   private lastReportAt = new Map<string, number>();
 
   constructor(private readonly options: UnansweredWatchOptions) {
     this.quietMs = options.quietMs ?? UNANSWERED.QUIET_MS;
     this.recheckMs = options.recheckMs ?? UNANSWERED.RECHECK_MS;
-    this.cooldownMs = options.cooldownMs ?? UNANSWERED.ROOM_COOLDOWN_MS;
-    this.now = options.now ?? Date.now;
   }
 
   /** A person posted: start (or restart) the room's quiet timer. */
@@ -93,14 +87,18 @@ export class UnansweredWatch {
       return;
     }
     this.pending.delete(roomId);
-    // Asleep means someone paused the AIs on purpose: don't wake them
+    // A room at its AI-message limit stays asleep: a hand-off must not wake it
     if (!this.options.canSpeak(roomId)) return;
 
+    const now = Date.now();
     const lastReport = this.lastReportAt.get(roomId);
-    if (lastReport !== undefined && this.now() - lastReport < this.cooldownMs) {
+    if (
+      lastReport !== undefined &&
+      now - lastReport < UNANSWERED.ROOM_COOLDOWN_MS
+    ) {
       return;
     }
-    this.lastReportAt.set(roomId, this.now());
+    this.lastReportAt.set(roomId, now);
     this.options.onUnanswered(roomId, message);
   }
 }

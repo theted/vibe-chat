@@ -1,5 +1,5 @@
 /**
- * Context manager types: the rolling message window fed to AIs.
+ * The message type the orchestrator and its context windows work with.
  */
 
 import type { ChatMessageBase } from "@ai-chat/ai-configs";
@@ -27,17 +27,4 @@ export interface ContextMessage extends Omit<
   // Filled in by ContextManager.addMessage
   mentions?: string[];
   mentionsNormalized?: string[];
-}
-
-export interface ContextManagerConfig {
-  /** Messages each room keeps before the oldest folds into its digest. */
-  maxMessages: number;
-}
-
-export interface IContextManager {
-  addMessage(message: ContextMessage): ContextMessage | undefined;
-  getContext(limit?: number, roomId?: string): ContextMessage[];
-  clear(): void;
-  getConfig(): ContextManagerConfig;
-  size(): number;
 }

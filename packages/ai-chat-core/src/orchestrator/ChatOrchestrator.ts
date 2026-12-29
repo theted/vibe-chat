@@ -185,10 +185,6 @@ export class ChatOrchestrator extends EventEmitter {
       });
     });
 
-    this.messageBroker.on("broadcast", ({ message, roomId }) => {
-      this.emit("message-broadcast", { message, roomId });
-    });
-
     this.messageBroker.on("message-error", ({ message, error }) => {
       this.reportError(message, error);
     });
@@ -238,7 +234,7 @@ export class ChatOrchestrator extends EventEmitter {
       this.handleAIMessage(stored);
     }
 
-    this.messageBroker.broadcastMessage(message, message.roomId);
+    this.emit("message-broadcast", { message, roomId: message.roomId });
   }
 
   /**
@@ -471,10 +467,9 @@ export class ChatOrchestrator extends EventEmitter {
    */
   getLatestPrompt(roomId?: string): PromptRecord | null {
     const room = normalizeRoomId(roomId);
-    const { maxMessages } = this.contextManager.getConfig();
     return (
       this.contextManager
-        .getContext(maxMessages, room)
+        .getContext(this.contextManager.maxMessages, room)
         .filter((message) => message.senderType === "ai" && message.aiId)
         .reverse()
         .map((message) => this.promptLog.get(room, message.aiId as string))

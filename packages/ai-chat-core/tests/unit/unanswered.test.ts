@@ -50,7 +50,6 @@ describe("UnansweredWatch", () => {
     const watch = new UnansweredWatch({
       quietMs: QUIET_MS,
       recheckMs: RECHECK_MS,
-      cooldownMs: 1_000,
       isBusy: overrides.busy ?? (() => false),
       canSpeak: overrides.speak ?? (() => true),
       onUnanswered: (_roomId, message) => reports.push(message),
