@@ -5,19 +5,15 @@ import {
   type Message,
 } from "@ai-chat/core";
 
-// Inline type since ServiceResponse is not exported from @ai-chat/core
-type ServiceResponse = { content: string };
-
 const API_KEY_ENV_VAR = "TEST_AI_SERVICE_API_KEY";
+const HELLO: Message[] = [{ role: "user", content: "Hello" }];
 
-// Concrete implementation for testing
 class TestAIService extends BaseAIService {
   initializeCallCount = 0;
   generateCallCount = 0;
-  healthCheckResult = true;
-  configCheckResult = true;
-  shouldThrowOnInit = false;
-  shouldThrowOnGenerate = false;
+  initError?: Error;
+  generateError?: Error;
+  checkHealth: () => boolean = () => true;
 
   constructor(config: AIServiceConfig) {
     super(config, "TestAIService");
@@ -25,56 +21,43 @@ class TestAIService extends BaseAIService {
 
   protected async performInitialization(): Promise<void> {
     this.initializeCallCount++;
-    if (this.shouldThrowOnInit) {
-      throw new Error("Initialization failed");
-    }
+    if (this.initError) throw this.initError;
   }
 
-  protected async performGenerateResponse(
-    messages: Message[],
-    _context?: Record<string, unknown>,
-  ): Promise<ServiceResponse> {
+  protected async performGenerateResponse(messages: Message[]) {
     this.generateCallCount++;
-    if (this.shouldThrowOnGenerate) {
-      throw new Error("Generation failed");
-    }
+    if (this.generateError) throw this.generateError;
     return { content: `Response to ${messages.length} messages` };
   }
 
-  protected performConfigurationCheck(): boolean {
-    return this.configCheckResult;
-  }
-
   protected async performHealthCheck(): Promise<boolean> {
-    return this.healthCheckResult;
+    return this.checkHealth();
   }
 }
 
 const createValidConfig = (): AIServiceConfig => ({
-  provider: {
-    name: "TestProvider",
-    apiKeyEnvVar: API_KEY_ENV_VAR,
-  },
-  model: {
-    id: "test-model-v1",
-  },
+  provider: { name: "TestProvider", apiKeyEnvVar: API_KEY_ENV_VAR },
+  model: { id: "test-model-v1" },
 });
 
-const envState = new Map<string, string | undefined>();
+const createService = () => new TestAIService(createValidConfig());
+
+const createReadyService = async () => {
+  const service = createService();
+  await service.initialize({ validateOnInit: false });
+  return service;
+};
+
+let savedKey: string | undefined;
 
 beforeEach(() => {
-  envState.set(API_KEY_ENV_VAR, process.env[API_KEY_ENV_VAR]);
+  savedKey = process.env[API_KEY_ENV_VAR];
   process.env[API_KEY_ENV_VAR] = "test-api-key";
 });
 
 afterEach(() => {
-  const original = envState.get(API_KEY_ENV_VAR);
-  if (original === undefined) {
-    delete process.env[API_KEY_ENV_VAR];
-  } else {
-    process.env[API_KEY_ENV_VAR] = original;
-  }
-  envState.clear();
+  if (savedKey === undefined) delete process.env[API_KEY_ENV_VAR];
+  else process.env[API_KEY_ENV_VAR] = savedKey;
 });
 
 describe("BaseAIService", () => {
@@ -83,315 +66,144 @@ describe("BaseAIService", () => {
       const config = createValidConfig();
       const service = new TestAIService(config);
 
-      expect(service.name).toBe("TestAIService");
       expect(service.config).toBe(config);
+      expect(service.getName()).toBe("TestAIService");
+      expect(service.getModel()).toBe("test-model-v1");
     });
 
-    it("throws error when provider name is missing", () => {
-      const config = {
-        provider: {
-          name: "",
-          apiKeyEnvVar: API_KEY_ENV_VAR,
-        },
-        model: { id: "test" },
-      } as AIServiceConfig;
-
-      expect(() => new TestAIService(config)).toThrow(
+    const { provider, model } = createValidConfig();
+    it.each<[string, AIServiceConfig]>([
+      [
         "Provider name is required",
-      );
-    });
-
-    it("throws error when model id is missing", () => {
-      const config = {
-        provider: {
-          name: "TestProvider",
-          apiKeyEnvVar: API_KEY_ENV_VAR,
-        },
-        model: { id: "" },
-      } as AIServiceConfig;
-
-      expect(() => new TestAIService(config)).toThrow("Model ID is required");
-    });
-
-    it("throws error when apiKeyEnvVar is missing", () => {
-      const config = {
-        provider: {
-          name: "TestProvider",
-          apiKeyEnvVar: "",
-        },
-        model: { id: "test" },
-      } as AIServiceConfig;
-
-      expect(() => new TestAIService(config)).toThrow(
+        { provider: { ...provider, name: "" }, model },
+      ],
+      ["Model ID is required", { provider, model: { id: "" } }],
+      [
         "API key environment variable is required",
-      );
+        { provider: { ...provider, apiKeyEnvVar: "" }, model },
+      ],
+    ])("rejects a config: %s", (message, config) => {
+      expect(() => new TestAIService(config)).toThrow(message);
     });
   });
 
   describe("initialize", () => {
-    it("calls performInitialization", async () => {
-      const service = new TestAIService(createValidConfig());
+    it("skips the health check when validateOnInit is false", async () => {
+      const service = createService();
+      service.checkHealth = () => false;
       await service.initialize({ validateOnInit: false });
 
       expect(service.initializeCallCount).toBe(1);
+      expect((await service.generateResponse(HELLO)).content).toBeTruthy();
     });
 
-    it("sets initialized flag on success", async () => {
-      const service = new TestAIService(createValidConfig());
-      expect(service.isInitialized()).toBe(false);
+    it("checks health by default", async () => {
+      const service = createService();
+      await service.initialize();
+      expect((await service.generateResponse(HELLO)).content).toBeTruthy();
 
-      await service.initialize({ validateOnInit: false });
-
-      expect(service.isInitialized()).toBe(true);
+      const unhealthy = createService();
+      unhealthy.checkHealth = () => false;
+      await expect(unhealthy.initialize()).rejects.toThrow(
+        "Failed to initialize TestAIService: Service configuration validation failed: Health check failed",
+      );
+      await expect(unhealthy.generateResponse(HELLO)).rejects.toThrow(
+        "not initialized",
+      );
     });
 
-    it("validates configuration when validateOnInit is true", async () => {
-      const service = new TestAIService(createValidConfig());
-      service.healthCheckResult = true;
+    it("says why the client could not be set up", async () => {
+      const service = createService();
+      service.initError = new Error("Initialization failed");
 
-      await service.initialize({ validateOnInit: true });
-
-      expect(service.isInitialized()).toBe(true);
-    });
-
-    it("throws when validation fails", async () => {
-      const service = new TestAIService(createValidConfig());
-      service.healthCheckResult = false;
-
-      try {
-        await service.initialize({ validateOnInit: true });
-        expect(true).toBe(false);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain("validation failed");
-      }
-    });
-
-    it("throws when performInitialization fails", async () => {
-      const service = new TestAIService(createValidConfig());
-      service.shouldThrowOnInit = true;
-
-      try {
-        await service.initialize({ validateOnInit: false });
-        expect(true).toBe(false);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain("Failed to initialize");
-        expect((error as Error).message).toContain("Initialization failed");
-      }
+      await expect(
+        service.initialize({ validateOnInit: false }),
+      ).rejects.toThrow(
+        "Failed to initialize TestAIService: Initialization failed",
+      );
     });
   });
 
   describe("generateResponse", () => {
     it("throws when not initialized", async () => {
-      const service = new TestAIService(createValidConfig());
-
-      try {
-        await service.generateResponse([{ role: "user", content: "Hello" }]);
-        expect(true).toBe(false);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain("not initialized");
-      }
+      await expect(createService().generateResponse(HELLO)).rejects.toThrow(
+        "Service TestAIService is not initialized. Call initialize() first.",
+      );
     });
 
     it("throws when not configured", async () => {
+      const service = await createReadyService();
       delete process.env[API_KEY_ENV_VAR];
-      const service = new TestAIService(createValidConfig());
-      await service.initialize({ validateOnInit: false });
 
-      try {
-        await service.generateResponse([{ role: "user", content: "Hello" }]);
-        expect(true).toBe(false);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain("not properly configured");
-      }
+      await expect(service.generateResponse(HELLO)).rejects.toThrow(
+        "Service TestAIService is not properly configured",
+      );
     });
 
-    it("returns response with timing information", async () => {
-      const service = new TestAIService(createValidConfig());
-      await service.initialize({ validateOnInit: false });
+    it("returns the subclass's reply with the model id", async () => {
+      const service = await createReadyService();
 
       const response = await service.generateResponse([
-        { role: "user", content: "Hello" },
+        ...HELLO,
+        { role: "assistant", content: "Hi there" },
       ]);
 
-      expect(response.content).toBeTruthy();
-      expect(
-        (response as { responseTime?: number }).responseTime !== undefined,
-      ).toBeTruthy();
-      expect(
-        (response as { responseTime?: number }).responseTime! >= 0,
-      ).toBeTruthy();
-      expect((response as { model?: string }).model).toBe("test-model-v1");
-    });
-
-    it("calls performGenerateResponse with messages", async () => {
-      const service = new TestAIService(createValidConfig());
-      await service.initialize({ validateOnInit: false });
-
-      const messages: Message[] = [
-        { role: "user", content: "Hello" },
-        { role: "assistant", content: "Hi there" },
-      ];
-
-      const response = await service.generateResponse(messages);
-
       expect(service.generateCallCount).toBe(1);
-      expect(response.content).toBe("Response to 2 messages");
+      expect(response).toEqual({
+        content: "Response to 2 messages",
+        model: "test-model-v1",
+      });
     });
 
-    it("throws when generation fails", async () => {
-      const service = new TestAIService(createValidConfig());
-      await service.initialize({ validateOnInit: false });
-      service.shouldThrowOnGenerate = true;
+    it("passes a failure through", async () => {
+      const service = await createReadyService();
+      service.generateError = new Error("Generation failed");
 
-      try {
-        await service.generateResponse([{ role: "user", content: "Hello" }]);
-        expect(true).toBe(false);
-      } catch (error) {
-        expect(error).toBeInstanceOf(Error);
-        expect((error as Error).message).toContain("Generation failed");
-      }
+      await expect(service.generateResponse(HELLO)).rejects.toBe(
+        service.generateError,
+      );
     });
   });
 
-  describe("isConfigured", () => {
-    it("returns true when API key is set", () => {
-      const service = new TestAIService(createValidConfig());
-      expect(service.isConfigured()).toBe(true);
-    });
+  it("is configured when the API key is set", () => {
+    const service = createService();
+    expect(service.isConfigured()).toBe(true);
 
-    it("returns false when API key is missing", () => {
-      delete process.env[API_KEY_ENV_VAR];
-      const service = new TestAIService(createValidConfig());
-      expect(service.isConfigured()).toBe(false);
-    });
-
-    it("returns false when config check fails", () => {
-      const service = new TestAIService(createValidConfig());
-      service.configCheckResult = false;
-      expect(service.isConfigured()).toBe(false);
-    });
-  });
-
-  describe("getName", () => {
-    it("returns service name", () => {
-      const service = new TestAIService(createValidConfig());
-      expect(service.getName()).toBe("TestAIService");
-    });
-  });
-
-  describe("getModel", () => {
-    it("returns model id", () => {
-      const service = new TestAIService(createValidConfig());
-      expect(service.getModel()).toBe("test-model-v1");
-    });
-  });
-
-  describe("healthCheck", () => {
-    it("returns result from performHealthCheck", async () => {
-      const service = new TestAIService(createValidConfig());
-      service.healthCheckResult = true;
-
-      const result = await service.healthCheck();
-
-      expect(result).toBe(true);
-    });
-
-    it("caches health check results for 5 minutes", async () => {
-      const service = new TestAIService(createValidConfig());
-      service.healthCheckResult = true;
-
-      await service.healthCheck();
-      service.healthCheckResult = false;
-
-      const cachedResult = await service.healthCheck();
-
-      // Should still return true due to cache
-      expect(cachedResult).toBe(true);
-    });
-
-    it("returns false when health check throws", async () => {
-      class ThrowingService extends TestAIService {
-        protected async performHealthCheck(): Promise<boolean> {
-          throw new Error("Health check error");
-        }
-      }
-
-      const service = new ThrowingService(createValidConfig());
-      const result = await service.healthCheck();
-
-      expect(result).toBe(false);
-    });
+    delete process.env[API_KEY_ENV_VAR];
+    expect(service.isConfigured()).toBe(false);
   });
 
   describe("validateConfiguration", () => {
-    it("returns true when configured and healthy", async () => {
-      const service = new TestAIService(createValidConfig());
-      service.healthCheckResult = true;
+    it("passes when configured and healthy", async () => {
+      const service = createService();
 
-      const result = await service.validateConfiguration();
-
-      expect(result).toBe(true);
+      expect(await service.validateConfiguration()).toBe(true);
+      expect(service.getLastValidationError()).toBeUndefined();
     });
 
-    it("returns false when not configured", async () => {
+    it("names a missing API key", async () => {
       delete process.env[API_KEY_ENV_VAR];
-      const service = new TestAIService(createValidConfig());
+      const service = createService();
 
-      const result = await service.validateConfiguration();
-
-      expect(result).toBe(false);
+      expect(await service.validateConfiguration()).toBe(false);
+      expect(service.getLastValidationError()).toBe(
+        "Service is not properly configured (missing API key or config)",
+      );
     });
 
-    it("returns false when health check fails", async () => {
-      const service = new TestAIService(createValidConfig());
-      service.healthCheckResult = false;
+    it("keeps the reason a health check failed", async () => {
+      const service = createService();
+      service.checkHealth = () => false;
+      expect(await service.validateConfiguration()).toBe(false);
+      expect(service.getLastValidationError()).toBe("Health check failed");
 
-      const result = await service.validateConfiguration();
-
-      expect(result).toBe(false);
-    });
-  });
-
-  describe("shutdown", () => {
-    it("resets initialized flag", async () => {
-      const service = new TestAIService(createValidConfig());
-      await service.initialize({ validateOnInit: false });
-      expect(service.isInitialized()).toBe(true);
-
-      await service.shutdown();
-
-      expect(service.isInitialized()).toBe(false);
-    });
-  });
-
-  describe("getConfig", () => {
-    it("returns readonly copy of config", () => {
-      const config = createValidConfig();
-      const service = new TestAIService(config);
-
-      const returnedConfig = service.getConfig();
-
-      expect(returnedConfig).toEqual(config);
-      expect(returnedConfig).not.toBe(config);
-    });
-  });
-
-  describe("getMetadata", () => {
-    it("returns service metadata", async () => {
-      const service = new TestAIService(createValidConfig());
-      await service.initialize({ validateOnInit: false });
-
-      const metadata = service.getMetadata();
-
-      expect(metadata.name).toBe("TestAIService");
-      expect(metadata.provider).toBe("TestProvider");
-      expect(metadata.model).toBe("test-model-v1");
-      expect(metadata.initialized).toBe(true);
-      expect(metadata.configured).toBe(true);
+      service.checkHealth = () => {
+        throw new Error("socket hang up");
+      };
+      expect(await service.validateConfiguration()).toBe(false);
+      expect(service.getLastValidationError()).toBe(
+        "Health check failed: socket hang up",
+      );
     });
   });
 });

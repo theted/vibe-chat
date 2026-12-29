@@ -1,8 +1,7 @@
 /**
  * Turning provider failures into errors that say what went wrong.
  *
- * SDK errors keep the provider's explanation in different places (OpenAI's
- * `error.error.message`, a raw `body`, an axios-style `response.data`), and a
+ * Both SDKs keep the provider's explanation in `error.error`, and a
  * wrapped ServiceAPIError keeps the original in `apiError`. Every request
  * path and the health check go through here, so a wrong model id or an empty
  * account balance shows up as the provider's own words, not "status 404".
@@ -39,19 +38,8 @@ export const describeAPIError = (error: unknown): string => {
     return `${error.message}: ${inner}`;
   }
 
-  const fromBody =
-    readMessage(error.error) ??
-    (isRecord(error.body)
-      ? (readMessage(error.body.error) ?? readMessage(error.body))
-      : null) ??
-    (isRecord(error.response) && isRecord(error.response.data)
-      ? (readMessage(error.response.data.error) ??
-        readMessage(error.response.data))
-      : null);
-  if (fromBody) return fromBody;
-
-  const message = readMessage(error);
-  if (message) return message;
+  const explanation = readMessage(error.error) ?? readMessage(error);
+  if (explanation) return explanation;
   if (typeof error.status === "number") return `HTTP ${error.status}`;
   // A response body kept in apiError can be a plain object that explains
   // nothing; String() would make it "[object Object]"

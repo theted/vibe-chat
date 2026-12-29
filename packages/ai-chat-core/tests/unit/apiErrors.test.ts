@@ -17,14 +17,9 @@ describe("describeAPIError", () => {
       "The model `gpt-9` does not exist",
     ],
     [
-      "a raw body with an error string",
-      { status: 402, body: { error: "Insufficient credits" } },
+      "a body whose error is a string",
+      sdkError(402, "Insufficient credits"),
       "Insufficient credits",
-    ],
-    [
-      "an axios-style response",
-      { response: { data: { message: "Bad key" } } },
-      "Bad key",
     ],
     ["a plain Error", new Error("socket hang up"), "socket hang up"],
     ["a status with nothing else", { status: 503 }, "HTTP 503"],

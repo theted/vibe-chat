@@ -1,363 +1,176 @@
 /**
  * Base AI Service
  *
- * This abstract class defines the interface for all AI service implementations.
- * Each AI provider should extend this class and implement its methods.
+ * What every provider's service shares: the config check, initialization,
+ * the health check and the timeout on each request. Subclasses connect their
+ * SDK client, ask it for a reply and check that it answers.
  */
 
+import { describeAPIError } from "./apiErrors.js";
+import type {
+  AIServiceConfig,
+  IAIService,
+  Message,
+  ServiceInitOptions,
+  ServiceResponse,
+} from "@/types/index.js";
+import { ServiceError } from "@/types/services.js";
 import { getEnvFlag, parseBooleanEnvFlag } from "@/utils/stringUtils.js";
 import { resolveServiceTimeout, runWithTimeout } from "@/utils/timeout.js";
-import { describeAPIError } from "./apiErrors.js";
-import {
-  IAIServiceExtended,
-  EnhancedServiceResponse,
-  ServiceInitializationError,
-  ServiceConfigurationError,
-} from "@/types/services.js";
-import {
-  AIServiceConfig,
-  Message,
-  ServiceResponse,
-  ServiceInitOptions,
-} from "@/types/index.js";
 
-/** A passed health check is trusted this long before the next real one. */
-const HEALTH_CHECK_CACHE_MS = 5 * 60 * 1000;
+type RequestInfo = {
+  url: string;
+  payload: unknown;
+  /** Health checks log both sides of the exchange in verbose mode. */
+  isHealthCheck: boolean;
+};
 
-export abstract class BaseAIService implements IAIServiceExtended {
-  public readonly config: AIServiceConfig;
-  public readonly name: string;
-  protected initialized: boolean = false;
-  protected lastHealthCheck?: number;
-  protected lastValidationError?: string;
+export abstract class BaseAIService implements IAIService {
+  private initialized = false;
+  private lastValidationError?: string;
 
-  constructor(config: AIServiceConfig, name: string = "BaseAIService") {
-    this.config = config;
-    this.name = name;
-    this.validateConfig(config);
-  }
-
-  /**
-   * Validate service configuration on instantiation
-   */
-  private validateConfig(config: AIServiceConfig): void {
+  constructor(
+    public readonly config: AIServiceConfig,
+    public readonly name: string = "BaseAIService",
+  ) {
     if (!config?.provider?.name) {
-      throw new ServiceConfigurationError(
-        "Provider name is required",
-        this.name,
-        ["provider.name"],
-      );
+      throw new ServiceError("Provider name is required", name);
     }
-
-    if (!config?.model?.id) {
-      throw new ServiceConfigurationError("Model ID is required", this.name, [
-        "model.id",
-      ]);
+    if (!config.model?.id) {
+      throw new ServiceError("Model ID is required", name);
     }
-
-    if (!config?.provider?.apiKeyEnvVar) {
-      throw new ServiceConfigurationError(
-        "API key environment variable is required",
-        this.name,
-        ["provider.apiKeyEnvVar"],
-      );
+    if (!config.provider.apiKeyEnvVar) {
+      throw new ServiceError("API key environment variable is required", name);
     }
   }
 
+  /** Create the provider's client. */
+  protected abstract performInitialization(): Promise<void>;
+
+  /** Ask the model for its reply to the conversation. */
+  protected abstract performGenerateResponse(
+    messages: Message[],
+  ): Promise<ServiceResponse>;
+
+  /** Make a minimal real request; false or a throw means unhealthy. */
+  protected abstract performHealthCheck(): Promise<boolean>;
+
   /**
-   * Initialize the AI service
+   * Prepare the service for use, by default with a health check.
+   *
+   * @throws {ServiceError} when the client cannot be built or the check fails
    */
-  async initialize(options?: ServiceInitOptions): Promise<void> {
+  async initialize({
+    validateOnInit = true,
+  }: ServiceInitOptions = {}): Promise<void> {
     try {
-      this.lastValidationError = undefined;
-      await this.performInitialization(options);
-
-      if (options?.validateOnInit !== false) {
-        const isValid = await this.validateConfiguration();
-        if (!isValid) {
-          const errorDetail = this.lastValidationError
-            ? `: ${this.lastValidationError}`
-            : "";
-          throw new ServiceInitializationError(
-            `Service configuration validation failed${errorDetail}`,
-            this.name,
-            this.lastValidationError
-              ? { reason: this.lastValidationError }
-              : undefined,
-          );
-        }
+      await this.performInitialization();
+      if (validateOnInit && !(await this.validateConfiguration())) {
+        throw new ServiceError(
+          `Service configuration validation failed: ${this.lastValidationError}`,
+          this.name,
+        );
       }
-
       this.initialized = true;
     } catch (error) {
-      const initError = new ServiceInitializationError(
-        `Failed to initialize ${this.name}: ${error instanceof Error ? error.message : String(error)}`,
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new ServiceError(
+        `Failed to initialize ${this.name}: ${reason}`,
         this.name,
-        { originalError: error },
+        { cause: error },
       );
-      throw initError;
     }
   }
 
   /**
-   * Abstract method for service-specific initialization
-   * Must be implemented by subclasses
+   * Generate a response based on the conversation history.
+   *
+   * @throws {ServiceError} before initialize() or without an API key, and
+   * whatever the provider's request fails with
    */
-  protected abstract performInitialization(
-    options?: ServiceInitOptions,
-  ): Promise<void>;
-
-  /**
-   * Generate a response based on the conversation history
-   */
-  async generateResponse(
-    messages: Message[],
-    context?: Record<string, unknown>,
-  ): Promise<ServiceResponse> {
+  async generateResponse(messages: Message[]): Promise<ServiceResponse> {
     if (!this.initialized) {
-      throw new ServiceInitializationError(
+      throw new ServiceError(
         `Service ${this.name} is not initialized. Call initialize() first.`,
         this.name,
       );
     }
-
     if (!this.isConfigured()) {
-      throw new ServiceConfigurationError(
+      throw new ServiceError(
         `Service ${this.name} is not properly configured`,
         this.name,
       );
     }
 
-    const startTime = Date.now();
-    const response = await this.performGenerateResponse(messages, context);
-    return {
-      ...response,
-      responseTime: Date.now() - startTime,
-      model: this.getModel(),
-    } as EnhancedServiceResponse;
+    const response = await this.performGenerateResponse(messages);
+    return { ...response, model: this.getModel() };
   }
 
-  /**
-   * Abstract method for service-specific response generation
-   * Must be implemented by subclasses
-   */
-  protected abstract performGenerateResponse(
-    messages: Message[],
-    context?: Record<string, unknown>,
-  ): Promise<ServiceResponse>;
-
-  /**
-   * Check if the service is properly configured
-   */
+  /** Whether the provider's API key is set. */
   isConfigured(): boolean {
-    try {
-      // Check if API key is available
-      const apiKey = process.env[this.config.provider.apiKeyEnvVar];
-      if (!apiKey) {
-        return false;
-      }
-
-      // Additional configuration checks can be added by subclasses
-      return this.performConfigurationCheck();
-    } catch {
-      return false;
-    }
+    return Boolean(process.env[this.config.provider.apiKeyEnvVar]);
   }
 
-  /**
-   * Service-specific configuration check
-   * Can be overridden by subclasses for additional checks
-   */
-  protected performConfigurationCheck(): boolean {
-    return true;
-  }
-
-  /**
-   * Get the name of the AI service
-   */
   getName(): string {
     return this.name;
   }
 
-  /**
-   * Get the model being used
-   */
   getModel(): string {
     return this.config.model.id;
   }
 
   /**
-   * Validate the service configuration
+   * Check the API key and make one real request. The reason for a failure is
+   * kept for getLastValidationError: the server records it when it drops the
+   * model, and "Health check failed" alone hides a wrong model id or a 402.
    */
-  /**
-   * Detail for the most recent validateConfiguration/healthCheck failure.
-   */
+  async validateConfiguration(): Promise<boolean> {
+    this.lastValidationError = await this.findValidationError();
+    return this.lastValidationError === undefined;
+  }
+
+  /** Why the most recent validateConfiguration failed. */
   getLastValidationError(): string | undefined {
     return this.lastValidationError;
   }
 
-  async validateConfiguration(): Promise<boolean> {
+  private async findValidationError(): Promise<string | undefined> {
+    if (!this.isConfigured()) {
+      return "Service is not properly configured (missing API key or config)";
+    }
     try {
-      // Basic configuration checks
-      if (!this.isConfigured()) {
-        this.lastValidationError =
-          "Service is not properly configured (missing API key or config)";
-        return false;
-      }
-
-      // Perform health check
-      const healthCheckResult = await this.healthCheck();
-      if (!healthCheckResult && !this.lastValidationError) {
-        this.lastValidationError = "Health check failed";
-      }
-      return healthCheckResult;
+      return (await this.performHealthCheck())
+        ? undefined
+        : "Health check failed";
     } catch (error) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      this.lastValidationError = errorMessage;
-      return false;
+      return `Health check failed: ${describeAPIError(error)}`;
     }
   }
 
   /**
-   * Perform a health check on the service
+   * Make one API request, bounded by the service's timeout. The signal is
+   * handed to the SDK so a timed-out request is aborted (and stops being
+   * billed), not just abandoned.
+   *
+   * @param info - What is sent where, for the health-check log
+   * @param request - Starts the request with the given SDK options
    */
-  async healthCheck(): Promise<boolean> {
-    try {
-      // Default implementation - can be overridden by subclasses
-      const now = Date.now();
-
-      if (
-        this.lastHealthCheck &&
-        now - this.lastHealthCheck < HEALTH_CHECK_CACHE_MS
-      ) {
-        return true;
-      }
-
-      const healthCheckResult = await this.performHealthCheck();
-
-      if (healthCheckResult) {
-        this.lastHealthCheck = now;
-      }
-
-      return healthCheckResult;
-    } catch (error) {
-      // Kept for the caller: the server records it when it drops the model,
-      // and "Health check failed" alone hides a wrong model id or a 402
-      this.lastValidationError = `Health check failed: ${describeAPIError(error)}`;
-      return false;
-    }
-  }
-
-  /**
-   * Bound one API request by the service's timeout. The signal is handed to
-   * the SDK so a timed-out request is aborted (and stops being billed), not
-   * just abandoned.
-   */
-  protected withRequestTimeout<T>(
-    request: (signal: AbortSignal) => Promise<T>,
+  protected async sendRequest<T>(
+    { url, payload, isHealthCheck }: RequestInfo,
+    request: (options: { signal: AbortSignal }) => Promise<T>,
   ): Promise<T> {
-    return runWithTimeout(request, {
+    const log = (label: string, details: Record<string, unknown>) => {
+      if (!isHealthCheck) return;
+      if (!parseBooleanEnvFlag(getEnvFlag("AI_CHAT_VERBOSE_CONTEXT"))) return;
+      console.info(label, { service: this.name, url, ...details });
+    };
+
+    log("🩺 Health check request", { payload });
+    const response = await runWithTimeout((signal) => request({ signal }), {
       timeoutMs: resolveServiceTimeout(this.config),
       serviceName: this.name,
     });
-  }
-
-  /**
-   * Service-specific health check
-   * Can be overridden by subclasses for custom health checks
-   */
-  protected async performHealthCheck(): Promise<boolean> {
-    // Default implementation just checks configuration
-    return this.isConfigured();
-  }
-
-  /**
-   * Check if verbose health check logging is enabled.
-   */
-  protected isVerboseHealthCheckLoggingEnabled(): boolean {
-    return parseBooleanEnvFlag(getEnvFlag("AI_CHAT_VERBOSE_CONTEXT"));
-  }
-
-  /**
-   * Log health check request/response details when verbose logging is enabled.
-   */
-  protected logHealthCheckDetails(
-    stage: "request" | "response",
-    details: Record<string, unknown>,
-  ): void {
-    if (!this.isVerboseHealthCheckLoggingEnabled()) {
-      return;
-    }
-
-    const prefix =
-      stage === "request"
-        ? "🩺 Health check request"
-        : "🩺 Health check response";
-    console.info(prefix, {
-      service: this.name,
-      ...details,
-    });
-  }
-
-  /**
-   * Shutdown the service and clean up resources
-   */
-  async shutdown(): Promise<void> {
-    await this.performShutdown();
-    this.initialized = false;
-    this.lastHealthCheck = undefined;
-  }
-
-  /**
-   * Service-specific shutdown logic
-   * Can be overridden by subclasses for custom cleanup
-   */
-  protected async performShutdown(): Promise<void> {
-    // Default implementation - no cleanup needed
-  }
-
-  /**
-   * Reset the service connection
-   */
-  async resetConnection(): Promise<void> {
-    await this.performConnectionReset();
-    this.lastHealthCheck = undefined;
-  }
-
-  /**
-   * Service-specific connection reset logic
-   * Can be overridden by subclasses for custom reset behavior
-   */
-  protected async performConnectionReset(): Promise<void> {
-    // Default implementation - no reset needed
-  }
-
-  /**
-   * Get service configuration (read-only)
-   */
-  getConfig(): Readonly<AIServiceConfig> {
-    return { ...this.config };
-  }
-
-  /**
-   * Check if service is initialized
-   */
-  isInitialized(): boolean {
-    return this.initialized;
-  }
-
-  /**
-   * Get service metadata
-   */
-  getMetadata(): Record<string, unknown> {
-    return {
-      name: this.name,
-      provider: this.config.provider.name,
-      model: this.config.model.id,
-      initialized: this.initialized,
-      lastHealthCheck: this.lastHealthCheck,
-      configured: this.isConfigured(),
-    };
+    log("🩺 Health check response", { response });
+    return response;
   }
 }

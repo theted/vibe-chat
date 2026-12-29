@@ -4,16 +4,15 @@
  * This service handles interactions with the Anthropic API.
  */
 
-import { BaseAIService } from "./base/BaseAIService.js";
 import Anthropic from "@anthropic-ai/sdk";
+import { BaseAIService } from "./base/BaseAIService.js";
+import { DEFAULT_MAX_TOKENS } from "@/config/aiProviders/constants.js";
 import type {
+  AIServiceConfig,
   Message,
   ServiceResponse,
-  AnthropicServiceConfig,
-  ServiceInitOptions,
 } from "@/types/index.js";
 import { ServiceError } from "@/types/services.js";
-import { DEFAULT_MAX_TOKENS } from "@/config/aiProviders/constants.js";
 
 const CONTINUE_PROMPT = "Continue the conversation.";
 
@@ -47,16 +46,25 @@ const toAlternatingTurns = (messages: Message[]): AnthropicMessage[] => {
   return turns;
 };
 
-export class AnthropicService extends BaseAIService {
-  private client: Anthropic | null = null;
+/**
+ * Models with extended thinking enabled return thinking blocks ahead of the
+ * answer, so the first block is not necessarily the reply. Concatenate every
+ * text block instead of assuming content[0].
+ */
+const readText = (content: Anthropic.ContentBlock[]): string =>
+  content
+    .map((block) => (block.type === "text" ? block.text : ""))
+    .join("")
+    .trim();
 
-  constructor(config: AnthropicServiceConfig) {
+export class AnthropicService extends BaseAIService {
+  private client?: Anthropic;
+
+  constructor(config: AIServiceConfig) {
     super(config, "Anthropic");
   }
 
-  protected async performInitialization(
-    _options?: ServiceInitOptions,
-  ): Promise<void> {
+  protected async performInitialization(): Promise<void> {
     this.client = new Anthropic({
       apiKey: process.env[this.config.provider.apiKeyEnvVar],
     });
@@ -64,116 +72,57 @@ export class AnthropicService extends BaseAIService {
 
   protected async performGenerateResponse(
     messages: Message[],
-    _context?: Record<string, unknown>,
   ): Promise<ServiceResponse> {
-    const client = this.requireClient();
-    // The orchestrator always sends one; the API rejects an empty system
-    const systemPrompt = messages.find((msg) => msg.role === "system")?.content;
+    const system = messages.find(({ role }) => role === "system")?.content;
+    const response = await this.createMessage(toAlternatingTurns(messages), {
+      system,
+    });
 
-    const response = await this.withRequestTimeout((signal) =>
-      client.messages.create(
-        {
-          model: this.config.model.id,
-          messages: toAlternatingTurns(messages),
-          max_tokens: this.config.model.maxTokens ?? DEFAULT_MAX_TOKENS,
-          ...this.samplingParams(),
-          ...(systemPrompt ? { system: systemPrompt } : {}),
-        },
-        { signal },
-      ),
-    );
-
-    if (!response?.content || !Array.isArray(response.content)) {
+    if (!Array.isArray(response?.content)) {
       throw new ServiceError(
         "Failed to parse Anthropic response: unexpected response structure",
-        "response_parsing",
         this.name,
       );
     }
-
-    const responseText = this.extractResponseText(response.content);
-    const usage = {
-      promptTokens: response.usage?.input_tokens || 0,
-      completionTokens: response.usage?.output_tokens || 0,
-      totalTokens:
-        (response.usage?.input_tokens || 0) +
-        (response.usage?.output_tokens || 0),
-    };
-
-    return {
-      content: responseText,
-      usage,
-      model: this.config.model.id,
-      finishReason: response.stop_reason || "completed",
-    };
+    return { content: readText(response.content) };
   }
 
-  /**
-   * Claude 5-era models reject temperature/top_p/top_k outright (HTTP 400)
-   * rather than clamping them, so the parameter is only sent when a model
-   * explicitly opts in by declaring one.
-   */
-  private samplingParams(): { temperature?: number } {
-    const { temperature } = this.config.model;
-    return temperature === undefined ? {} : { temperature };
-  }
-
-  /**
-   * Models with extended thinking enabled return thinking blocks ahead of the
-   * answer, so the first block is not necessarily the reply. Concatenate every
-   * text block instead of assuming content[0].
-   */
-  private extractResponseText(content: Anthropic.ContentBlock[]): string {
-    return content
-      .filter(
-        (block): block is Extract<Anthropic.ContentBlock, { type: "text" }> =>
-          block.type === "text",
-      )
-      .map((block) => block.text)
-      .join("")
-      .trim();
-  }
-
-  /**
-   * Bounded like a reply: the server's background revalidation otherwise
-   * had no limit on how long a Claude health check could hang.
-   */
   protected async performHealthCheck(): Promise<boolean> {
-    const client = this.requireClient();
-    const payload = {
-      model: this.config.model.id,
-      messages: [{ role: "user" as const, content: "Hi" }],
-      max_tokens: this.config.model.maxTokens ?? DEFAULT_MAX_TOKENS,
-      ...this.samplingParams(),
-    };
-    const url = "https://api.anthropic.com/v1/messages";
-    this.logHealthCheckDetails("request", { url, payload });
-
-    const response = await this.withRequestTimeout((signal) =>
-      client.messages.create(payload, { signal }),
+    const response = await this.createMessage(
+      [{ role: "user", content: "Hi" }],
+      { isHealthCheck: true },
     );
-    this.logHealthCheckDetails("response", { url, response });
-
     return Array.isArray(response?.content);
   }
 
-  private requireClient(): Anthropic {
-    if (!this.client) {
-      throw new ServiceError(
-        "Anthropic client not initialized",
-        "initialization",
-        this.name,
-      );
+  private createMessage(
+    messages: AnthropicMessage[],
+    {
+      system,
+      isHealthCheck = false,
+    }: { system?: string; isHealthCheck?: boolean },
+  ): Promise<Anthropic.Message> {
+    const { client } = this;
+    if (!client) {
+      throw new ServiceError("Anthropic client not initialized", this.name);
     }
-    return this.client;
-  }
 
-  protected async performShutdown(): Promise<void> {
-    this.client = null;
-  }
+    const { id, maxTokens, temperature } = this.config.model;
+    const payload: Anthropic.MessageCreateParamsNonStreaming = {
+      model: id,
+      messages,
+      max_tokens: maxTokens ?? DEFAULT_MAX_TOKENS,
+      // Claude 5-era models reject temperature/top_p/top_k outright (HTTP
+      // 400) rather than clamping them, so the parameter is only sent when a
+      // model explicitly opts in by declaring one
+      ...(temperature === undefined ? {} : { temperature }),
+      // The API rejects an empty system prompt
+      ...(system ? { system } : {}),
+    };
 
-  protected async performConnectionReset(): Promise<void> {
-    this.client = null;
-    await this.performInitialization();
+    return this.sendRequest(
+      { url: `${client.baseURL}/v1/messages`, payload, isHealthCheck },
+      (options) => client.messages.create(payload, options),
+    );
   }
 }
