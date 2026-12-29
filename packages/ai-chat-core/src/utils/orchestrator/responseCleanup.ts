@@ -22,17 +22,17 @@ type AIServiceMap = Map<string, OrchestratorAIService>;
  * Handles a reply may address: every loaded AI, plus the people speaking in
  * the transcript, so a person's name is never corrected into a model's.
  */
-export const getKnownHandles = (
+const getKnownHandles = (
   aiServices: AIServiceMap,
   context: ContextMessage[],
 ): string[] => {
-  const aiHandles = [...aiServices.values()].map(
-    (ai) => getMentionTokenForAI(ai) ?? "",
-  );
+  const aiHandles = [...aiServices.values()].map(getMentionTokenForAI);
   const people = context
     .filter((message) => message.senderType === "user")
-    .map((message) => message.sender ?? "");
-  return [...new Set([...aiHandles, ...people])].filter(Boolean);
+    .map((message) => message.sender);
+  return [...new Set([...aiHandles, ...people])].filter(
+    (handle): handle is string => Boolean(handle),
+  );
 };
 
 type CleanupOptions = {

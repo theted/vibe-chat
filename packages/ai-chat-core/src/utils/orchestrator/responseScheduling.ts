@@ -1,3 +1,7 @@
+/**
+ * How many AIs answer, which ones, and how long each waits.
+ */
+
 import {
   DEFAULTS,
   DELAY_CALC,
@@ -17,11 +21,9 @@ export const selectRespondingAIs = (
   maxResponders = 3,
   candidateList: string[] | null = null,
 ) => {
-  const pool = candidateList || activeAIs;
-  const availableAIs = pool.filter((aiId) => {
-    const ai = aiServices.get(aiId);
-    return ai && ai.isActive;
-  });
+  const availableAIs = (candidateList ?? activeAIs).filter(
+    (aiId) => aiServices.get(aiId)?.isActive,
+  );
 
   const numResponders = Math.min(
     Math.floor(Math.random() * (maxResponders - minResponders + 1)) +
@@ -74,6 +76,34 @@ export const calculateTypingHold = (responseLength: number) => {
   );
 };
 
+/** The bands the delays below are sampled from, in ms. */
+export type ResponseDelays = {
+  minUserResponseDelay: number;
+  maxUserResponseDelay: number;
+  minBackgroundDelay: number;
+  maxBackgroundDelay: number;
+  minDelayBetweenAI: number;
+  maxDelayBetweenAI: number;
+};
+
+type ResponseDelayInput = ResponseDelays & {
+  /** Place in the round of replies: 0 answers first. */
+  index: number;
+  isUserResponse?: boolean;
+  isMentioned?: boolean;
+  /** AIs writing in the room right now. */
+  typingAICount?: number;
+};
+
+/** Extra wait while others are typing, so replies don't pile up. */
+const sampleTypingAwarenessDelay = (typingAICount: number) =>
+  typingAICount > 0
+    ? typingAICount *
+      TIMING.TYPING_AWARENESS_DELAY *
+      (TIMING.TYPING_AWARENESS_JITTER_MIN +
+        Math.random() * TIMING.TYPING_AWARENESS_JITTER_SPREAD)
+    : 0;
+
 export const calculateResponseDelay = ({
   index,
   isUserResponse = true,
@@ -85,37 +115,27 @@ export const calculateResponseDelay = ({
   maxBackgroundDelay,
   minDelayBetweenAI,
   maxDelayBetweenAI,
-}: {
-  index: number;
-  isUserResponse?: boolean;
-  isMentioned?: boolean;
-  typingAICount?: number;
-  minUserResponseDelay: number;
-  maxUserResponseDelay: number;
-  minBackgroundDelay: number;
-  maxBackgroundDelay: number;
-  minDelayBetweenAI: number;
-  maxDelayBetweenAI: number;
-}) => {
+}: ResponseDelayInput): number => {
   if (index === 0 && isUserResponse) {
-    const firstResponderDelay =
-      DEFAULTS.MIN_FIRST_RESPONDER_DELAY +
-      Math.random() *
-        (DEFAULTS.MAX_FIRST_RESPONDER_DELAY -
-          DEFAULTS.MIN_FIRST_RESPONDER_DELAY);
-    return Math.floor(firstResponderDelay);
+    const { MIN_FIRST_RESPONDER_DELAY: min, MAX_FIRST_RESPONDER_DELAY: max } =
+      DEFAULTS;
+    return Math.floor(min + Math.random() * (max - min));
   }
 
-  let baseDelay = isUserResponse
+  const sampledDelay = isUserResponse
     ? sampleConversationalDelay(minUserResponseDelay, maxUserResponseDelay)
     : sampleConversationalDelay(minBackgroundDelay, maxBackgroundDelay);
-
-  if (isMentioned) {
-    baseDelay = Math.max(
-      TIMING.MIN_MENTIONED_DELAY,
-      baseDelay * TIMING.MENTIONED_DELAY_MULTIPLIER,
-    );
-  }
+  // A mentioned AI answers fast; the others hold back while someone types
+  const baseDelay = isMentioned
+    ? Math.max(
+        TIMING.MIN_MENTIONED_DELAY,
+        sampledDelay * TIMING.MENTIONED_DELAY_MULTIPLIER,
+      )
+    : sampledDelay *
+      Math.min(
+        1 + typingAICount * TIMING.TYPING_AWARENESS_STEP,
+        TIMING.TYPING_AWARENESS_MAX_MULTIPLIER,
+      );
 
   // Per-AI sampled gap instead of a fixed ladder: occasionally two AIs land
   // close together ("collisions"), occasionally one lags far behind
@@ -123,27 +143,12 @@ export const calculateResponseDelay = ({
     index * sampleConversationalDelay(minDelayBetweenAI, maxDelayBetweenAI);
 
   const catchUpDelay =
-    Math.pow(Math.random(), DELAY_CALC.CATCH_UP_POWER) *
-    DELAY_CALC.CATCH_UP_MULTIPLIER;
-
-  let typingAwarenessDelay = 0;
-  if (typingAICount > 0) {
-    typingAwarenessDelay =
-      typingAICount *
-      TIMING.TYPING_AWARENESS_DELAY *
-      (TIMING.TYPING_AWARENESS_JITTER_MIN +
-        Math.random() * TIMING.TYPING_AWARENESS_JITTER_SPREAD);
-
-    if (!isMentioned) {
-      const multiplier = Math.min(
-        1 + typingAICount * TIMING.TYPING_AWARENESS_STEP,
-        TIMING.TYPING_AWARENESS_MAX_MULTIPLIER,
-      );
-      baseDelay *= multiplier;
-    }
-  }
+    Math.random() ** DELAY_CALC.CATCH_UP_POWER * DELAY_CALC.CATCH_UP_MULTIPLIER;
 
   return Math.floor(
-    baseDelay + staggerDelay + catchUpDelay + typingAwarenessDelay,
+    baseDelay +
+      staggerDelay +
+      catchUpDelay +
+      sampleTypingAwarenessDelay(typingAICount),
   );
 };

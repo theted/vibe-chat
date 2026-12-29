@@ -1,10 +1,10 @@
+import { normalizeAliasKey, toMentionHandle } from "@ai-chat/ai-configs";
 import type { IAIService } from "@/types/index.js";
 import type { ContextMessage } from "@/types/orchestrator.js";
 import type {
   ConfiguredTraits,
   ResolvedTraits,
 } from "@/utils/orchestrator/traits.js";
-import { normalizeAlias, toMentionAlias } from "@/utils/stringUtils.js";
 
 export type OrchestratorAIService = {
   id?: string;
@@ -56,11 +56,11 @@ export const findAIByNormalizedAlias = (
   normalizedAlias?: string | null,
 ) => {
   if (!normalizedAlias) return null;
-  const ais = [...aiServices.values()].filter(Boolean);
+  const ais = [...aiServices.values()];
   const matchers: Array<(ai: OrchestratorAIService) => string | undefined> = [
     (ai) => ai.normalizedAlias,
-    (ai) => normalizeAlias(ai.displayName),
-    (ai) => normalizeAlias(ai.config?.modelKey),
+    (ai) => normalizeAliasKey(ai.displayName),
+    (ai) => normalizeAliasKey(ai.config?.modelKey),
   ];
   for (const keyOf of matchers) {
     const match = ais.find((ai) => keyOf(ai) === normalizedAlias);
@@ -75,22 +75,19 @@ export const findAIFromContextMessage = (
 ) => {
   if (!message) return null;
 
-  if (message.aiId && aiServices.has(message.aiId)) {
-    return aiServices.get(message.aiId);
-  }
+  const byId = message.aiId && aiServices.get(message.aiId);
+  if (byId) return byId;
 
   if (message.providerKey && message.modelKey) {
-    const providerKey = normalizeAlias(message.providerKey);
-    const modelKey = normalizeAlias(message.modelKey);
-    for (const ai of aiServices.values()) {
-      if (!ai?.config) continue;
-      if (
-        normalizeAlias(ai.config.providerKey) === providerKey &&
-        normalizeAlias(ai.config.modelKey) === modelKey
-      ) {
-        return ai;
-      }
-    }
+    const providerKey = normalizeAliasKey(message.providerKey);
+    const modelKey = normalizeAliasKey(message.modelKey);
+    const byModel = [...aiServices.values()].find(
+      ({ config }) =>
+        config &&
+        normalizeAliasKey(config.providerKey) === providerKey &&
+        normalizeAliasKey(config.modelKey) === modelKey,
+    );
+    if (byModel) return byModel;
   }
 
   const candidates = [
@@ -99,44 +96,26 @@ export const findAIFromContextMessage = (
     message.modelKey,
     message.displayName,
     message.sender,
-  ].filter(Boolean);
+  ];
 
   for (const candidate of candidates) {
-    const ai = findAIByNormalizedAlias(aiServices, normalizeAlias(candidate));
+    const ai = findAIByNormalizedAlias(
+      aiServices,
+      normalizeAliasKey(candidate),
+    );
     if (ai) return ai;
   }
 
   return null;
 };
 
+/** What to write after the "@" to address the AI. */
 export const getMentionTokenForAI = (ai: OrchestratorAIService | null) => {
   if (!ai) return null;
   if (ai.alias) return ai.alias;
-  if (ai.displayName) return toMentionAlias(ai.displayName);
-  return toMentionAlias(ai.name || ai.id || "");
+  return toMentionHandle(ai.displayName || ai.name || ai.id);
 };
 
-export const getAIDisplayName = (ai: OrchestratorAIService | null) => {
-  if (!ai) return "";
-  const candidates = [
-    ai.displayName,
-    ai.config?.displayName,
-    ai.displayAlias,
-    ai.config?.alias,
-    ai.config?.modelKey,
-  ];
-
-  for (const candidate of candidates) {
-    if (typeof candidate === "string") {
-      const trimmed = candidate.trim();
-      if (trimmed) return trimmed;
-    }
-  }
-
-  if (typeof ai.service?.getModel === "function") {
-    const model = ai.service.getModel();
-    if (model) return model;
-  }
-
-  return ai.name || ai.id || "";
-};
+/** The registry gives every AI a display name; the rest covers bare records. */
+export const getAIDisplayName = (ai: OrchestratorAIService | null): string =>
+  ai?.displayName?.trim() || ai?.name || ai?.id || "";

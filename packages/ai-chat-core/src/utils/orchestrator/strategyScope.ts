@@ -10,7 +10,7 @@ import {
   type OrchestratorAIService,
 } from "@/utils/orchestrator/aiLookup.js";
 
-export type StrategyScope = {
+type StrategyScope = {
   /** 1-1 room: there is no other AI to address. */
   isPrivateChat: boolean;
   /** Private group: only its members may be addressed. */
@@ -29,6 +29,10 @@ const NO_MENTION = {
   targetAI: null,
 } as const;
 
+/**
+ * @returns the strategy without the mentions the room can't support, marked
+ *   with the kind of room it is for
+ */
 export const scopeStrategy = (
   strategy: InteractionStrategyDecision,
   {
@@ -39,43 +43,24 @@ export const scopeStrategy = (
     isWindingDown,
   }: StrategyScope,
 ): InteractionStrategyDecision => {
-  let scoped = strategy;
-
-  // In a 1-1 room there is nobody else to hand off to, so any mention the
-  // strategy picked goes before it reaches the prompt
-  if (isPrivateChat) {
-    scoped = { ...scoped, isPrivateChat: true, ...NO_MENTION };
-  }
-
+  const { targetAI } = strategy;
   // A private group's transcript can name a model that has since been
   // removed (history carries over when the cast changes), so only members
   // are handed the turn
-  if (isPrivateGroup) {
-    const memberTokens = new Set(roomAIs.map(getMentionTokenForAI));
-    const { targetAI } = scoped;
-    const targetsOutsider =
-      typeof targetAI === "string" && !memberTokens.has(targetAI);
-    scoped = {
-      ...scoped,
-      isPrivateGroup: true,
-      ...(targetsOutsider ? NO_MENTION : {}),
-    };
-  }
+  const targetsOutsider =
+    isPrivateGroup &&
+    typeof targetAI === "string" &&
+    !roomAIs.some((ai) => getMentionTokenForAI(ai) === targetAI);
+  // In a 1-1 room there is nobody else to hand off to, and reopening a quiet
+  // room answers no one: the last message there is stale
+  const dropsMention = isPrivateChat || isReopening || targetsOutsider;
 
-  // Reopening replaces the reactive strategies: the last message is stale,
-  // so its sender is neither answered nor mentioned
-  if (isReopening) {
-    scoped = {
-      ...scoped,
-      type: "reopen",
-      shouldMention: false,
-      targetAI: null,
-    };
-  }
-
-  if (isWindingDown) {
-    scoped = { ...scoped, windingDown: true };
-  }
-
-  return scoped;
+  return {
+    ...strategy,
+    ...(dropsMention && NO_MENTION),
+    ...(isPrivateChat && { isPrivateChat }),
+    ...(isPrivateGroup && { isPrivateGroup }),
+    ...(isReopening && { type: "reopen" }),
+    ...(isWindingDown && { windingDown: true }),
+  };
 };

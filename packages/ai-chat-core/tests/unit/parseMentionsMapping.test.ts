@@ -3,9 +3,9 @@ import { AI_MENTION_MAPPINGS, normalizeAliasKey } from "@ai-chat/ai-configs";
 import {
   correctNearMissMentions,
   limitMentionsInResponse,
+  parseMentions,
   stripAIMentions,
 } from "@/utils/orchestrator/mentionUtils.js";
-import { parseMentions } from "@/utils/stringUtils.js";
 
 // Mention targeting happens server-side from message content, so generic
 // aliases must normalize to the same value as the participant alias they

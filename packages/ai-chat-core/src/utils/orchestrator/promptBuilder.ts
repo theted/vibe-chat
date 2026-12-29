@@ -37,6 +37,10 @@ type SystemPromptOptions = {
   chatAssistant?: ChatAssistantPromptInfo;
 };
 
+/**
+ * The system prompt for one AI in one room: who it is, the room's rules, how
+ * to read the transcript, who else is here and what was said earlier.
+ */
 export const createEnhancedSystemPrompt = (
   aiService: OrchestratorAIService,
   context: ContextMessage[],
@@ -45,36 +49,26 @@ export const createEnhancedSystemPrompt = (
   {
     conversationDigest = "",
     digestSpeakers = [],
-    roomAIs,
+    roomAIs = [...aiServices.values()],
     chatAssistant,
   }: SystemPromptOptions = {},
-) => {
-  const selfName = getAIDisplayName(aiService) || aiService.name;
-  const selfHandle = getMentionTokenForAI(aiService);
-  let prompt = `${SYSTEM_PROMPT.ROLE(selfName, selfHandle)} `;
-
-  if (isUserResponse) {
-    prompt += `${SYSTEM_PROMPT.INTRO_USER_RESPONSE} `;
-  } else {
-    prompt += `${SYSTEM_PROMPT.INTRO_BACKGROUND} `;
-  }
-
-  prompt += SYSTEM_PROMPT.GUIDELINES;
-
+): string => {
+  const role = SYSTEM_PROMPT.ROLE(
+    getAIDisplayName(aiService),
+    getMentionTokenForAI(aiService),
+  );
+  const intro = isUserResponse
+    ? SYSTEM_PROMPT.INTRO_USER_RESPONSE
+    : SYSTEM_PROMPT.INTRO_BACKGROUND;
   // Only where @Chat can actually answer, so models don't ask into the void
-  if (chatAssistant?.available) {
-    prompt += `
-${SYSTEM_PROMPT.CHAT_ASSISTANT(
-  chatAssistant.canFileIssues ?? false,
-  chatAssistant.canReadCode ?? false,
-)}`;
-  }
+  const chatAssistantSection = chatAssistant?.available
+    ? `\n${SYSTEM_PROMPT.CHAT_ASSISTANT(
+        chatAssistant.canFileIssues ?? false,
+        chatAssistant.canReadCode,
+      )}`
+    : "";
 
-  prompt += `
-
-${SYSTEM_PROMPT.TRANSCRIPT_FORMAT}`;
-
-  const otherAIs = (roomAIs ?? Array.from(aiServices.values())).filter(
+  const otherAIs = roomAIs.filter(
     (ai) => ai !== aiService && ai.id !== aiService.id,
   );
   // "Active" means posted somewhere the model can see (window or digest),
@@ -83,25 +77,17 @@ ${SYSTEM_PROMPT.TRANSCRIPT_FORMAT}`;
     ...digestSpeakers,
     ...context,
   ]);
-  const roster = buildRosterSection(otherAIs, postedAIIds);
-  if (roster) {
-    prompt += `
 
-${roster}`;
-  }
-
-  // Older messages evicted from the sliding window survive as one-line
-  // excerpts, so long conversations keep a memory beyond the context cap
-  if (conversationDigest) {
-    prompt += `
-
-${SYSTEM_PROMPT.DIGEST_HEADER}
-${conversationDigest}`;
-  }
-
-  prompt += `
-
-${SYSTEM_PROMPT.CLOSING}`;
-
-  return prompt;
+  return [
+    `${role} ${intro} ${SYSTEM_PROMPT.GUIDELINES}${chatAssistantSection}`,
+    SYSTEM_PROMPT.TRANSCRIPT_FORMAT,
+    buildRosterSection(otherAIs, postedAIIds),
+    // Older messages evicted from the sliding window survive as one-line
+    // excerpts, so long conversations keep a memory beyond the context cap
+    conversationDigest &&
+      `${SYSTEM_PROMPT.DIGEST_HEADER}\n${conversationDigest}`,
+    SYSTEM_PROMPT.CLOSING,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 };
