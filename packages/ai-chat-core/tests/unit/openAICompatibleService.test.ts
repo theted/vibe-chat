@@ -195,7 +195,7 @@ describe("health check", () => {
     });
 
     expect(await service.validateConfiguration()).toBe(false);
-    expect(service.getLastValidationError()).toBe(
+    expect(service.getLastValidationError?.()).toBe(
       "Health check failed: API request failed with status 404: Model Not Exist",
     );
   });

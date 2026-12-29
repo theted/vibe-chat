@@ -33,7 +33,9 @@ const makeQueue = (maxConcurrent = 2, canDispatch = () => true) => {
   const queue = new ResponseQueue({
     maxConcurrent,
     canDispatch,
-    onDispatch: (aiId) => dispatched.push(aiId),
+    onDispatch: (aiId) => {
+      dispatched.push(aiId);
+    },
   });
   return { queue, dispatched };
 };

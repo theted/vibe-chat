@@ -63,7 +63,7 @@ const sampleDelays = (
 
 describe("default pacing", () => {
   // Pinned so a later tweak is a deliberate choice, not drift
-  it.each([
+  it.each<[string, number, number]>([
     ["MIN_USER_RESPONSE_DELAY", DEFAULTS.MIN_USER_RESPONSE_DELAY, 3_000],
     ["MAX_USER_RESPONSE_DELAY", DEFAULTS.MAX_USER_RESPONSE_DELAY, 15_000],
     ["MIN_BACKGROUND_DELAY", DEFAULTS.MIN_BACKGROUND_DELAY, 15_000],

@@ -31,7 +31,7 @@ describe("findAIFromContextMessage", () => {
     ]);
 
     const message = {
-      senderType: "ai",
+      senderType: "ai" as const,
       displayName: "Claude 3.5 Haiku",
       providerKey: "ANTHROPIC",
       modelKey: "haiku-3-5",

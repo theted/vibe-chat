@@ -172,7 +172,9 @@ describe("private group conversations", () => {
     await clock.tickAsync(5_000);
 
     expect(
-      repliesIn(GROUP_ROOM).every((event) => memberIds.includes(event.aiId)),
+      repliesIn(GROUP_ROOM).every((event) =>
+        memberIds.includes(String(event.aiId)),
+      ),
     ).toBe(true);
   });
 
