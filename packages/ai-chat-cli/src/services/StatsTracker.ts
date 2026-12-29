@@ -34,12 +34,16 @@ const TOTAL_KEY_BY_ROLE: Record<MessageStats["role"], string> = {
 const connectToRedis: ClientFactory = async () => {
   const { createClient } = await import("redis");
   const { REDIS_URL, REDIS_HOST, REDIS_PORT, REDIS_PASSWORD } = process.env;
+  // By default an unreachable Redis is retried forever, which would keep the
+  // CLI from ever ending
+  const reconnectStrategy = false;
   const client: RedisClientType = REDIS_URL
-    ? createClient({ url: REDIS_URL })
+    ? createClient({ url: REDIS_URL, socket: { reconnectStrategy } })
     : createClient({
         socket: {
           host: REDIS_HOST || "127.0.0.1",
           port: Number(REDIS_PORT || 6379),
+          reconnectStrategy,
         },
         password: REDIS_PASSWORD,
       });
@@ -104,6 +108,16 @@ export class StatsTracker {
       await pipeline.exec();
     } catch (error) {
       console.warn(`Failed to record stats: ${getErrorMessage(error)}`);
+    }
+  }
+
+  /** Sends what is still pending and disconnects, so the process can end. */
+  async close(): Promise<void> {
+    try {
+      const client = await this.clientPromise;
+      await client?.quit();
+    } catch (error) {
+      console.warn(`Failed to close stats: ${getErrorMessage(error)}`);
     }
   }
 

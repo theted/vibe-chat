@@ -185,6 +185,18 @@ describe("a conversation between two models", () => {
     expect(stderr).toBe("");
   });
 
+  it("goes on, and ends, when Redis can't be reached", async () => {
+    const { stderr, exitCode, saved } = await sandbox.run(
+      [...PAIR, "Hi", "1"],
+      {
+        env: { REDIS_URL: "redis://127.0.0.1:1" },
+      },
+    );
+    expect(stderr).toContain("Redis stats tracker disabled");
+    expect(exitCode).toBe(0);
+    expect(saved).toHaveLength(1);
+  });
+
   it("points at the .env file when an API key is missing", async () => {
     const { stdout, stderr, calls } = await sandbox.run([...PAIR, "Hi"], {
       env: { FAKE_AI_MISSING_KEY: "ANTHROPIC_API_KEY" },
