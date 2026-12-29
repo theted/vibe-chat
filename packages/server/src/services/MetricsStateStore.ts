@@ -70,9 +70,7 @@ const toModelStats = ({
 }: ProviderTotals): ProviderModelStats => ({
   ...totals,
   meanResponseTimeMs:
-    totals.requests > 0
-      ? Math.round(totalResponseTimeMs / totals.requests)
-      : 0,
+    totals.requests > 0 ? Math.round(totalResponseTimeMs / totals.requests) : 0,
 });
 
 export class MetricsStateStore {

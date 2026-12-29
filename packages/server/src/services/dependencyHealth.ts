@@ -7,7 +7,7 @@
 import { withTimeout } from "@/utils/promiseUtils.js";
 import type { RedisClient } from "./RedisClient.js";
 
-export const DEPENDENCY_CHECK_TIMEOUT_MS = 2_000;
+const DEPENDENCY_CHECK_TIMEOUT_MS = 2_000;
 // Relative, so a CHROMA_URL with a path prefix keeps it
 const CHROMA_HEARTBEAT_PATH = "api/v2/heartbeat";
 
@@ -37,13 +37,16 @@ const pingOnce = (client: RedisClient): Promise<unknown> => {
   return ping;
 };
 
+const timedOut = (timeoutMs: number) =>
+  new Error(`timed out after ${timeoutMs}ms`);
+
 const runProbe = async (
   probe: () => Promise<void>,
   timeoutMs: number,
 ): Promise<DependencyStatus> => {
   const startedAt = Date.now();
   try {
-    await withTimeout(probe(), timeoutMs, `timed out after ${timeoutMs}ms`);
+    await withTimeout(probe(), timeoutMs, () => timedOut(timeoutMs));
     return { status: "up", latencyMs: Date.now() - startedAt };
   } catch (error) {
     return {
@@ -96,7 +99,7 @@ export const checkChroma = (
       });
     } catch (error) {
       if ((error as Error | undefined)?.name === "TimeoutError") {
-        throw new Error(`timed out after ${timeoutMs}ms`);
+        throw timedOut(timeoutMs);
       }
       throw new Error("unreachable");
     }
