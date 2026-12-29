@@ -8,7 +8,7 @@ import { REJOIN_RETRY_DELAYS_MS } from "@/constants/chat";
 import type { ChatSocket } from "@/services/SocketService";
 import type { SessionStore } from "./useSessionStore";
 
-export interface JoinRoomOptions {
+interface JoinRoomOptions {
   /** Private room being left for this one; its transcript seeds an empty room */
   carryHistoryFrom?: string;
   /** Moving from one room to another: the view is emptied at once */

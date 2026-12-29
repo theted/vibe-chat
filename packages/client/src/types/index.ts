@@ -8,12 +8,7 @@ import type {
   RoomAIStatusPayload,
   WireSenderType,
 } from "@ai-chat/ai-configs";
-
-// Re-export AI participant types from config
-export type {
-  AiParticipant,
-  AiParticipantStatus,
-} from "@/config/aiParticipants";
+import type { AiParticipant } from "@/config/aiParticipants";
 
 // Message types — the client never receives "assistant" messages
 export type SenderType = Exclude<WireSenderType, "assistant">;
@@ -30,6 +25,7 @@ export interface Message extends ChatMessageBase {
 }
 
 // Participant types
+/** A person in a room, as the server lists them. */
 export interface Participant {
   username: string;
   joinedAt?: number;
@@ -142,9 +138,6 @@ export interface DashboardMetrics {
   // servers that predate it
   deployedAt?: number | null;
 }
-
-// Import for AiParticipant type
-import type { AiParticipant } from "@/config/aiParticipants";
 
 // Component prop types - ChatView
 export interface ChatViewProps {
