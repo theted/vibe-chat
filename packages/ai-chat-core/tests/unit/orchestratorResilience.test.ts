@@ -53,7 +53,6 @@ describe("ChatOrchestrator resilience", () => {
       isActive: true,
       service,
     });
-    orchestrator.activeAIs.push(AI_ID);
     return {
       /** Make the next `count` replies wait until released. */
       holdNext: (count = 1) => {

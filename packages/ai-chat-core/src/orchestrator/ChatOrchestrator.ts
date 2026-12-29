@@ -173,7 +173,7 @@ export class ChatOrchestrator extends EventEmitter {
     return this.registry.services;
   }
 
-  /** Live list of active AI ids. */
+  /** Ids of the AIs taking part, in registration order (a fresh copy). */
   get activeAIs(): string[] {
     return this.registry.activeIds;
   }

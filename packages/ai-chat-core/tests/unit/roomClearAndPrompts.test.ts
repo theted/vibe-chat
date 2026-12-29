@@ -118,7 +118,6 @@ describe("ChatOrchestrator room clearing and prompts", () => {
       isActive: true,
       service,
     });
-    orchestrator.activeAIs.push("TEST_AI");
     return {
       setReply: (text: string) => {
         reply = text;

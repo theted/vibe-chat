@@ -11,7 +11,6 @@ const addStubAI = (orchestrator: ChatOrchestrator, aiId: string): void => {
     emoji: "🤖",
     isActive: true,
   } as never);
-  orchestrator.activeAIs.push(aiId);
 };
 
 describe("ChatOrchestrator.removeAI", () => {

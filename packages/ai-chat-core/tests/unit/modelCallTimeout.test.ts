@@ -135,7 +135,6 @@ describe("ResponseGenerator with a hung model call", () => {
       isActive: true,
       service,
     });
-    orchestrator.activeAIs.push(id);
   };
 
   const postedBy = (aiId: string) =>

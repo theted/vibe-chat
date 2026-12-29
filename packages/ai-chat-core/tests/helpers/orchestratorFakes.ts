@@ -59,7 +59,6 @@ export const addFakeAI = (
     isActive: true,
     service,
   });
-  orchestrator.activeAIs.push(id);
 };
 
 /** A message from a person, as the server hands it to the orchestrator. */

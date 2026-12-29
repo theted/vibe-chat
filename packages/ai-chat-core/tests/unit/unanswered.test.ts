@@ -217,7 +217,6 @@ describe("ChatOrchestrator message-unanswered", () => {
       getModel: () => `${id}-model`,
     } as unknown as IAIService;
     orchestrator.aiServices.set(id, { ...ai(id), service });
-    orchestrator.activeAIs.push(id);
   };
 
   const setup = () => {
