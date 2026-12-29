@@ -11,10 +11,10 @@
 
 export const DEFAULT_ROOM_ID = "default";
 
-export const PRIVATE_ROOM_PREFIX = "private:";
+const PRIVATE_ROOM_PREFIX = "private:";
 
 /** AI ids are `${providerKey}_${modelKey}`, so "+" never appears in one. */
-export const PRIVATE_ROOM_AI_SEPARATOR = "+";
+const PRIVATE_ROOM_AI_SEPARATOR = "+";
 
 /**
  * Most AIs a private room holds. Cost doesn't grow with the cast: a group

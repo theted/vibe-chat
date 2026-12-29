@@ -6,15 +6,9 @@ import type { AiDisplayInfoMap } from "./types.js";
  * Shared across packages to ensure consistent labels and emoji.
  * New models are automatically included via DEFAULT_AI_PARTICIPANTS.
  */
-export const AI_DISPLAY_INFO: AiDisplayInfoMap = DEFAULT_AI_PARTICIPANTS.reduce(
-  (acc, participant) => {
-    acc[participant.id] = {
-      displayName: participant.name,
-      alias: participant.alias,
-      emoji: participant.emoji,
-      ...(participant.traits ? { traits: participant.traits } : {}),
-    };
-    return acc;
-  },
-  {} as AiDisplayInfoMap,
+export const AI_DISPLAY_INFO: AiDisplayInfoMap = Object.fromEntries(
+  DEFAULT_AI_PARTICIPANTS.map(({ id, name, alias, emoji, traits }) => [
+    id,
+    { displayName: name, alias, emoji, ...(traits ? { traits } : {}) },
+  ]),
 );

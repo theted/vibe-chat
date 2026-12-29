@@ -169,16 +169,6 @@ export const getParticipantById = (id: string): AiParticipant | undefined =>
   DEFAULT_AI_PARTICIPANTS.find((p) => p.id === id);
 
 /**
- * Get participant by alias
- */
-export const getParticipantByAlias = (
-  alias: string,
-): AiParticipant | undefined =>
-  DEFAULT_AI_PARTICIPANTS.find(
-    (p) => p.alias.toLowerCase() === alias.toLowerCase(),
-  );
-
-/**
  * Get all active participants
  */
 export const getActiveParticipants = (): AiParticipant[] =>

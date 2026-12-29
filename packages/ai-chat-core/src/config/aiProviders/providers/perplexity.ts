@@ -1,7 +1,4 @@
-import {
-  DEFAULT_TEMPERATURE,
-  DEFAULT_MAX_TOKENS,
-} from "@/config/aiProviders/constants.js";
+import { model } from "@/config/aiProviders/model.js";
 import type { AIProvider } from "@/types/index.js";
 
 export const PERPLEXITY: AIProvider = {
@@ -10,34 +7,14 @@ export const PERPLEXITY: AIProvider = {
   // the account is out of credits (401 "You exceeded your current quota").
   // To go back, restore the direct ids and env var from git history.
   models: {
-    SONAR_PRO_SEARCH: {
-      id: "perplexity/sonar-pro-search",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    SONAR_PRO_SEARCH: model("perplexity/sonar-pro-search"),
     // Search models
-    SONAR: {
-      id: "perplexity/sonar",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
-    SONAR_PRO: {
-      id: "perplexity/sonar-pro",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    SONAR: model("perplexity/sonar"),
+    SONAR_PRO: model("perplexity/sonar-pro"),
     // Reasoning models
-    SONAR_REASONING_PRO: {
-      id: "perplexity/sonar-reasoning-pro",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    SONAR_REASONING_PRO: model("perplexity/sonar-reasoning-pro"),
     // Research models
-    SONAR_DEEP_RESEARCH: {
-      id: "perplexity/sonar-deep-research",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    SONAR_DEEP_RESEARCH: model("perplexity/sonar-deep-research"),
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
 };

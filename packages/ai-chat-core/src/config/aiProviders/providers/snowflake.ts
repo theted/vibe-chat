@@ -1,7 +1,4 @@
-import {
-  DEFAULT_TEMPERATURE,
-  DEFAULT_MAX_TOKENS,
-} from "@/config/aiProviders/constants.js";
+import { model } from "@/config/aiProviders/model.js";
 import type { AIProvider } from "@/types/index.js";
 
 // Accessed via OpenRouter API: https://openrouter.ai/api/v1
@@ -9,11 +6,7 @@ import type { AIProvider } from "@/types/index.js";
 export const SNOWFLAKE: AIProvider = {
   name: "Snowflake",
   models: {
-    ARCTIC_INSTRUCT: {
-      id: "snowflake/arctic-instruct",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    ARCTIC_INSTRUCT: model("snowflake/arctic-instruct"),
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
 };

@@ -1,7 +1,4 @@
-import {
-  DEFAULT_TEMPERATURE,
-  DEFAULT_MAX_TOKENS,
-} from "@/config/aiProviders/constants.js";
+import { model } from "@/config/aiProviders/model.js";
 import type { AIProvider } from "@/types/index.js";
 
 // Accessed via OpenRouter API: https://openrouter.ai/api/v1
@@ -9,11 +6,7 @@ import type { AIProvider } from "@/types/index.js";
 export const ARCEE: AIProvider = {
   name: "Arcee AI",
   models: {
-    TRINITY_LARGE_THINKING: {
-      id: "arcee-ai/trinity-large-thinking",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    TRINITY_LARGE_THINKING: model("arcee-ai/trinity-large-thinking"),
   },
   apiKeyEnvVar: "OPENROUTER_API_KEY",
 };

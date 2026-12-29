@@ -17,7 +17,6 @@ export type {
 export {
   DEFAULT_AI_PARTICIPANTS,
   getParticipantById,
-  getParticipantByAlias,
   getActiveParticipants,
 } from "./participants.js";
 
@@ -25,32 +24,23 @@ export {
 export { AI_DISPLAY_INFO } from "./displayInfo.js";
 
 // Lookups
+export { AI_MENTION_MAPPINGS } from "./mentionMappings.js";
 export {
   AI_EMOJI_LOOKUP,
-  AI_MENTION_MAPPINGS,
   resolveEmoji,
   resolveMentionTarget,
-  isKnownMentionAlias,
 } from "./lookups.js";
 
 // Mention handles and "did you mean" suggestions
 export {
-  MENTION_SUGGESTION_LONG_KEY_LENGTH,
-  MENTION_SUGGESTION_MIN_KEY_LENGTH,
   findMentionSuggestions,
-  getEditDistance,
   suggestMentionHandle,
   toMentionHandle,
 } from "./mentionHandles.js";
 export type { MentionSuggestion } from "./mentionHandles.js";
 
 // What counts as an @mention token (shared by server, core and client)
-export {
-  createMentionTokenRegex,
-  findMentionTokens,
-  replaceMentions,
-} from "./mentionTokens.js";
-export type { MentionToken } from "./mentionTokens.js";
+export { findMentionTokens, replaceMentions } from "./mentionTokens.js";
 
 // Alias utilities
 export { normalizeAliasKey } from "./aliasUtils.js";
@@ -59,8 +49,6 @@ export { normalizeAliasKey } from "./aliasUtils.js";
 export {
   DEFAULT_ROOM_ID,
   MAX_PRIVATE_ROOM_AIS,
-  PRIVATE_ROOM_AI_SEPARATOR,
-  PRIVATE_ROOM_PREFIX,
   isPrivateRoomId,
   buildPrivateRoomId,
   getPrivateRoomAiIds,

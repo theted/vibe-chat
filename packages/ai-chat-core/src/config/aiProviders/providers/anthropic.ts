@@ -1,82 +1,34 @@
-import {
-  DEFAULT_TEMPERATURE,
-  DEFAULT_MAX_TOKENS,
-} from "@/config/aiProviders/constants.js";
+import { model } from "@/config/aiProviders/model.js";
 import type { AIProvider } from "@/types/index.js";
 
 export const ANTHROPIC: AIProvider = {
   name: "Anthropic",
   models: {
     // Fable 5.2 added 2026-11-23: GA, cheaper than 5.1 ($8/$40 vs $10/$50). Always-on thinking, no temperature.
-    CLAUDE_FABLE_5_2: {
-      id: "claude-fable-5-2",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
+    CLAUDE_FABLE_5_2: model("claude-fable-5-2", { temperature: null }),
     // Thinking is always on and temperature is rejected, so none is declared.
     // Not the provider default (see defaults.ts): 2.5x Opus 5.6 pricing.
-    CLAUDE_FABLE_5_1: {
-      id: "claude-fable-5-1",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
+    CLAUDE_FABLE_5_1: model("claude-fable-5-1", { temperature: null }),
     // Opus 5.6 and Sonnet 5.6: adaptive thinking is always on, so no temperature.
-    CLAUDE_OPUS_5_6: {
-      id: "claude-opus-5-6",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
-    CLAUDE_SONNET_5_6: {
-      id: "claude-sonnet-5-6",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
+    CLAUDE_OPUS_5_6: model("claude-opus-5-6", { temperature: null }),
+    CLAUDE_SONNET_5_6: model("claude-sonnet-5-6", { temperature: null }),
     // Thinking is adaptive and always on here too, so no temperature.
-    CLAUDE_OPUS_5_5: {
-      id: "claude-opus-5-5",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
+    CLAUDE_OPUS_5_5: model("claude-opus-5-5", { temperature: null }),
     // Rejects non-default sampling values (HTTP 400), so no temperature.
-    CLAUDE_SONNET_5_5: {
-      id: "claude-sonnet-5-5",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
+    CLAUDE_SONNET_5_5: model("claude-sonnet-5-5", { temperature: null }),
     // Same sampling rule as Sonnet 5.5: non-default values are a 400, so no temperature.
-    CLAUDE_HAIKU_5_5: {
-      id: "claude-haiku-5-5",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
-    CLAUDE_OPUS_5: {
-      id: "claude-opus-5",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
-    CLAUDE_SONNET_5: {
-      id: "claude-sonnet-5",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
+    CLAUDE_HAIKU_5_5: model("claude-haiku-5-5", { temperature: null }),
+    CLAUDE_OPUS_5: model("claude-opus-5", { temperature: null }),
+    CLAUDE_SONNET_5: model("claude-sonnet-5", { temperature: null }),
     // Opus 4.7 and later reject non-default sampling values (HTTP 400), so no temperature.
-    CLAUDE_OPUS_4_8: {
-      id: "claude-opus-4-8",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
-    CLAUDE_OPUS_4_7: {
-      id: "claude-opus-4-7",
-      maxTokens: DEFAULT_MAX_TOKENS,
-    },
-    CLAUDE_OPUS_4_6: {
-      id: "claude-opus-4-6",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
-    CLAUDE_SONNET_4_6: {
-      id: "claude-sonnet-4-6",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
-    CLAUDE_HAIKU_4_5: {
-      id: "claude-haiku-4-5-20251001",
-      maxTokens: DEFAULT_MAX_TOKENS,
-      temperature: DEFAULT_TEMPERATURE,
-    },
+    CLAUDE_OPUS_4_8: model("claude-opus-4-8", { temperature: null }),
+    CLAUDE_OPUS_4_7: model("claude-opus-4-7", { temperature: null }),
+    CLAUDE_OPUS_4_6: model("claude-opus-4-6"),
+    CLAUDE_SONNET_4_6: model("claude-sonnet-4-6"),
+    CLAUDE_HAIKU_4_5: model("claude-haiku-4-5-20251001"),
     // claude-opus-4-1-20250805 retired 2026-08-05 (API returns errors) — removed 2026-10-07.
     // claude-sonnet-4-5-20250929 retired 2026-11-30 (Anthropic model deprecations page) — removed
-    //   2026-12-18. Its alias resolves to Sonnet 5.5 (lookups.ts).
+    //   2026-12-18. Its alias resolves to Sonnet 5.5 (mentionMappings.ts).
     // claude-3-7-sonnet and claude-3-5-haiku retired Feb 19, 2026 (API returns 404) — removed
     // claude-sonnet-4 and claude-opus-4 retire 2026-06-15; claude-opus-4-5 inactive — removed 2026-06-10
     // claude-fable-5 / claude-mythos-5 suspended 2026-06-12 by US export-control directive — removed.

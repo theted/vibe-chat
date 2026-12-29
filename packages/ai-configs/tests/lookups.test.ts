@@ -2,16 +2,18 @@ import { describe, it, expect } from "bun:test";
 
 import { normalizeAliasKey } from "../src/aliasUtils.js";
 import {
-  AI_MENTION_MAPPINGS,
   isKnownMentionAlias,
   normalizeMappingKey,
   resolveEmoji,
   resolveMentionTarget,
 } from "../src/lookups.js";
-import {
-  DEFAULT_AI_PARTICIPANTS,
-  getParticipantByAlias,
-} from "../src/participants.js";
+import { AI_MENTION_MAPPINGS } from "../src/mentionMappings.js";
+import { DEFAULT_AI_PARTICIPANTS } from "../src/participants.js";
+
+const getParticipantByAlias = (alias: string) =>
+  DEFAULT_AI_PARTICIPANTS.find(
+    (p) => p.alias.toLowerCase() === alias.toLowerCase(),
+  );
 
 describe("lookups", () => {
   it("normalizes aliases with lowercase, trim, and hyphens", () => {
