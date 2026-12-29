@@ -7,15 +7,15 @@
 import type Anthropic from "@anthropic-ai/sdk";
 
 import type { CodeSnippet } from "../codeSearch.js";
-import type { CreatedIssue, PostedComment } from "../github/githubIssues.js";
-import { AGENT_TOOLS, AGENT_TOOLS_WITH_ISSUES } from "../tools/definitions.js";
-import { executeTool, type ToolContext } from "../tools/executeTool.js";
+import {
+  createToolset,
+  type Toolset,
+  type ToolSources,
+} from "../tools/toolset.js";
 import {
   buildQuestionMessage,
-  CHAT_AGENT_SYSTEM_PROMPT,
-  CODE_READING_GUIDANCE,
-  type HistoryLine,
-  ISSUE_FILING_GUIDANCE,
+  buildSystemPrompt,
+  type ChatAgentRequest,
 } from "./prompts.js";
 
 export const DEFAULT_AGENT_MODEL = "claude-opus-5-5";
@@ -37,27 +37,18 @@ const REFUSAL_ANSWER =
 type BetaMessage = Anthropic.Beta.BetaMessage;
 type BetaMessageParam = Anthropic.Beta.BetaMessageParam;
 type BetaToolUseBlock = Anthropic.Beta.BetaToolUseBlock;
-type BetaToolResultBlockParam = Anthropic.Beta.BetaToolResultBlockParam;
 
-export type ChatAgentRequest = {
-  question: string;
-  askedBy?: string;
-  history: HistoryLine[];
-};
-
-export type ChatAgentDeps = {
+type ChatAgentDeps = {
   client: Anthropic;
   model: string;
-  tools: ToolContext;
+  tools: ToolSources;
 };
 
-export type ChatAgentResult = {
+type ChatAgentResult = {
   answer: string;
   /** Every code chunk search_codebase returned during the run */
   snippets: CodeSnippet[];
   toolCalls: string[];
-  issuesFiled: CreatedIssue[];
-  issueComments: PostedComment[];
 };
 
 const extractText = (message: BetaMessage): string =>
@@ -84,6 +75,35 @@ const logRound = (round: number, response: BetaMessage): void => {
   );
 };
 
+/**
+ * Runs one round's tool calls. Parallel calls run concurrently, and all their
+ * results go back in ONE user message - splitting them teaches the model to
+ * stop parallelising.
+ */
+const runToolCalls = async (
+  toolUses: BetaToolUseBlock[],
+  toolset: Toolset,
+): Promise<{ message: BetaMessageParam; snippets: CodeSnippet[] }> => {
+  const outcomes = await Promise.all(
+    toolUses.map(async ({ id, name, input }) => ({
+      id,
+      ...(await toolset.run(name, input)),
+    })),
+  );
+  return {
+    message: {
+      role: "user",
+      content: outcomes.map(({ id, content, isError }) => ({
+        type: "tool_result",
+        tool_use_id: id,
+        content,
+        is_error: isError,
+      })),
+    },
+    snippets: outcomes.flatMap(({ snippets = [] }) => snippets),
+  };
+};
+
 export const runChatAgent = async (
   request: ChatAgentRequest,
   { client, model, tools }: ChatAgentDeps,
@@ -93,21 +113,15 @@ export const runChatAgent = async (
   ];
   const snippets: CodeSnippet[] = [];
   const toolCalls: string[] = [];
-  const issuesFiled = tools.issues?.filed ?? [];
-  const issueComments = tools.issues?.commented ?? [];
-  // Fixed sections in a fixed order, so each combination keeps its own
-  // stable prompt-cache prefix
-  const canUseIssues = Boolean(tools.issues);
-  const codeTools = tools.codeAgent?.tools ?? [];
-  const system =
-    CHAT_AGENT_SYSTEM_PROMPT +
-    (canUseIssues ? ISSUE_FILING_GUIDANCE : "") +
-    (codeTools.length ? CODE_READING_GUIDANCE : "");
-  const agentTools = [
-    ...(canUseIssues ? AGENT_TOOLS_WITH_ISSUES : AGENT_TOOLS),
-    ...codeTools,
-  ];
-  const maxToolRounds = codeTools.length
+  const finish = (answer: string) => ({ answer, snippets, toolCalls });
+
+  const canReadCode = Boolean(tools.codeTools?.length);
+  const system = buildSystemPrompt({
+    canUseIssues: Boolean(tools.issues),
+    canReadCode,
+  });
+  const toolset = createToolset(tools);
+  const maxToolRounds = canReadCode
     ? AGENT_MAX_TOOL_ROUNDS_WITH_CODE
     : AGENT_MAX_TOOL_ROUNDS;
 
@@ -117,7 +131,7 @@ export const runChatAgent = async (
       model,
       max_tokens: AGENT_MAX_TOKENS,
       system,
-      tools: agentTools,
+      tools: toolset.definitions,
       // "none" keeps the tool list (and so the cache prefix) intact while
       // forbidding further calls
       tool_choice: isLastRound ? { type: "none" } : { type: "auto" },
@@ -135,50 +149,24 @@ export const runChatAgent = async (
     // markers - never just the text. The history must stay append-only.
     messages.push({ role: "assistant", content: response.content });
 
-    if (response.stop_reason === "refusal") {
-      return {
-        answer: REFUSAL_ANSWER,
-        snippets,
-        toolCalls,
-        issuesFiled,
-        issueComments,
-      };
-    }
+    if (response.stop_reason === "refusal") return finish(REFUSAL_ANSWER);
 
     // A long-running server tool (web_search) paused; resending resumes it
     if (response.stop_reason === "pause_turn") continue;
 
     const toolUses = response.content.filter(
-      (block): block is BetaToolUseBlock => block.type === "tool_use",
+      (block) => block.type === "tool_use",
     );
     if (response.stop_reason !== "tool_use" || toolUses.length === 0) {
-      return {
-        answer: extractText(response),
-        snippets,
-        toolCalls,
-        issuesFiled,
-        issueComments,
-      };
+      return finish(extractText(response));
     }
 
-    // Parallel calls run concurrently, and all their results go back in ONE
-    // user message - splitting them teaches the model to stop parallelising
-    const outcomes = await Promise.all(
-      toolUses.map((block) => executeTool(block.name, block.input, tools)),
-    );
-    const results: BetaToolResultBlockParam[] = toolUses.map(
-      (block, index) => ({
-        type: "tool_result",
-        tool_use_id: block.id,
-        content: outcomes[index].content,
-        is_error: outcomes[index].isError,
-      }),
-    );
-    outcomes.forEach((outcome) => snippets.push(...outcome.snippets));
-    toolCalls.push(...toolUses.map((block) => block.name));
-    messages.push({ role: "user", content: results });
+    const results = await runToolCalls(toolUses, toolset);
+    messages.push(results.message);
+    snippets.push(...results.snippets);
+    toolCalls.push(...toolUses.map(({ name }) => name));
   }
 
   // Only reachable if the forced last round itself paused
-  return { answer: "", snippets, toolCalls, issuesFiled, issueComments };
+  return finish("");
 };

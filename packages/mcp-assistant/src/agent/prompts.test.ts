@@ -6,20 +6,22 @@ const NOW = Date.UTC(2026, 10, 27, 20, 15);
 
 describe("buildQuestionMessage", () => {
   it("states the current time and each recent message's send time", () => {
-    const message = buildQuestionMessage({
-      question: "When did Ada ask?",
-      askedBy: "Claude",
-      now: NOW,
-      history: [
-        {
-          sender: "Ada",
-          senderType: "user",
-          content: "How do rooms work?",
-          timestamp: Date.UTC(2026, 10, 27, 9, 2),
-        },
-        { sender: "GPT", senderType: "ai", content: "No time on this one." },
-      ],
-    });
+    const message = buildQuestionMessage(
+      {
+        question: "When did Ada ask?",
+        askedBy: "Claude",
+        history: [
+          {
+            sender: "Ada",
+            senderType: "user",
+            content: "How do rooms work?",
+            timestamp: Date.UTC(2026, 10, 27, 9, 2),
+          },
+          { sender: "GPT", senderType: "ai", content: "No time on this one." },
+        ],
+      },
+      NOW,
+    );
 
     expect(message).toStartWith(
       "<current_time>2026-11-27 20:15 UTC</current_time>",

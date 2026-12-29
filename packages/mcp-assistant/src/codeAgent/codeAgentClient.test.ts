@@ -46,39 +46,40 @@ afterAll(() => httpServer.close());
 
 describe("CodeAgentClient", () => {
   it("lists the server's tools as Anthropic tools, sorted by name", async () => {
-    const toolset = await new CodeAgentClient(url).getToolset();
-    expect(toolset?.tools.map(({ name }) => name)).toEqual([
+    const tools = await new CodeAgentClient(url).getTools();
+    const definitions = tools.map(({ definition }) => definition);
+    expect(definitions.map(({ name }) => name)).toEqual([
       "git_log",
       "read_file",
     ]);
-    const readFile = toolset?.tools.find(({ name }) => name === "read_file");
-    expect(readFile?.input_schema).toMatchObject({
+    const [, readFile] = definitions;
+    expect(readFile.input_schema).toMatchObject({
       type: "object",
       properties: { path: { type: "string" } },
       required: ["path"],
     });
-    expect(readFile?.input_schema).not.toHaveProperty("$schema");
+    expect(readFile.input_schema).not.toHaveProperty("$schema");
   });
 
   it("calls tools and passes isError through", async () => {
-    const toolset = await new CodeAgentClient(url).getToolset();
-    expect(await toolset!.call("read_file", { path: "README.md" })).toEqual({
+    const [gitLog, readFile] = await new CodeAgentClient(url).getTools();
+    expect(await readFile.run({ path: "README.md" })).toEqual({
       content: "contents of README.md",
       isError: false,
     });
-    expect(await toolset!.call("git_log", {})).toEqual({
+    expect(await gitLog.run({})).toEqual({
       content: "no history",
       isError: true,
     });
   });
 
-  it("returns null when the server is down and backs off before retrying", async () => {
+  it("offers no tools when the server is down and backs off before retrying", async () => {
     const warn = spyOn(console, "warn").mockImplementation(() => {});
     let now = 0;
     const client = new CodeAgentClient("http://127.0.0.1:1/mcp", () => now);
-    expect(await client.getToolset()).toBeNull();
+    expect(await client.getTools()).toEqual([]);
     now = 1_000;
-    expect(await client.getToolset()).toBeNull();
+    expect(await client.getTools()).toEqual([]);
     expect(warn.mock.calls.length).toBe(1);
     warn.mockRestore();
   });

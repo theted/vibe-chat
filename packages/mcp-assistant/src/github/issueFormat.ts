@@ -80,15 +80,13 @@ const speakerLabel = ({ sender, senderType }: TranscriptLine): string =>
   `${sender} (${kindLabel(senderType)})`;
 
 /** The messages that go into the issue: the latest non-empty ones. */
-export const selectTranscript = (
-  transcript: TranscriptLine[],
-): TranscriptLine[] =>
+const selectTranscript = (transcript: TranscriptLine[]): TranscriptLine[] =>
   transcript
     .filter(({ content }) => content.trim())
     .slice(-ISSUE_TRANSCRIPT_MESSAGES);
 
 /** Messages as one quoted, mention-free block, a blank quote line apart. */
-export const formatTranscript = (transcript: TranscriptLine[]): string[] =>
+const formatTranscript = (transcript: TranscriptLine[]): string[] =>
   transcript
     .map(
       (line) =>
