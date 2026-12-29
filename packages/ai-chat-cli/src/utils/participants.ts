@@ -26,9 +26,15 @@ const findProvider = (name: string) => {
 const findProviderOfModel = (modelKey: string) =>
   PROVIDERS.find(([, { models }]) => models[modelKey]);
 
-/** Whether an argument names a participant rather than starting the topic. */
+/** One word, a colon, one word: `provider:MODEL`, even a misspelled one. */
+const PROVIDER_AND_MODEL_REGEX = /^[\w.-]+:[\w.-]+$/;
+
+/**
+ * Whether an argument names a participant rather than starting the topic. A
+ * topic may hold a colon too ("Discuss: tabs or spaces").
+ */
 export const isParticipant = (arg: string): boolean =>
-  arg.includes(":") ||
+  PROVIDER_AND_MODEL_REGEX.test(arg) ||
   Boolean(findProviderOfModel(arg.toUpperCase()) ?? findProvider(arg));
 
 /** Reads `provider`, `provider:MODEL` or a bare model key. */

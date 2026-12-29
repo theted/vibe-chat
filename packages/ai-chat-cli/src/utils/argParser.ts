@@ -17,7 +17,10 @@ import type {
   ParticipantConfig,
   StartArgs,
 } from "@/types/cli.js";
+import { getErrorMessage } from "./errors.js";
 import { isParticipant, parseParticipant } from "./participants.js";
+
+const HELP_FLAGS = ["--help", "-h"];
 
 const DEFAULT_PARTICIPANTS: ParticipantConfig[] = [
   { provider: "openai", model: null },
@@ -98,17 +101,33 @@ const parseFlags = (args: string[]): StartArgs => {
   let maxTurns = DEFAULT_MAX_TURNS;
   let singlePromptMode = false;
 
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    const hasValue = i + 1 < args.length;
-    if (arg === "--participant" && hasValue) {
-      participants.push(parseParticipant(args[++i]));
-    } else if (arg === "--topic" && hasValue) {
-      topic = args[++i];
-    } else if (arg === "--maxTurns" && hasValue) {
-      maxTurns = parseMaxTurnsFlag(args[++i]);
-    } else if (arg === "--singlePromptMode") {
-      singlePromptMode = true;
+  const remaining = [...args];
+  const takeValue = (flag: string): string => {
+    const value = remaining.shift();
+    if (value === undefined || value.startsWith("--")) {
+      throw new Error(`${flag} needs a value.`);
+    }
+    return value;
+  };
+
+  while (remaining.length > 0) {
+    const flag = remaining.shift();
+    switch (flag) {
+      case "--participant":
+        participants.push(parseParticipant(takeValue(flag)));
+        break;
+      case "--topic":
+        topic = takeValue(flag);
+        break;
+      case "--maxTurns":
+        maxTurns = parseMaxTurnsFlag(takeValue(flag));
+        break;
+      case "--singlePromptMode":
+        singlePromptMode = true;
+        break;
+      default:
+        // Ignoring it would start a paid conversation nobody asked for
+        throw new Error(`Unexpected argument "${flag}".`);
     }
   }
 
@@ -141,19 +160,24 @@ const parseContinueArgs = (args: string[]): ContinueArgs | null => {
 
 /**
  * Parses the command line.
- * @returns what to run, or null when it only had to print usage
+ * @returns what to run, or null when it only had to print usage or a mistake
  */
 export const parseArgs = (
   args: string[] = process.argv.slice(2),
 ): ParsedArgs | null => {
-  if (args.length === 0) {
+  if (args.length === 0 || args.some((arg) => HELP_FLAGS.includes(arg))) {
     displayUsage();
     return null;
   }
   if (args[0].toLowerCase() === "continue") {
     return parseContinueArgs(args.slice(1));
   }
-  return args[0].startsWith("--")
-    ? parseFlags(args)
-    : parsePositionalArgs(args);
+  if (!args[0].startsWith("--")) return parsePositionalArgs(args);
+
+  try {
+    return parseFlags(args);
+  } catch (error) {
+    console.error(`${getErrorMessage(error)} Run with --help for usage.`);
+    return null;
+  }
 };

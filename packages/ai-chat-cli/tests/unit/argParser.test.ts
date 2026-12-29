@@ -222,9 +222,59 @@ describe("parseArgs", () => {
     expect(parseArgs(args)).toMatchObject(expected);
   });
 
-  it("prints usage without arguments", () => {
+  it.each([
+    [["openai", "anthropic", "Discuss: tabs or spaces?"]],
+    [["openai", "anthropic", "Discuss:", "tabs", "or", "spaces?"]],
+  ])("keeps a colon in the topic of %p", (args) => {
+    expect(parseArgs(args)).toMatchObject({
+      participants: [
+        { provider: "openai", model: null },
+        { provider: "anthropic", model: null },
+      ],
+      topic: "Discuss: tabs or spaces?",
+    });
+  });
+
+  it("takes a link for a topic", () => {
+    expect(parseArgs(["openai", "https://example.com/"])).toMatchObject({
+      topic: "https://example.com/",
+    });
+  });
+
+  it("still takes an unknown provider:MODEL for a participant", () => {
+    expect(parseArgs(["opnai:GPT4O", "anthropic", "Hello"])).toMatchObject({
+      participants: [
+        { provider: "opnai", model: "GPT4O" },
+        { provider: "anthropic", model: null },
+      ],
+    });
+  });
+
+  it.each([
+    [["--topic", "--maxTurns", "4"], "--topic needs a value."],
+    [["--participant"], "--participant needs a value."],
+    [["--topic", "tabs", "or", "spaces"], 'Unexpected argument "or".'],
+    [["--turns", "4"], 'Unexpected argument "--turns".'],
+  ])("refuses %p", (args, message) => {
+    const logError = spyOn(console, "error").mockImplementation(
+      () => undefined,
+    );
+    expect(parseArgs(args)).toBeNull();
+    expect(logError).toHaveBeenCalledWith(
+      `${message} Run with --help for usage.`,
+    );
+    logError.mockRestore();
+  });
+
+  it.each([
+    [[]],
+    [["--help"]],
+    [["-h"]],
+    [["openai", "--help"]],
+    [["continue", "--help"]],
+  ])("prints usage for %p", (args: string[]) => {
     const log = spyOn(console, "log").mockImplementation(() => undefined);
-    expect(parseArgs([])).toBeNull();
+    expect(parseArgs(args)).toBeNull();
     const printed = log.mock.calls.flat().join("\n");
     log.mockRestore();
     expect(printed).toContain("Command formats:");
