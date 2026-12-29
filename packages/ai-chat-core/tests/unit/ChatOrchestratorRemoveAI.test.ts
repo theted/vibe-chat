@@ -1,24 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { ChatOrchestrator } from "@ai-chat/core";
-
-const addStubAI = (orchestrator: ChatOrchestrator, aiId: string): void => {
-  orchestrator.aiServices.set(aiId, {
-    id: aiId,
-    name: aiId,
-    displayName: aiId,
-    alias: aiId.toLowerCase(),
-    normalizedAlias: aiId.toLowerCase(),
-    emoji: "🤖",
-    isActive: true,
-  } as never);
-};
+import { ChatOrchestrator } from "@/orchestrator/ChatOrchestrator.js";
+import { addFakeAI } from "../helpers/orchestratorFakes.js";
 
 describe("ChatOrchestrator.removeAI", () => {
   it("removes the service and its active entry", () => {
     const orchestrator = new ChatOrchestrator();
     orchestrator.cleanup();
-    addStubAI(orchestrator, "TEST_MODEL_A");
-    addStubAI(orchestrator, "TEST_MODEL_B");
+    addFakeAI(orchestrator, "TEST_MODEL_A");
+    addFakeAI(orchestrator, "TEST_MODEL_B");
 
     expect(orchestrator.removeAI("TEST_MODEL_A")).toBe(true);
     expect(orchestrator.aiServices.has("TEST_MODEL_A")).toBe(false);
@@ -28,7 +17,7 @@ describe("ChatOrchestrator.removeAI", () => {
   it("returns false for unknown ids without touching state", () => {
     const orchestrator = new ChatOrchestrator();
     orchestrator.cleanup();
-    addStubAI(orchestrator, "TEST_MODEL_A");
+    addFakeAI(orchestrator, "TEST_MODEL_A");
 
     expect(orchestrator.removeAI("NOPE")).toBe(false);
     expect(orchestrator.aiServices.has("TEST_MODEL_A")).toBe(true);

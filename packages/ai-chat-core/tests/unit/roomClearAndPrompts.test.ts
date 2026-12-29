@@ -8,25 +8,18 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { ChatOrchestrator } from "@/orchestrator/ChatOrchestrator.js";
 import { ContextManager } from "@/orchestrator/ContextManager.js";
 import { PromptLog, type PromptRecord } from "@/orchestrator/PromptLog.js";
-import type { IAIService } from "@/types/index.js";
-import type { ContextMessage } from "@/types/orchestrator.js";
+import {
+  addFakeAI,
+  fromPersonUnanswered,
+  wait,
+} from "../helpers/orchestratorFakes.js";
 
 const MAIN_ROOM = "default";
 const PRIVATE_ROOM = "private:ada:TEST_AI";
 // The broker hands queued messages on after a short processing delay
 const BROKER_SETTLE_MS = 50;
 
-const settle = () =>
-  new Promise((resolve) => setTimeout(resolve, BROKER_SETTLE_MS));
-
-const userMessage = (content: string, roomId = MAIN_ROOM): ContextMessage => ({
-  sender: "Ada",
-  senderType: "user",
-  content,
-  roomId,
-  // Keeps handleMessage from scheduling replies; tests generate them directly
-  suppressAIResponses: true,
-});
+const settle = () => wait(BROKER_SETTLE_MS);
 
 const promptRecord = (
   roomId: string,
@@ -44,8 +37,8 @@ const promptRecord = (
 describe("ContextManager.clearRoom", () => {
   it("forgets one room's messages and leaves the others", () => {
     const manager = new ContextManager();
-    manager.addMessage(userMessage("main hello"));
-    manager.addMessage(userMessage("private hello", PRIVATE_ROOM));
+    manager.addMessage(fromPersonUnanswered("main hello"));
+    manager.addMessage(fromPersonUnanswered("private hello", PRIVATE_ROOM));
 
     const before = Date.now();
     manager.clearRoom(MAIN_ROOM);
@@ -102,21 +95,11 @@ describe("ChatOrchestrator room clearing and prompts", () => {
     orchestrator.stopBackgroundConversation();
     let reply = "Hello Ada.";
     let gate: Promise<void> | null = null;
-    const service = {
-      generateResponse: async () => {
+    addFakeAI(orchestrator, "TEST_AI", {
+      reply: async () => {
         if (gate) await gate;
         return reply;
       },
-      getModel: () => "test-model-1",
-    } as unknown as IAIService;
-    orchestrator.aiServices.set("TEST_AI", {
-      id: "TEST_AI",
-      name: "Test AI",
-      displayName: "Test AI",
-      alias: "test-ai",
-      normalizedAlias: "testai",
-      isActive: true,
-      service,
     });
     return {
       setReply: (text: string) => {
@@ -137,7 +120,7 @@ describe("ChatOrchestrator room clearing and prompts", () => {
 
   it("finds the prompt behind the newest AI reply, skipping @Chat", async () => {
     setup();
-    await orchestrator.handleMessage(userMessage("What's new?"));
+    await orchestrator.handleMessage(fromPersonUnanswered("What's new?"));
     await orchestrator.generateAIResponse("TEST_AI", MAIN_ROOM);
     await settle();
     // @Chat's answers come from the agent, so they have no prompt on record
@@ -153,8 +136,8 @@ describe("ChatOrchestrator room clearing and prompts", () => {
 
     expect(record).toMatchObject({
       aiId: "TEST_AI",
-      aiName: "Test AI",
-      modelId: "test-model-1",
+      aiName: "TEST_AI",
+      modelId: "TEST_AI-model",
       reply: "Hello Ada.",
     });
     expect(record?.messages[0].role).toBe("system");
@@ -170,7 +153,7 @@ describe("ChatOrchestrator room clearing and prompts", () => {
 
   it("forgets a cleared room's conversation and prompts", async () => {
     setup();
-    await orchestrator.handleMessage(userMessage("What's new?"));
+    await orchestrator.handleMessage(fromPersonUnanswered("What's new?"));
     await orchestrator.generateAIResponse("TEST_AI", MAIN_ROOM);
     await settle();
     orchestrator.lastAIMessageTime = Date.now();
@@ -186,7 +169,7 @@ describe("ChatOrchestrator room clearing and prompts", () => {
   it("drops a reply that was being written when the room was cleared", async () => {
     const { holdReplies, setReply } = setup();
     await orchestrator.handleMessage(
-      userMessage("Tell me about the old topic"),
+      fromPersonUnanswered("Tell me about the old topic"),
     );
     setReply("About the old topic...");
     const releaseReply = holdReplies();

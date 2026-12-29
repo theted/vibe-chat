@@ -18,12 +18,12 @@
  *
  * Adding new timing tests:
  * 1. The fake clock is installed in beforeEach (before orchestrator creation)
- * 2. Use createTestOrchestrator() with desired config overrides
- * 3. Attach an event collector via createEventCollector()
- * 4. Simulate user messages with simulateUserMessage()
- * 5. Advance time with tickUntil() / tickUntilSleep() / clock.tickAsync()
- * 6. Assert on collected events and orchestrator.getRoomAIStatus(roomId)
- * 7. The clock is uninstalled in afterEach (after orchestrator.cleanup())
+ * 2. Use createTestOrchestrator() with desired config overrides; it also
+ *    returns the orchestrator's collected events
+ * 3. Simulate user messages with simulateUserMessage()
+ * 4. Advance time with tickUntil() / tickUntilSleep() / clock.tickAsync()
+ * 5. Assert on collected events and orchestrator.getRoomAIStatus(roomId)
+ * 6. The clock is uninstalled in afterEach (after orchestrator.cleanup())
  */
 
 import { afterEach, beforeEach, describe, it, expect, spyOn } from "bun:test";
@@ -32,7 +32,6 @@ import {
   installFakeClock,
   installMockRegistry,
   createTestOrchestrator,
-  createEventCollector,
   resetEventCollector,
   simulateUserMessage,
   tickUntil,
@@ -68,7 +67,7 @@ afterEach(() => {
 describe("Single user message response limit", () => {
   it("generates AI responses that do not exceed maxAIMessages", async () => {
     const maxAIMessages = 6;
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 5,
       maxAIMessages,
       maxConcurrentResponses: 2,
@@ -79,7 +78,6 @@ describe("Single user message response limit", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 15,
     }));
-    events = createEventCollector(orchestrator);
 
     simulateUserMessage(orchestrator, ROOM, "Hello everyone!");
 
@@ -101,7 +99,7 @@ describe("Single user message response limit", () => {
   });
 
   it("staggers responses over time (not all at once)", async () => {
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 4,
       maxAIMessages: 20,
       maxConcurrentResponses: 1, // Force serial to make staggering visible
@@ -113,7 +111,6 @@ describe("Single user message response limit", () => {
       minDelayBetweenAI: 30,
       maxDelayBetweenAI: 60,
     }));
-    events = createEventCollector(orchestrator);
 
     simulateUserMessage(orchestrator, ROOM, "What do you think?");
 
@@ -141,7 +138,7 @@ describe("Single user message response limit", () => {
 describe("Multiple users high volume", () => {
   it("controls total AI responses under high message volume (10 users × 10 messages)", async () => {
     const maxAIMessages = 20;
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 5,
       maxAIMessages,
       maxConcurrentResponses: 2,
@@ -153,7 +150,6 @@ describe("Multiple users high volume", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 10,
     }));
-    events = createEventCollector(orchestrator);
 
     // Simulate 10 users each sending 10 messages (100 total user messages)
     for (let user = 0; user < 10; user++) {
@@ -183,7 +179,7 @@ describe("Multiple users high volume", () => {
 
   it("respects maxConcurrentResponses limit", async () => {
     const maxConcurrent = 2;
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 6,
       maxAIMessages: 30,
       maxConcurrentResponses: maxConcurrent,
@@ -195,7 +191,6 @@ describe("Multiple users high volume", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 10,
     }));
-    events = createEventCollector(orchestrator);
 
     // Track peak concurrency of API calls. The typing indicator (start/stop
     // events) stays up through the simulated typing hold, after the slot is
@@ -233,7 +228,7 @@ describe("Extended silence sleep behavior", () => {
     // Use background delays longer than SILENCE_TIMEOUT (120s) so silence
     // triggers naturally when the background timer fires — no manual
     // lastAIMessageTime mutation needed.
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 3,
       maxAIMessages: 50, // High limit so sleep isn't from message count
       maxConcurrentResponses: 2,
@@ -244,7 +239,6 @@ describe("Extended silence sleep behavior", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 10,
     }));
-    events = createEventCollector(orchestrator);
 
     // Send a user message to start activity
     simulateUserMessage(orchestrator, ROOM, "Start talking!");
@@ -273,7 +267,7 @@ describe("Extended silence sleep behavior", () => {
   });
 
   it("covers the full 5-minute silence window", async () => {
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 3,
       maxAIMessages: 50,
       maxConcurrentResponses: 2,
@@ -285,7 +279,6 @@ describe("Extended silence sleep behavior", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 10,
     }));
-    events = createEventCollector(orchestrator);
 
     simulateUserMessage(orchestrator, ROOM, "Start talking!");
 
@@ -315,7 +308,7 @@ describe("Extended silence sleep behavior", () => {
 describe("Wake-sleep cycle", () => {
   it("resets message count and allows new responses after wake", async () => {
     const maxAIMessages = 4;
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 3,
       maxAIMessages,
       maxConcurrentResponses: 2,
@@ -326,7 +319,6 @@ describe("Wake-sleep cycle", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 10,
     }));
-    events = createEventCollector(orchestrator);
 
     // Phase 1: Send message, let AIs respond until sleep
     simulateUserMessage(orchestrator, ROOM, "First question");
@@ -360,7 +352,7 @@ describe("Wake-sleep cycle", () => {
 
   it("handles rapid wake-sleep-wake cycles", async () => {
     const maxAIMessages = 3;
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 2,
       maxAIMessages,
       maxConcurrentResponses: 2,
@@ -371,7 +363,6 @@ describe("Wake-sleep cycle", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 10,
     }));
-    events = createEventCollector(orchestrator);
 
     // Rapid cycle: message -> sleep -> message -> sleep -> message
     for (let cycle = 0; cycle < 3; cycle++) {
@@ -393,7 +384,7 @@ describe("Wake-sleep cycle", () => {
 describe("Configuration impact", () => {
   it("lower maxAIMessages produces fewer responses before sleep", async () => {
     // Run with low limit
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 3,
       maxAIMessages: 3,
       minUserResponseDelay: 10,
@@ -403,7 +394,6 @@ describe("Configuration impact", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 10,
     }));
-    events = createEventCollector(orchestrator);
 
     simulateUserMessage(orchestrator, ROOM, "Test low limit");
     await tickUntilSleep(clock, orchestrator, true);
@@ -423,7 +413,6 @@ describe("Configuration impact", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 10,
     }));
-    createEventCollector(orchestrator);
 
     simulateUserMessage(orchestrator, ROOM, "Test higher limit");
     await tickUntilSleep(clock, orchestrator, true);
@@ -436,7 +425,7 @@ describe("Configuration impact", () => {
   });
 
   it("maxConcurrentResponses=1 serializes all responses", async () => {
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 4,
       maxAIMessages: 20,
       maxConcurrentResponses: 1,
@@ -447,7 +436,6 @@ describe("Configuration impact", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 10,
     }));
-    events = createEventCollector(orchestrator);
 
     // Track peak concurrency of API calls to verify serialization
     let peakConcurrent = 0;
@@ -469,7 +457,7 @@ describe("Configuration impact", () => {
   });
 
   it("disabling background delays prevents background messages", async () => {
-    ({ orchestrator } = await createTestOrchestrator({
+    ({ orchestrator, events } = await createTestOrchestrator({
       aiCount: 3,
       maxAIMessages: 50,
       minUserResponseDelay: 10,
@@ -480,7 +468,6 @@ describe("Configuration impact", () => {
       minDelayBetweenAI: 5,
       maxDelayBetweenAI: 10,
     }));
-    events = createEventCollector(orchestrator);
 
     // Send one message, get direct responses
     simulateUserMessage(orchestrator, ROOM, "Only direct responses");

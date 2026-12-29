@@ -15,7 +15,7 @@ import {
   installFakeClock,
   installMockRegistry,
   createTestOrchestrator,
-  createEventCollector,
+  NO_BACKGROUND,
   simulateUserMessage,
   tickUntil,
   type CollectedEvents,
@@ -44,14 +44,12 @@ beforeEach(async () => {
   // private room, so leaving it on makes these assertions a race. Pushing the
   // background delays past any window these tests tick keeps the queue quiet
   // without disabling the loop (a user message would restart it anyway).
-  ({ orchestrator } = await createTestOrchestrator({
+  ({ orchestrator, events } = await createTestOrchestrator({
     aiCount: 4,
     maxAIMessages: 1_000,
     maxConcurrentResponses: 8,
-    minBackgroundDelay: 10_000_000,
-    maxBackgroundDelay: 10_000_100,
+    ...NO_BACKGROUND,
   }));
-  events = createEventCollector(orchestrator);
 
   // Scope the room the way the server does when a user opens a 1-1 chat
   privateAiId = orchestrator.activeAIs[0];
