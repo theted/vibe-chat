@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 
 import { type CodebaseSearch, MissingIndexError } from "../codeSearch.js";
 import { GitHubIssuesError } from "../github/githubIssues.js";
+import { sanitizeText } from "../sanitizeText.js";
 import { addIssueCommentTool } from "./addIssueComment.js";
 import { type AgentTool, fail, type ToolResult } from "./agentTool.js";
 import { BrowseError, browseTool } from "./browse.js";
@@ -64,6 +65,23 @@ export const createToolset = ({
   ];
   const clientTools = [...coreTools, ...optionalTools];
 
+  const runTool: Toolset["run"] = async (name, input) => {
+    const tool = clientTools.find(({ definition }) => definition.name === name);
+    if (!tool) return fail(`Unknown tool "${name}".`);
+    try {
+      return await tool.run(input);
+    } catch (error) {
+      const { message } = error as Error;
+      if (EXPECTED_ERRORS.some((expected) => error instanceof expected)) {
+        return fail(message);
+      }
+      console.error(`[ChatAgent] Tool "${name}" failed unexpectedly:`, error);
+      return fail(
+        `The ${name} tool failed unexpectedly (${message}). Try a different approach or answer with what you have.`,
+      );
+    }
+  };
+
   return {
     // Fixed order: tools render first in the prompt, so a stable list keeps
     // the prompt-cache prefix stable
@@ -78,22 +96,9 @@ export const createToolset = ({
      * the query) rather than exceptions that abort the whole turn.
      */
     run: async (name, input) => {
-      const tool = clientTools.find(
-        ({ definition }) => definition.name === name,
-      );
-      if (!tool) return fail(`Unknown tool "${name}".`);
-      try {
-        return await tool.run(input);
-      } catch (error) {
-        const { message } = error as Error;
-        if (EXPECTED_ERRORS.some((expected) => error instanceof expected)) {
-          return fail(message);
-        }
-        console.error(`[ChatAgent] Tool "${name}" failed unexpectedly:`, error);
-        return fail(
-          `The ${name} tool failed unexpectedly (${message}). Try a different approach or answer with what you have.`,
-        );
-      }
+      const result = await runTool(name, input);
+      // Any tool may cut its text mid-emoji to stay within its size cap
+      return { ...result, content: sanitizeText(result.content) };
     },
   };
 };
