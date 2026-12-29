@@ -1,4 +1,9 @@
 import { describe, it, expect } from "bun:test";
+import type {
+  ContextMessage,
+  InteractionStrategyDecision,
+  UserMentionTarget,
+} from "@/types/orchestrator.js";
 import {
   findAIFromContextMessage,
   getMentionTokenForAI,
@@ -17,7 +22,7 @@ describe("user mention behavior", () => {
       normalizedAlias: "claude",
     };
 
-    const context = [
+    const context: ContextMessage[] = [
       {
         senderType: "user",
         sender: "Bob",
@@ -39,9 +44,10 @@ describe("user mention behavior", () => {
 
     expect(strategy.shouldMention).toBe(true);
     expect(strategy.targetAI).toBeTruthy();
-    expect(strategy.targetAI.type).toBe("user");
-    expect(strategy.targetAI.alias).toBe("Bob");
-    expect(strategy.targetAI.displayName).toBe("Bob");
+    const target = strategy.targetAI as UserMentionTarget;
+    expect(target.type).toBe("user");
+    expect(target.alias).toBe("Bob");
+    expect(target.displayName).toBe("Bob");
     // Prompt-driven mentions: the literal handle preserves original casing
     expect(strategy.mentionHandle).toBe("@Bob");
   });
@@ -54,8 +60,10 @@ describe("user mention behavior", () => {
       alias: "claude",
       normalizedAlias: "claude",
     };
-    const strategy = {
+    const strategy: InteractionStrategyDecision = {
       type: "direct",
+      weight: 1,
+      mentionsCurrentAI: false,
       shouldMention: true,
       targetAI: { type: "user", alias: "Bob", displayName: "Bob" },
       mentionHandle: "@Bob",

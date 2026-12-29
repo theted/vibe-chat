@@ -39,7 +39,8 @@ describe("resolveServiceTimeout", () => {
 
 describe("runWithTimeout", () => {
   it("rejects a never-settling call and aborts its signal", async () => {
-    let seenSignal: AbortSignal | null = null;
+    // Asserted type: TS does not see the assignment inside the callback
+    let seenSignal = null as AbortSignal | null;
     const call = runWithTimeout(
       (signal) => {
         seenSignal = signal;

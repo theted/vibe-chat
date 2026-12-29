@@ -286,7 +286,10 @@ export const findMockAI = (
   displayName: string,
 ) => {
   const ai = [...orchestrator.aiServices.values()].find(
-    (candidate) => candidate.displayName === displayName,
+    <T extends { id?: string; displayName?: string }>(
+      candidate: T,
+    ): candidate is T & { id: string } =>
+      candidate.displayName === displayName && candidate.id !== undefined,
   );
   if (!ai) throw new Error(`No AI named ${displayName}`);
   return ai;

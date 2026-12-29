@@ -209,6 +209,8 @@ describe("who a quote-reply summons", () => {
 describe("the turn note for a quote-reply", () => {
   const strategy = {
     type: "direct",
+    weight: 1,
+    mentionsCurrentAI: false,
     shouldMention: false,
     targetAI: null,
     mentionHandle: null,

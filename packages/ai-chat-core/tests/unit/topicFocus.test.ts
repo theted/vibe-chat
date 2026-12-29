@@ -193,7 +193,7 @@ describe("ResponseGenerator prompt focus", () => {
       isVerbose: () => false,
     });
 
-    await generator.generate(ai.id, "default", isUserResponse);
+    await generator.generate(claude.id, "default", isUserResponse);
     expect(prompts).toHaveLength(1);
     return prompts[0];
   };

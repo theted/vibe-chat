@@ -130,9 +130,9 @@ describe("AnthropicService", () => {
     });
 
     expect(await service.validateConfiguration()).toBe(false);
-    expect(service.getLastValidationError()).toStartWith(
+    expect(service.getLastValidationError?.()).toStartWith(
       "Health check failed: ",
     );
-    expect(service.getLastValidationError()).not.toBe("Health check failed");
+    expect(service.getLastValidationError?.()).not.toBe("Health check failed");
   });
 });

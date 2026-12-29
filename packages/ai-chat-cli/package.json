@@ -11,7 +11,8 @@
     "build": "tsc && bun ../../scripts/resolve-path-aliases.mjs .",
     "start": "bun run build && bun dist/index.js",
     "dev": "tsc --watch & bun --watch dist/index.js",
-    "test": "bun test"
+    "test": "bun test",
+    "typecheck": "tsc -p tsconfig.test.json"
   },
   "dependencies": {
     "@ai-chat/core": "file:../ai-chat-core",

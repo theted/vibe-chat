@@ -8,6 +8,7 @@ import {
   AI_PROVIDERS,
   AIServiceFactory,
   ChatOrchestrator,
+  type AIProvider,
 } from "@ai-chat/core";
 import {
   installMockRegistry,
@@ -17,7 +18,8 @@ import {
 } from "../helpers/orchestratorTestUtils.js";
 
 const [{ providerKey, modelKey }] = mockAISlots(1);
-const providerConfig = AI_PROVIDERS[providerKey];
+const providers: Record<string, AIProvider> = AI_PROVIDERS;
+const providerConfig = providers[providerKey];
 
 let restoreRegistry: () => void;
 
@@ -59,7 +61,7 @@ describe("ai-chat-core integration with mocked providers", () => {
 
     const [serviceEntry] = Array.from(orchestrator.aiServices.values());
     expect(serviceEntry.displayName).toBe("Mocky");
-    expect(serviceEntry.service.getName()).toBe("MockAIService");
+    expect(serviceEntry.service?.getName()).toBe("MockAIService");
 
     orchestrator.cleanup();
   });

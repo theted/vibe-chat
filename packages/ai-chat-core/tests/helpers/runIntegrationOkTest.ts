@@ -6,7 +6,7 @@ import {
   AI_PROVIDERS,
   getActiveParticipants,
 } from "@ai-chat/core";
-import type { Message } from "@ai-chat/core";
+import type { AIProvider, Message } from "@ai-chat/core";
 
 const loadEnvForKey = (envVar: string): void => {
   if (process.env[envVar]) {
@@ -62,7 +62,8 @@ export const listModelChecks = (
   providerKey: string,
   { includeInactive = false } = {},
 ): { checks: ModelCheck[]; missingKey?: string } => {
-  const provider = AI_PROVIDERS[providerKey];
+  const providers: Record<string, AIProvider> = AI_PROVIDERS;
+  const provider = providers[providerKey];
   if (!provider) {
     throw new Error(`Unknown provider key: ${providerKey}`);
   }
