@@ -9,6 +9,7 @@
     "start": "bun run build && bun dist/app.js",
     "dev": "bun --env-file=../../.env --watch src/app.ts",
     "test": "bun test src",
+    "typecheck": "tsc -p tsconfig.test.json",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
     "lint:fix": "eslint . --fix"
   },

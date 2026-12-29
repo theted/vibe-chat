@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc",
     "start": "bun src/main.ts",
-    "test": "bun test"
+    "test": "bun test",
+    "typecheck": "tsc -p tsconfig.test.json"
   },
   "license": "MIT",
   "dependencies": {

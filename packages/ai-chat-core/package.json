@@ -20,10 +20,10 @@
     "clean": "rm -rf dist",
     "prepublishOnly": "bun run clean && bun run build",
     "test": "bun test tests/unit/ tests/integration/",
+    "typecheck": "tsc -p tsconfig.test.json",
     "test:live": "bun run build && bun tests/integration-ok.ts",
     "lint": "eslint . --report-unused-disable-directives --max-warnings 0",
-    "lint:fix": "eslint . --fix",
-    "type-check": "tsc --noEmit"
+    "lint:fix": "eslint . --fix"
   },
   "dependencies": {
     "@ai-chat/ai-configs": "file:../ai-configs",

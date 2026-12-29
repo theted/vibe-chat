@@ -21,6 +21,7 @@
   "scripts": {
     "build": "tsc",
     "test": "bun test",
+    "typecheck": "tsc -p tsconfig.test.json",
     "prepare": "bun run build"
   },
   "license": "MIT",
