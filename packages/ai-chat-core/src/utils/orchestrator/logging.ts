@@ -1,14 +1,13 @@
-import type { ContextMessage } from "@/types/orchestrator.js";
+import type { Message } from "@/types/index.js";
 import type { OrchestratorAIService } from "@/utils/orchestrator/aiLookup.js";
 
+/** Print the whole prompt an AI is about to get (verbose mode only). */
 export const logAIContext = (
   aiService: OrchestratorAIService,
-  messages: ContextMessage[],
+  messages: Message[],
   verboseContextLogging: boolean,
-) => {
-  if (!verboseContextLogging || !Array.isArray(messages)) {
-    return;
-  }
+): void => {
+  if (!verboseContextLogging) return;
 
   const provider = aiService.config?.providerKey || "unknown";
   const model =
@@ -16,26 +15,11 @@ export const logAIContext = (
   console.log(
     `📝 [Verbose] Prompt for ${aiService.name} (${provider}:${model})`,
   );
-
-  messages.forEach((message, index) => {
-    const parts = [];
-    if (message.role) parts.push(message.role);
-    if (message.sender) parts.push(message.sender);
-    const label = parts.length ? parts.join(" · ") : `message-${index + 1}`;
-    const contentValue =
-      typeof message.content === "string"
-        ? message.content
-        : JSON.stringify(message.content, null, 2);
-    const lines = contentValue ? contentValue.split("\n") : ["<empty>"];
-    console.log(`   ${index + 1}. ${label}`);
-    lines.forEach((line) => {
-      if (line.length === 0) {
-        console.log("      ");
-      } else {
-        console.log(`      ${line}`);
-      }
-    });
+  messages.forEach(({ role, content }, index) => {
+    console.log(`   ${index + 1}. ${role}`);
+    for (const line of (content || "<empty>").split("\n")) {
+      console.log(`      ${line}`);
+    }
   });
-
   console.log("📝 [Verbose] End prompt\n");
 };

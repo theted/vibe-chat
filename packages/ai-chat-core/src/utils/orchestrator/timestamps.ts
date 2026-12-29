@@ -10,8 +10,6 @@
 
 import { TRANSCRIPT_TIME } from "@/orchestrator/constants.js";
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
 const partsFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: TRANSCRIPT_TIME.ZONE,
   year: "numeric",
@@ -33,8 +31,8 @@ const toParts = (timestamp: number): TimeParts => {
   );
   return {
     date: `${parts.year}-${parts.month}-${parts.day}`,
-    time: `${pad(Number(parts.hour))}:${pad(Number(parts.minute))}`,
-    weekday: parts.weekday ?? "",
+    time: `${parts.hour}:${parts.minute}`,
+    weekday: parts.weekday,
   };
 };
 
