@@ -129,9 +129,9 @@ most one hand-off per `ROOM_COOLDOWN_MS`.
 
 `@Chat` connects to the `code-agent` service over MCP (`CODE_AGENT_URL`, default
 `http://code-agent:3010/mcp` in compose). It lists the server's tools at
-connect time and offers them next to `search_codebase`, so a new tool in
-`packages/code-agent/src/mcp/server.ts` reaches @Chat without changes in
-`mcp-assistant`. The other models get no tools of their own: their prompt says
+connect time and offers them next to `search_codebase`, so a new tool (a file in
+`packages/code-agent/src/tools/`, registered in `mcp/server.ts`) reaches @Chat
+without changes in `mcp-assistant`. The other models get no tools of their own: their prompt says
 @Chat can open files and check PRs (`SYSTEM_PROMPT.CHAT_ASSISTANT`, flag
 `canReadCode`), so they ask @Chat.
 
