@@ -5,7 +5,7 @@
  * against a candidate list for highlighting, which a single-token regex
  * cannot express.
  */
-import { toMentionHandle } from "@ai-chat/ai-configs";
+import { resolveMentionTarget, toMentionHandle } from "@ai-chat/ai-configs";
 import { DEFAULT_AI_PARTICIPANTS } from "@/config/aiParticipants";
 import {
   CHAT_ASSISTANT_MENTION,
@@ -134,23 +134,18 @@ export const resolveMentionVoiceKey = (
     return normalizeAliasKey(CHAT_ASSISTANT_MENTION_ID);
   }
 
-  const canonical = Object.entries(AI_MENTION_MAPPINGS).find(
-    ([alias]) => alias.toLowerCase() === bare,
-  )?.[1];
-  // A parked model keeps its alias, so the bare mention can match the parked
-  // participant first. Follow the routed target before the bare alias so the
-  // chip takes the successor's voice, as the routing does.
+  // Route the mention first: a parked model keeps its alias, so the text as
+  // written could match the parked participant and take its colour
   const pool = [...aiParticipants, ...DEFAULT_AI_PARTICIPANTS];
-  const findByKeys = (keys: Set<string>) =>
-    pool.find(({ id, alias, name }) =>
-      [id, alias, name].some((value) => keys.has(normalizeAliasKey(value))),
-    );
-  const canonicalKeys = new Set(
-    [canonical].map((value) => normalizeAliasKey(value)).filter(Boolean),
-  );
-  const bareKeys = new Set([normalizeAliasKey(bare)].filter(Boolean));
+  const findByName = (value: string) => {
+    const key = normalizeAliasKey(value);
+    return key
+      ? pool.find(({ id, alias, name }) =>
+          [id, alias, name].some((own) => normalizeAliasKey(own) === key),
+        )
+      : undefined;
+  };
   const participant =
-    (canonicalKeys.size ? findByKeys(canonicalKeys) : undefined) ??
-    findByKeys(bareKeys);
+    findByName(resolveMentionTarget(bare)) ?? findByName(bare);
   return participant ? getModelVoiceKey(participant) : null;
 };
