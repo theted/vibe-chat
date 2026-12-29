@@ -8,6 +8,7 @@ import { useMemo } from "react";
 import { useVoiceStyle } from "@/context/VoiceContext";
 import { useAIMetadata } from "@/hooks/useAIMetadata";
 import { isAddressedTo } from "@/utils/addressed";
+import { messageElementId } from "@/utils/messageAnchor";
 import type { AiParticipant } from "@/config/aiParticipants";
 import type { Message } from "@/types";
 
@@ -41,15 +42,19 @@ interface NewMessagesPillProps {
   unread: Message[];
   aiParticipants: AiParticipant[];
   username: string;
-  onJump: () => void;
 }
 
 const NewMessagesPill = ({
   unread,
   aiParticipants,
   username,
-  onJump,
 }: NewMessagesPillProps) => {
+  const jumpToFirst = () =>
+    document
+      .getElementById(messageElementId(unread[0].id))
+      // The divider above the row stays in view (scroll-margin on the row)
+      ?.scrollIntoView({ block: "start" });
+
   // One face per sender, the latest talkers first
   const speakers = useMemo(
     () => [
@@ -65,7 +70,7 @@ const NewMessagesPill = ({
   );
 
   return (
-    <button type="button" className="new-pill" onClick={onJump}>
+    <button type="button" className="new-pill" onClick={jumpToFirst}>
       <span className="flex -space-x-1.5" aria-hidden="true">
         {speakers.slice(0, MAX_FACES).map((message) => (
           <SenderFace

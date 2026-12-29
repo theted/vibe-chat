@@ -7,24 +7,26 @@ import {
   useState,
   useRef,
   useEffect,
-  useMemo,
+  useId,
   type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
 import AISelectionDialog from "./AISelectionDialog";
+import {
+  ACCENT_BUTTON_CLASSES,
+  ACCENT_BUTTON_DISABLED_CLASSES,
+} from "./buttonStyles";
+import ChatTip from "./ChatTip";
 import Icon from "./Icon";
 import MentionSuggestionHint from "./MentionSuggestionHint";
 import ReplyingToBar from "./ReplyingToBar";
 import SlashCommandHints from "./SlashCommandHints";
 import { useAutoResizeTextarea } from "@/hooks/useAutoResizeTextarea";
+import { useChatTip } from "@/hooks/useChatTip";
 import { useMentionDetection } from "@/hooks/useMentionDetection";
 import { useTypingSignal } from "@/hooks/useTypingSignal";
-import {
-  applyMentionSuggestion,
-  getDraftMentionSuggestions,
-  getMentionHandles,
-} from "@/utils/mentionSuggestions";
+import { applyMentionSuggestion } from "@/utils/mentionSuggestions";
 import { appendRestoredDraft } from "@/utils/restoredDraft";
 import { matchSlashCommands } from "@/utils/slashCommands";
 import {
@@ -32,12 +34,31 @@ import {
   type MentionSuggestion,
 } from "@ai-chat/ai-configs";
 import type { SlashCommandName } from "@/config/slashCommands";
-import type { MessageInputProps } from "@/types";
+import type { AiParticipant } from "@/config/aiParticipants";
+import type { Message, RejectedDraft } from "@/types";
 
 // The countdown shows for the last stretch before the server's limit
 const MESSAGE_LENGTH_WARNING_THRESHOLD = MESSAGE_MAX_LENGTH - 100;
 // Min height matches the send button row so a single line sits centred
 const TEXTAREA_STYLE = { minHeight: "40px", maxHeight: "200px" };
+
+interface MessageInputProps {
+  /** Shows the @Chat tip until it is dismissed or @Chat is mentioned */
+  hasChatTip?: boolean;
+  /** False when the message was refused before sending; the draft stays. */
+  onSendMessage: (content: string) => boolean;
+  /** A sent message the server refused, to put back in the composer */
+  restoredDraft?: RejectedDraft | null;
+  disabled?: boolean;
+  onTypingStart?: () => void;
+  onTypingStop?: () => void;
+  /** The message being quote-replied to, shown above the composer */
+  replyingTo?: Message | null;
+  onCancelReply?: () => void;
+  aiParticipants?: AiParticipant[];
+  /** People in the room, so mentioning one never draws a "did you mean" */
+  usernames?: string[];
+}
 
 const MessageInput = ({
   onSendMessage,
@@ -49,7 +70,7 @@ const MessageInput = ({
   aiParticipants,
   usernames,
   restoredDraft = null,
-  describedBy,
+  hasChatTip = false,
 }: MessageInputProps) => {
   const [message, setMessage] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -69,32 +90,36 @@ const MessageInput = ({
 
   useAutoResizeTextarea(textareaRef, message);
 
+  const chatTip = useChatTip();
+  const chatTipId = useId();
+  const isChatTipShown = hasChatTip && !chatTip.isDismissed;
+
   const commandHints = matchSlashCommands(message);
-  const mentionHandles = useMemo(
-    () => getMentionHandles(aiParticipants, usernames),
-    [aiParticipants, usernames],
-  );
-  const mentionSuggestions = useMemo(
-    () => getDraftMentionSuggestions(message, mentionHandles),
-    [message, mentionHandles],
-  );
+
+  const focusComposer = () => textareaRef.current?.focus();
+
+  const dismissChatTip = () => {
+    chatTip.dismiss();
+    focusComposer();
+  };
 
   const applySuggestion = (suggestion: MentionSuggestion) => {
     setMessage((draft) => applyMentionSuggestion(draft, suggestion));
-    textareaRef.current?.focus();
+    focusComposer();
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (message.trim() && !disabled) {
-      // Mentions are parsed server-side from the message content. A refused
-      // message (an unknown command, say) stays so it can be fixed.
-      if (onSendMessage(message.trim()) === false) return;
-      setMessage("");
-      closeDialog();
-      stopTyping();
-      textareaRef.current?.focus();
-    }
+    const content = message.trim();
+    if (!content || disabled) return;
+    // Mentions are parsed server-side from the message content. A refused
+    // message (an unknown command, say) stays so it can be fixed.
+    if (onSendMessage(content) === false) return;
+    chatTip.noticeMessage(content);
+    setMessage("");
+    closeDialog();
+    stopTyping();
+    focusComposer();
   };
 
   const handleKeyPress = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -106,7 +131,7 @@ const MessageInput = ({
 
   const completeCommand = (name: SlashCommandName) => {
     setMessage(`/${name}`);
-    textareaRef.current?.focus();
+    focusComposer();
   };
 
   // Tab completes a half-typed command; Escape backs out of a reply, unless
@@ -132,9 +157,7 @@ const MessageInput = ({
 
   const handleAISelect = (aiName: string) => {
     const newMessage = insertMention(message, aiName);
-    if (newMessage !== null) {
-      setMessage(newMessage);
-    }
+    if (newMessage !== null) setMessage(newMessage);
     closeDialog();
   };
 
@@ -154,6 +177,7 @@ const MessageInput = ({
 
   return (
     <>
+      {isChatTipShown && <ChatTip id={chatTipId} onDismiss={dismissChatTip} />}
       {replyingTo && (
         <ReplyingToBar
           message={replyingTo}
@@ -164,12 +188,12 @@ const MessageInput = ({
       {commandHints.length > 0 && (
         <SlashCommandHints commands={commandHints} onPick={completeCommand} />
       )}
-      {mentionSuggestions.length > 0 && (
-        <MentionSuggestionHint
-          suggestions={mentionSuggestions}
-          onApply={applySuggestion}
-        />
-      )}
+      <MentionSuggestionHint
+        draft={message}
+        aiParticipants={aiParticipants}
+        usernames={usernames}
+        onApply={applySuggestion}
+      />
       <form
         onSubmit={handleSubmit}
         className={`composer flex items-end gap-2 rounded-xl p-1.5 pl-4 ${
@@ -186,7 +210,7 @@ const MessageInput = ({
             onKeyDown={handleKeyDown}
             placeholder="Message (@ to mention)"
             aria-label="Message"
-            aria-describedby={describedBy}
+            aria-describedby={isChatTipShown ? chatTipId : undefined}
             disabled={disabled}
             maxLength={MESSAGE_MAX_LENGTH}
             rows={1}
@@ -200,7 +224,7 @@ const MessageInput = ({
         </div>
         <button
           type="submit"
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:bg-raised disabled:text-faint"
+          className={`${ACCENT_BUTTON_CLASSES} ${ACCENT_BUTTON_DISABLED_CLASSES} flex h-9 shrink-0 items-center gap-1.5 px-3`}
           disabled={disabled || !message.trim()}
         >
           <Icon name="send" className="h-4 w-4" />

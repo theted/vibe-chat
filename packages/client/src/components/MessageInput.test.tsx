@@ -145,6 +145,53 @@ describe("MessageInput", () => {
     );
   });
 
+  describe("@Chat tip", () => {
+    beforeEach(() => localStorage.clear());
+
+    const getTip = () =>
+      screen.queryByRole("complementary", { name: "About @Chat" });
+
+    it("describes the composer until dismissed, then hands focus back", () => {
+      render(<MessageInput {...defaultProps} hasChatTip />);
+      const textarea = screen.getByRole("textbox", { name: "Message" });
+      expect(textarea).toHaveAccessibleDescription(/file a GitHub issue/);
+
+      const dismiss = screen.getByRole("button", { name: "Got it" });
+      dismiss.focus();
+      fireEvent.click(dismiss);
+
+      expect(getTip()).toBeNull();
+      expect(textarea).toHaveFocus();
+      expect(textarea).not.toHaveAttribute("aria-describedby");
+    });
+
+    it("goes away once a message to @Chat is sent, not when refused", () => {
+      const onSendMessage = vi.fn().mockReturnValueOnce(false);
+      render(
+        <MessageInput
+          {...defaultProps}
+          hasChatTip
+          onSendMessage={onSendMessage}
+        />,
+      );
+      const textarea = screen.getByRole("textbox", { name: "Message" });
+      fireEvent.change(textarea, { target: { value: "hey @Chat, hi" } });
+
+      fireEvent.submit(textarea.closest("form")!);
+      expect(getTip()).toBeInTheDocument();
+
+      onSendMessage.mockReturnValueOnce(true);
+      fireEvent.submit(textarea.closest("form")!);
+      expect(getTip()).toBeNull();
+    });
+
+    it("stays out of the way unless asked for", () => {
+      render(<MessageInput {...defaultProps} />);
+
+      expect(getTip()).toBeNull();
+    });
+  });
+
   describe("slash commands", () => {
     it("lists the commands matching what's typed after /", () => {
       render(<MessageInput {...defaultProps} />);
