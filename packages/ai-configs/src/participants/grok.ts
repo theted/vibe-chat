@@ -60,4 +60,15 @@ export const GROK_PARTICIPANTS: AiParticipant[] = [
     status: "active",
     emoji: "🕹️",
   },
+  // Parked 2027-01-02: our xAI team has no beta access yet. Once
+  // `bun run test:live grok --all` passes, activate it, point the grok and
+  // xai mentions at it, and drop the GROK entry in core's defaults.ts
+  {
+    id: "GROK_GROK_5_BETA",
+    name: "Grok 5 Beta",
+    alias: "grok-5-beta",
+    provider: "Grok",
+    status: "inactive",
+    emoji: "👾",
+  },
 ];
