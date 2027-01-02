@@ -1,5 +1,5 @@
 /** The metrics held in memory: counting events and reporting them. */
-import { deployedAtMs } from "@/config/serverConfig.js";
+import { appVersion, deployedAtMs } from "@/config/serverConfig.js";
 import type {
   DetailedMetricsReport,
   MessageHistoryEntry,
@@ -133,6 +133,7 @@ export class MetricsStateStore {
       timestamp: Date.now(),
       uptime: process.uptime(),
       deployedAt: deployedAtMs,
+      version: appVersion,
       providerModelStats: sortedProviderTotals(this.state.providerStats).map(
         toModelStats,
       ),

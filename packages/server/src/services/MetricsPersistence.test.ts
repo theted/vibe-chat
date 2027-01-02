@@ -117,6 +117,7 @@ describe("MetricsService persistence", () => {
         "totalMessages",
         "totalUserMessages",
         "uptime",
+        "version",
       ].sort(),
     );
 

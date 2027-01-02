@@ -14,7 +14,7 @@ export const clientBuildDir = process.env.CLIENT_BUILD_DIR
   : defaultClientBuildDir;
 
 /**
- * Epoch ms of the last EC2 deploy, or null. Set by deploy-ec2.yml on every
+ * Epoch ms of the last EC2 deploy, or null. Set by release.yml on every
  * `up`; unset in local runs, so the dashboard shows "Unknown" there.
  */
 export const parseDeployedAt = (raw: string | undefined): number | null => {
@@ -24,6 +24,9 @@ export const parseDeployedAt = (raw: string | undefined): number | null => {
 };
 
 export const deployedAtMs = parseDeployedAt(process.env.DEPLOYED_AT);
+
+/** The release that is running ("v1.2.0"), set like DEPLOYED_AT. */
+export const appVersion = process.env.APP_VERSION || null;
 
 // Human message rate limits, per client IP. Both apply at once: the hourly
 // window caps bursts, the daily one caps steady use. Every human message can

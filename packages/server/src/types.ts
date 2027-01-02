@@ -92,6 +92,8 @@ export type MetricsReport = MetricsSnapshot & {
   uptime: number;
   /** Epoch ms of the last deploy, or null when unknown. */
   deployedAt: number | null;
+  /** The running release, such as "v1.2.0", or null when unknown. */
+  version: string | null;
   providerModelStats: ProviderModelStats[];
   errorLogs: PublicErrorLogEntry[];
 };

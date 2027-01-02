@@ -76,4 +76,5 @@ export const INITIAL_METRICS: DashboardMetrics = {
   uptime: 0,
   timestamp: Date.now(),
   deployedAt: null,
+  version: null,
 };

@@ -113,6 +113,22 @@ describe("Dashboard", () => {
     expect(screen.queryByText("Unknown")).not.toBeInTheDocument();
   });
 
+  it("names the release that is running once the server reports it", () => {
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("Server deploy time")).toBeInTheDocument();
+
+    act(() => {
+      mockHandlers["metrics-update"]({ ...INITIAL_METRICS, version: "v1.2.0" });
+    });
+
+    expect(screen.getByText("Release v1.2.0")).toBeInTheDocument();
+  });
+
   // Opened from the chat, the shared socket is already connected, so no
   // "connect" event comes
   it("loads at once over a socket the chat already connected", () => {
