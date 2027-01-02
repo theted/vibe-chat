@@ -1,6 +1,6 @@
 /**
  * SystemStatusPanel - whether the socket, the models and the metrics are up,
- * and when the server was last deployed.
+ * and which release the server runs since when.
  */
 
 import {
@@ -22,7 +22,7 @@ interface SystemStatusPanelProps {
 const SystemStatusPanel = ({
   isConnected,
   activeModelCount,
-  metrics: { timestamp, deployedAt },
+  metrics: { timestamp, deployedAt, version },
 }: SystemStatusPanelProps) => (
   <div className={`${DASHBOARD_STYLES.panel} divide-y divide-line`}>
     <StatusCard
@@ -45,7 +45,7 @@ const SystemStatusPanel = ({
     />
     <StatusCard
       title="Last deployed"
-      subtitle="Server deploy time"
+      subtitle={version ? `Release ${version}` : "Server deploy time"}
       statusText={deployedAt ? formatDateTime(deployedAt) : "Unknown"}
       tone={deployedAt ? "ok" : "warn"}
     />

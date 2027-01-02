@@ -133,6 +133,8 @@ export interface DashboardMetrics {
   // Epoch ms of the last deploy; null when unknown (local runs). Absent from
   // servers that predate it
   deployedAt?: number | null;
+  // The running release ("v1.2.0"); null or absent like deployedAt
+  version?: string | null;
 }
 
 /** A message the server refused after the composer had cleared it. */
