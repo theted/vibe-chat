@@ -20,6 +20,7 @@ This is a monorepo with multiple packages under `/packages/`:
 - `/packages/client/` – React-based web client for the chat application.
 - `/packages/client/src/hooks/session/` – The chat session store: its state, one pure reducer per server event, and the join retries. `useChatSession` adds what the user does in it.
 - `/packages/ai-chat-cli/` – CLI tool for running AI-to-AI conversations from the terminal.
+- `/packages/release/` – Works out the next version and writes the changelog for the Release workflow. Not part of the app.
 
 ### Root-level files
 
@@ -168,8 +169,32 @@ the composer.
   the room that has one on record (`PromptLog`, in memory, so a restart
   forgets it; @Chat's answers have none), sent only to the asker.
 
+## Releases and deploys
+
+Merging to master runs CI and E2E but deploys nothing.
+`.github/workflows/release.yml` ships master's latest commit every Monday at
+07:17 UTC, or when started by hand, which is also how a hotfix goes out. It
+waits for that commit's CI and E2E, deploys the server and the frontend, and
+only then tags the commit and publishes the GitHub release. A failed run leaves
+no release, so the next one covers the same commits. A weekly run without new
+commits does nothing; one started by hand deploys the current version again.
+
+- **Version**: git tags (`v1.2.0`) are the source of truth; the `package.json`
+  versions aren't used. A feature bumps the minor number, anything else the
+  patch number. A major bump is a choice when starting the workflow by hand.
+  The dashboard shows the running version (`APP_VERSION`).
+- **Changelog**: `packages/release` sends the commit messages since the last
+  tag to Claude, which shortens, merges and groups them. The commit prefix
+  (`feat:`, `fix:`, `perf:`, `refactor:`, `docs:`, `test:`, `ci:`, `chore:`)
+  decides the group, so use one. Without the `RELEASE_NOTES_ANTHROPIC_API_KEY`
+  repo secret, or when the call fails, it lists the plain commit subjects.
+- **Preview**: `bun run release:preview` prints the next release without
+  publishing anything (`--from <ref> --to <ref>` for any range). With
+  `ANTHROPIC_API_KEY` set it makes one paid Claude call.
+
 ## Git & review workflow
 
+- Start commit subjects with a conventional prefix (`feat:`, `fix(server):`): the changelog groups by it.
 - Keep commits scoped and descriptive. Explain the intent and mention affected modules.
 - When touching multiple areas, structure commits logically (e.g., "refactor", "feature", "tests").
 - Ensure `bun run test` passes locally before raising a PR. Add any new scripts to `package.json` if they are required to validate your change.

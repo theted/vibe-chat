@@ -1,0 +1,200 @@
+name: Release
+
+# Ships master's latest commit: deploys it, then publishes a GitHub release with
+# a changelog. Merging to master does not deploy; start this by hand for a hotfix.
+on:
+  schedule:
+    - cron: "17 7 * * 1" # Mondays 07:17 UTC
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump (auto: minor when there is a feature, else patch)"
+        type: choice
+        options: [auto, major]
+        default: auto
+
+# One deploy at a time: each runs `docker compose up --build` on the single
+# 4 GB box, and on 2026-11-27 three PRs merged within a minute started three
+# parallel builds that ran it out of memory (no SSH, no HTTPS) until a reboot.
+# Not cancel-in-progress, so a running deploy is never killed mid-`up`; GitHub
+# keeps only the newest queued run, which deploys master's latest tested sha.
+concurrency:
+  group: deploy-ec2
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # To see whether CI and E2E passed
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      version: ${{ steps.release.outputs.version }}
+      has_changes: ${{ steps.release.outputs.has_changes }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Always master, also when started by hand from another branch
+          ref: master
+          fetch-depth: 0 # The changelog needs the history and the tags
+
+      - name: Pick the commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      # A red master must not ship
+      - name: Wait for CI and E2E
+        timeout-minutes: 45
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          for workflow in ci.yml e2e.yml; do
+            while true; do
+              state=$(gh run list --workflow "$workflow" --commit "$SHA" --event push --limit 1 \
+                --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"' || echo "GitHub did not answer")
+              case "$state" in
+                "completed success") echo "$workflow passed"; break ;;
+                completed*) echo "::error::$workflow did not pass on $SHA ($state). Nothing was deployed."; exit 1 ;;
+              esac
+              echo "Waiting for $workflow ($state)"
+              sleep 20
+            done
+          done
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --ignore-scripts --filter @ai-chat/release
+
+      - name: Work out the version and changelog
+        id: release
+        env:
+          # Without it the changelog lists the plain commit subjects
+          ANTHROPIC_API_KEY: ${{ secrets.RELEASE_NOTES_ANTHROPIC_API_KEY }}
+          BUMP: ${{ inputs.bump }}
+        run: bun packages/release/src/main.ts --notes-file notes.md
+
+      # As a file: GitHub drops a job output that happens to contain a secret's
+      # value, and a commit message may well mention a region or a user name
+      - name: Keep the changelog for the release
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: notes.md
+          overwrite: true # For when the run is started again
+
+  deploy:
+    needs: prepare
+    # A weekly run without new commits has nothing to ship; one started by hand
+    # deploys the current version again
+    if: needs.prepare.outputs.has_changes == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          # Includes up to 45 minutes of waiting for another repo's deploy (see the lock below)
+          command_timeout: 60m
+          script: |
+            set -e
+            # One build at a time on the whole box. A concurrency group can't span repos, and on
+            # 2026-12-27 builds from three repos at once ran it out of memory. Every repo that deploys
+            # there uses this same lock file. The kernel frees it once the last process of this deploy
+            # has ended, also after a crash, so it can't be left locked.
+            exec 9>/run/lock/box-deploy.lock
+            flock -n 9 || { echo "Another deploy is building on the box. Waiting for it."; flock -w 2700 9; } ||
+              { echo "The box was still busy after 45 minutes. Run this deploy again."; exit 1; }
+            cd /opt/vibe-chat
+            git fetch origin
+            git checkout ${{ needs.prepare.outputs.sha }}
+            # Docker creates a directory for a missing bind source, so make sure
+            # the health cache is a file (start.sh does the same for local runs)
+            if [ -d model-health.json ]; then rmdir model-health.json; fi
+            if [ ! -f model-health.json ]; then echo '{"updatedAt":"","entries":{}}' > model-health.json; fi
+            # Dashboard's "Last deployed": compose passes both to the server, so each deploy changes them
+            export DEPLOYED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            export APP_VERSION=${{ needs.prepare.outputs.version }}
+            docker compose -f docker-compose.base.yml -f docker-compose.ec2.yml --env-file .env up -d --build
+            # nginx.conf is bind-mounted, and `up` doesn't recreate a container
+            # when only a mounted file changed, so a config change never took
+            # effect. Recreating just nginx (about 2 s) always loads the current one.
+            docker compose -f docker-compose.base.yml -f docker-compose.ec2.yml --env-file .env up -d --force-recreate --no-deps nginx
+            docker image prune -f
+
+      - name: Check that the server answers
+        env:
+          SERVER_URL: ${{ secrets.SERVER_URL }}
+        run: curl -fsS --retry 24 --retry-delay 5 --retry-all-errors --max-time 10 "${SERVER_URL%/}/health"
+
+  deploy-frontend:
+    needs: [prepare, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --ignore-scripts
+
+      - name: Build frontend
+        run: bun run build:client
+        env:
+          VITE_SERVER_URL: ${{ secrets.SERVER_URL }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      - name: Sync to S3
+        run: aws s3 sync packages/client/dist "s3://${{ secrets.FRONTEND_S3_BUCKET }}" --delete
+
+      - name: Invalidate CloudFront cache
+        run: |
+          if [ -n "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" ]; then
+            aws cloudfront create-invalidation \
+              --distribution-id "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" \
+              --paths "/*"
+          fi
+
+  # Last, so a failed deploy leaves no release and the next run covers its commits
+  publish:
+    needs: [prepare, deploy, deploy-frontend]
+    if: needs.prepare.outputs.has_changes == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Creates the tag and the release
+    steps:
+      - name: Download the changelog
+        uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: gh release create "$VERSION" --target "$SHA" --title "$VERSION" --notes-file notes.md

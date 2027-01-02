@@ -67,7 +67,7 @@ bun run docker:debug  # Simple static client for troubleshooting
 bun run docker:clean  # Remove containers and volumes
 ```
 
-Production runs on one EC2 instance (`docker-compose.ec2.yml`) with the frontend on S3 + CloudFront. Pushes to master deploy once CI passes (`.github/workflows/deploy-ec2.yml`).
+Production runs on one EC2 instance (`docker-compose.ec2.yml`) with the frontend on S3 + CloudFront. Merging to master doesn't deploy. The [Release workflow](.github/workflows/release.yml) ships master's latest commit every Monday at 07:17 UTC, or when started by hand (`gh workflow run release.yml`), and publishes a [GitHub release](https://github.com/theted/vibe-chat/releases) with a changelog. See [AGENTS.md](AGENTS.md#releases-and-deploys).
 
 ## Models
 
