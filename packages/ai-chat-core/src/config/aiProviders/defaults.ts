@@ -18,6 +18,8 @@ import type { AIModel, AIProvider } from "@/types/index.js";
 const EXPLICIT_DEFAULTS = new Map<AIProvider, string>([
   // Fable 5.2 is listed first but costs 2x Opus 5.6, Anthropic's recommended default.
   [AI_PROVIDERS.ANTHROPIC, "CLAUDE_OPUS_5_6"],
+  // Grok 5 Beta is listed first but our xAI team can't call it yet (2027-01-02).
+  [AI_PROVIDERS.GROK, "GROK_4_7"],
   [AI_PROVIDERS.LLAMA, "LLAMA_4_MAVERICK"],
   [AI_PROVIDERS.AMAZON, "NOVA_PRO_V1"],
   [AI_PROVIDERS.PERPLEXITY, "SONAR_PRO"],

@@ -4,6 +4,13 @@ import type { AIProvider } from "@/types/index.js";
 export const GROK: AIProvider = {
   name: "Grok",
   models: {
+    // Beta since 2026-12-31, open only to selected enterprise teams: ours gets
+    // 404 "does not exist or your team does not have access" (2027-01-02).
+    // xAI documents it on the Responses API only
+    GROK_5_BETA: model("grok-5-beta", {
+      temperature: 0.95,
+      useResponsesApi: true,
+    }),
     GROK_4_7: model("grok-4.7", { temperature: 0.95 }),
     GROK_4_6: model("grok-4.6", { temperature: 0.95 }),
     GROK_4_5: model("grok-4.5", { temperature: 0.95 }),
